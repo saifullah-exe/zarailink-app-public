@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/marketplace/screens/MarketPlacePage.dart';
 
 void main() {
   runApp(const MyApp());
@@ -22,7 +23,7 @@ class MyApp extends StatelessWidget {
           home: child,
         );
       },
-      child: MyHomePage(),
+      child: Marketplacepage(),
     ) ;
 
   }
@@ -43,19 +44,8 @@ class _MyHomePageState extends State<MyHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final size=MediaQuery.of(context);
-
-
-
-
     return Scaffold(
-      body: Center(
-        child: Column(
-          children: [
-          
-          ],
-        ),
-      ),
+
     );
   }
 
