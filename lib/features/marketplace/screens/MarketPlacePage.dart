@@ -5,6 +5,7 @@ import 'package:zarailink_app/features/marketplace/screens/BuySccreen.dart';
 import 'package:zarailink_app/features/marketplace/screens/InsightsScreen.dart';
 import 'package:zarailink_app/features/marketplace/screens/OrdersScreen.dart';
 import 'package:zarailink_app/features/marketplace/screens/SellScreen.dart';
+import 'package:zarailink_app/constants/AppColors.dart';
 
 class Marketplacepage extends StatefulWidget {
   @override
@@ -19,13 +20,22 @@ class MarketPage extends State<Marketplacepage> {
       length: 4,
       initialIndex: 0,
       child: Scaffold(
+        backgroundColor:Appcolors.backgroundColor ,
         appBar: AppBar(
+          backgroundColor: Appcolors.backgroundColor,
           title: Row(
             children: [
+
               Text("MarketPlace")
             ],
           ),
-          bottom: TabBar(tabs: [
+          bottom: TabBar(
+             isScrollable: true,
+             tabAlignment: TabAlignment.start,
+              labelColor:   Appcolors.labelColor,
+              unselectedLabelColor: Appcolors.gray700,
+              indicatorColor: Appcolors.cropGreen,
+              tabs: [
             Tab(
               child: Text("Sell"),
             ),
