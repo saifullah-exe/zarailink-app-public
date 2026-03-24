@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/constants/AppColors.dart';
+import 'package:zarailink_app/features/marketplace/screens/ListingDetails.dart';
 class Sellscreen extends StatefulWidget{
   @override
   State<StatefulWidget> createState() =>SellState();
@@ -13,25 +15,51 @@ class SellState extends State<Sellscreen>{
       backgroundColor:Appcolors.backgroundColor ,
       body: Column(
         children: [
-          Row(
-            mainAxisAlignment: .center,
-            crossAxisAlignment: .center,
-            children: [
-              ElevatedButton(onPressed: (){
-
-              }, child: Row(
-                children: [
-                      Image.asset("assets/images/plus.png"),
-                  Text("Create Listings")
-                ],
-              ))
-            ],
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Row(
+              mainAxisAlignment: .center,
+              crossAxisAlignment: .center,
+              children: [
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: (){
+                        Navigator.push(context, MaterialPageRoute(builder: (context)=>Listingdetails()));
+                  }, child: Row(
+                    mainAxisAlignment: .center,
+                    crossAxisAlignment: .center,
+                    children: [
+                          Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: Image.asset("assets/images/plus.png",height: 30.h,width: 20.w,color: Appcolors.textLight,),
+                          ),
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Text("Create Listings",style: TextStyle(fontSize: 20.sp,color: Appcolors.textLight),),
+                      )
+                    ],
+                  ),style: ElevatedButton.styleFrom(
+                    backgroundColor: Appcolors.buttonbg,
+                    elevation: 8.sp,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadiusGeometry.circular(15.r)
+                    )
+                  ),),
+                )
+              ],
+            ),
           ),
-          Row(
-            children: [
-              Image.asset("assets/images/listings.png"),
-              Text("My Listings")
-            ],
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Row(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Image.asset("assets/images/orders.png",height: 30.h,width: 30.w,),
+                ),
+                Text("My Listings",style: TextStyle(fontSize: 15.sp,color: Appcolors.textPrimary),)
+              ],
+            ),
           ),
 
         ],
