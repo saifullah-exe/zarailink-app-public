@@ -18,9 +18,10 @@ class ListingState extends State<Listingdetails>{
   final List<String> units=["Maund","Kgs"];
   TextEditingController quantity=TextEditingController();
   TextEditingController pricepu=TextEditingController();
+  TextEditingController location=TextEditingController();
   TextEditingController variety=TextEditingController();
   final List<String> qualityGrades=["Premium","Standard","Economy"];
-  String? selectedGrade="Premium";
+  int selectedIndex = 0;
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -234,7 +235,87 @@ class ListingState extends State<Listingdetails>{
                     Text("Quality Grades")
                   ],
                 ),
+
               ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: List.generate(qualityGrades.length, (index){
+                    final bool isSelected=selectedIndex==index;
+
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(20.r),
+                      onTap: (){
+                        setState(() {
+
+                        });
+                        selectedIndex=index;
+
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20.r),
+                          border: Border.all(
+                            color: isSelected ?Appcolors.cropGreen : Appcolors.gray600
+                          ),
+                          color: isSelected ? Appcolors.buttonbg : Appcolors.gray700
+                        ),
+                        child: Text(qualityGrades[index]),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    Text("Pick Up Location")
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: TextField(
+                  controller: location,
+                  decoration: InputDecoration(
+                      hintText: "Islamabad,Federal",
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15.r),
+                          borderSide: BorderSide(
+                              color: Appcolors.sunYellow,
+                              width: 1.sp
+                          )
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                              color: Appcolors.cropGreen,
+                              width: 2.sp
+                          ),
+                          borderRadius: BorderRadius.circular(18.r)
+                      )
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+                    Text("Photos")
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  children: [
+
+                  ],
+                ),
+              )
+
+
 
 
           
