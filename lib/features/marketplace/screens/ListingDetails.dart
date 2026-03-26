@@ -1,20 +1,26 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:zarailink_app/constants/AppColors.dart';
 
-class Listingdetails extends StatefulWidget {
+
+final isSubmittingProvider = StateProvider<bool>((ref) => false);
+class Listingdetails extends ConsumerStatefulWidget {
   @override
-  State<StatefulWidget> createState() {
+  ConsumerState<ConsumerStatefulWidget> createState() {
     return ListingState();
   }
 
 }
 
-class ListingState extends State<Listingdetails>{
+class ListingState extends ConsumerState<Listingdetails>{
   final List<String> crops=["Corn","Wheat","Maize","Rice"];
   final List<String> province=["Punjab","Sindh","KPK","Balochistan","Federal"];
   List<File?> images = [null, null, null];
@@ -67,6 +73,8 @@ class ListingState extends State<Listingdetails>{
                   padding: const EdgeInsets.all(8.0),
                   child: Row(
                     children: [
+                      Image.asset("assets/images/crops.png",height: 25.h,),
+                      SizedBox(width: 5.w,),
                       Text("Crop")
                     ],
 
@@ -116,7 +124,13 @@ class ListingState extends State<Listingdetails>{
                     Expanded(
                       child: Column(
                         children: [
-                            Text("Quantity"),
+                            Row(
+                              children: [
+                                Image.asset("assets/images/quantity.png",height: 25.h,),
+                                SizedBox(width: 5.w,),
+                                Text("Quantity"),
+                              ],
+                            ),
                             TextField(
                                controller: quantity,
                               decoration: InputDecoration(
@@ -144,7 +158,13 @@ class ListingState extends State<Listingdetails>{
                     Expanded(
                       child: Column(
                         children: [
-                          Text("Unit"),
+                          Row(
+                            children: [
+                              Image.asset("assets/images/unit.png",height: 25.h,width: 25.w,),
+                              SizedBox(width: 5.w,),
+                              Text("Unit"),
+                            ],
+                          ),
                           DropdownMenu<String>(
                               inputDecorationTheme:InputDecorationTheme(
                                 filled: true,
@@ -188,6 +208,8 @@ class ListingState extends State<Listingdetails>{
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
+                    Image.asset("assets/images/quantity.png"),
+                    SizedBox(width: 5.w,),
                     Text("Price Per Unit")
                   ],
                 ),
@@ -219,6 +241,8 @@ class ListingState extends State<Listingdetails>{
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
+                    Image.asset("assets/images/grades.png",height: 28.h,),
+                    SizedBox(width: 5.w,),
                     Text("Quality Grades")
                   ],
                 ),
@@ -243,13 +267,13 @@ class ListingState extends State<Listingdetails>{
                         padding: const EdgeInsets.all(8.0),
                         child: Container(
                           width: 90.w,
-                          height: 25.h,
+                          height: 28.h,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(20.r),
                             border: Border.all(
                               color: isSelected ?Appcolors.cropGreen : Appcolors.gray600
                             ),
-                            color: isSelected ? Appcolors.buttonbg : Appcolors.gray500
+                            color: isSelected ? Appcolors.buttonbg : Appcolors.gray400
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(2.0),
@@ -270,6 +294,8 @@ class ListingState extends State<Listingdetails>{
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
+                    Image.asset("assets/images/province.png"),
+                    SizedBox(width: 5.w,),
                     Text("Province")
                   ],
                 ),
@@ -315,6 +341,8 @@ class ListingState extends State<Listingdetails>{
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
+                    Image.asset("assets/images/city.png",height: 25.h,),
+                    SizedBox(width: 5.w,),
                     Text("City")
                   ],
                 ),
@@ -348,6 +376,8 @@ class ListingState extends State<Listingdetails>{
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
+                    Image.asset("assets/images/expiray.png",height: 25.h,),
+                    SizedBox(width: 5.w,),
                     Text("Expires At")
                   ],
                 ),
@@ -381,6 +411,8 @@ class ListingState extends State<Listingdetails>{
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
+                    Image.asset("assets/images/gallery.png"),
+                    SizedBox(width: 5.w,),
                     Text("Photos")
                   ],
                 ),
@@ -460,7 +492,9 @@ class ListingState extends State<Listingdetails>{
                 child: Container(
                   width:double.infinity,
                   height: 50.h,
-                  child: ElevatedButton(onPressed: (){},style: ElevatedButton.styleFrom(
+                  child: ElevatedButton(onPressed: (){
+                    String title="${selectedCrop}";
+                  },style: ElevatedButton.styleFrom(
                     foregroundColor: Appcolors.textLight,
                     backgroundColor: Appcolors.buttonbg,
                     elevation: 5.sp,
@@ -593,4 +627,27 @@ class ListingState extends State<Listingdetails>{
       ),
     );
   }
+
+  //backend methods to store the date to
+  //cloudinary and the supabase
+  Future<String?> _UploadDatatoCloud(File image) async{
+    final cloudname=dotenv.env['CLOUDINARY_CLOUD_NAME']!;
+    const uploadPreset='zarailink_listings';
+    final uri=Uri.parse('https://api.cloudinary.com/v1_1/$cloudname/image/upload');
+    final request=http.MultipartRequest('POST',uri)
+    ..fields['upload_preset']=uploadPreset
+    ..fields['folder']='zarailink/listings'
+    ..files.add(await http.MultipartFile.fromPath('file', image.path));
+
+    final response=await request.send();
+    final body=jsonDecode(await response.stream.bytesToString());
+    return body['secure_url'] as String;
+  }
+
+  //now publishing the data code
+  Future<void> _PublishingData()async{
+    ref.read(isSubmittingProvider.notifier).state=true;
+
+  }
+
 }

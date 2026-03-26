@@ -25,7 +25,13 @@ class SellState extends State<Sellscreen>{
                   child: ElevatedButton(
                     onPressed: (){
                         Navigator.push(context, MaterialPageRoute(builder: (context)=>Listingdetails()));
-                  }, child: Row(
+                  },style: ElevatedButton.styleFrom(
+                    backgroundColor: Appcolors.buttonbg,
+                    elevation: 8.sp,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadiusGeometry.circular(15.r)
+                    )
+                  ), child: Row(
                     mainAxisAlignment: .center,
                     crossAxisAlignment: .center,
                     children: [
@@ -38,12 +44,6 @@ class SellState extends State<Sellscreen>{
                         child: Text("Create Listings",style: TextStyle(fontSize: 20.sp,color: Appcolors.textLight),),
                       )
                     ],
-                  ),style: ElevatedButton.styleFrom(
-                    backgroundColor: Appcolors.buttonbg,
-                    elevation: 8.sp,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadiusGeometry.circular(15.r)
-                    )
                   ),),
                 )
               ],
