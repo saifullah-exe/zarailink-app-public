@@ -8,9 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zarailink_app/constants/AppColors.dart';
 
 
+
+final supabase = Supabase.instance.client;
 final isSubmittingProvider = StateProvider<bool>((ref) => false);
 class Listingdetails extends ConsumerStatefulWidget {
   @override
@@ -39,6 +42,7 @@ class ListingState extends ConsumerState<Listingdetails>{
   int selectedIndex = 0;
   @override
   Widget build(BuildContext context) {
+    final isSubmitting=ref.watch(isSubmittingProvider);
     return Scaffold(
       backgroundColor: Appcolors.backgroundColor,
       body:SingleChildScrollView(
@@ -493,7 +497,7 @@ class ListingState extends ConsumerState<Listingdetails>{
                   width:double.infinity,
                   height: 50.h,
                   child: ElevatedButton(onPressed: (){
-                    String title="${selectedCrop}";
+                    //_PublishingData();
                   },style: ElevatedButton.styleFrom(
                     foregroundColor: Appcolors.textLight,
                     backgroundColor: Appcolors.buttonbg,
@@ -647,7 +651,54 @@ class ListingState extends ConsumerState<Listingdetails>{
   //now publishing the data code
   Future<void> _PublishingData()async{
     ref.read(isSubmittingProvider.notifier).state=true;
+    try{
+      List<String> photosUrls=[];
+      for(var image in images){
+        if(image!=null){
+          final url=await _UploadDatatoCloud(image);
+          if(url!=null){
+            photosUrls.add(url);
+          }
+        }
 
+        //conversions of maund in kgs
+        double quant=double.parse(quantity.text);
+        final double quantKgs=selectedUnit=='Maund'? quant * 40 : quant;
+        String title="${selectedCrop}";
+        final dateparts=dateController.text.split('/');
+        final expiresAt=DateTime(int.parse(dateparts[2]),
+        int.parse(dateparts[1]),
+        int.parse(dateparts[0])
+        );
+
+        //storing the data in supabase
+        await supabase.from("listings").insert({
+          'farmer_id':supabase.auth.currentUser!.id,
+          'crop_type':selectedCrop.toString(),
+          'title':title.toString(),
+          "quantity_kg":quantKgs,
+          "quantity_available_kg":quantKgs,
+          "unit_price_pkr":double.parse(pricepu.text),
+          'quality_grade': qualityGrades[selectedIndex].toLowerCase(),
+          'photos_json': photosUrls,
+          'province': selectedprovince,
+          'district': location.text.trim(),
+          'status': 'active',
+          'expires_at': expiresAt.toIso8601String(),
+        });
+
+        if(!mounted) return;
+        ScaffoldMessenger.of(context) .showSnackBar(SnackBar(content: Text("Listing Published! ")));
+
+      }
+    }catch(e){
+      ScaffoldMessenger.of(context) .showSnackBar(SnackBar(content: Text("${e}")));
+
+    }finally{
+        if(mounted){
+          ref.read(isSubmittingProvider.notifier).state=false;
+        }
+    }
   }
 
 }
