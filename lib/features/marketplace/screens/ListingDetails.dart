@@ -212,7 +212,7 @@ class ListingState extends ConsumerState<Listingdetails>{
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
                   children: [
-                    Image.asset("assets/images/quantity.png"),
+                    Image.asset("assets/images/ppu.png"),
                     SizedBox(width: 5.w,),
                     Text("Price Per Unit")
                   ],
@@ -632,7 +632,7 @@ class ListingState extends ConsumerState<Listingdetails>{
     );
   }
 
-  //backend methods to store the date to
+  //methods to store the date to
   //cloudinary and the supabase
   Future<String?> _UploadDatatoCloud(File image) async{
     final cloudname=dotenv.env['CLOUDINARY_CLOUD_NAME']!;
