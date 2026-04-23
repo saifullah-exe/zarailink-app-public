@@ -4,51 +4,57 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'InfoChip.dart';
 
-class Productdetails extends StatefulWidget{
+class Productdetails extends StatefulWidget {
   final Map<String, String> data;
   Productdetails({required this.data});
   @override
-  State<StatefulWidget> createState()=>ProductState();
-
+  State<StatefulWidget> createState() => ProductState();
 }
 
-class ProductState extends State<Productdetails>{
-
-  List<Map<String,String>> dummyBidData=[
+class ProductState extends State<Productdetails> {
+  List<Map<String, String>> dummyBidData = [
     {
-      "name":"Buyer 1",
-      "rating":"4.8",
-      "reviews":"26",
-       "offeredPrice":"5000",
-      "photo":"assets/images/boy.png"
+      "name": "Buyer 1",
+      "rating": "4.8",
+      "reviews": "26",
+      "offeredPrice": "5000",
+      "photo": "assets/images/boy.png"
     },
     {
-      "name":"Buyer 2",
-      "rating":"4.8",
-      "reviews":"26",
-      "offeredPrice":"4500",
-      "photo":"assets/images/boy.png"
+      "name": "Buyer 2",
+      "rating": "4.8",
+      "reviews": "26",
+      "offeredPrice": "4500",
+      "photo": "assets/images/boy.png"
+    },
+    {
+      "name": "Buyer 3",
+      "rating": "4.9",
+      "reviews": "16",
+      "offeredPrice": "4300",
+      "photo": "assets/images/boy.png"
     }
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
         backgroundColor: Colors.white,
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          leading: IconButton(
-            icon: const Icon(Icons.close, color: Colors.black),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: Text('Product Details',
-              style: TextStyle(
-                  fontSize: 17.sp,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black)),
-          centerTitle: true,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
         ),
+        title: Text('Product Details',
+            style: TextStyle(
+                fontSize: 17.sp,
+                fontWeight: FontWeight.w600,
+                color: Colors.black)),
+        centerTitle: true,
+      ),
+      // 1. Wrap the Column in a SingleChildScrollView
       body: SingleChildScrollView(
         child: Column(
           children: [
@@ -56,40 +62,40 @@ class ProductState extends State<Productdetails>{
               padding: const EdgeInsets.all(8.0),
               child: Container(
                 decoration: BoxDecoration(
-                  boxShadow: [BoxShadow(
-                    color: Colors.greenAccent.shade100
-                  )],
-                  borderRadius: BorderRadius.circular(15.r)
-                ),
+                    boxShadow: [
+                      BoxShadow(color: Colors.greenAccent.shade100)
+                    ],
+                    borderRadius: BorderRadius.circular(15.r)),
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
                   child: Row(
-                    mainAxisAlignment: .spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
                         child: Padding(
                           padding: const EdgeInsets.all(8.0),
-                          child: Text("Manual Mode",style: TextStyle(
-                            color: Colors.green,
-                            fontWeight: FontWeight.bold
-                          ),),
+                          child: Text(
+                            "Manual Mode",
+                            style: TextStyle(
+                                color: Colors.green,
+                                fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ),
                       InkWell(
-                        onTap: (){
-
-                        },
+                        onTap: () {},
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(10.r)
-                          ),
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(10.r)),
                           child: Padding(
                             padding: const EdgeInsets.all(8.0),
-                            child: Text("Enable ZaraiAgent",style: TextStyle(
-                              color: Colors.deepPurple,
-                              fontWeight: FontWeight.bold
-                            ),),
+                            child: Text(
+                              "Enable ZaraiAgent",
+                              style: TextStyle(
+                                  color: Colors.deepPurple,
+                                  fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ),
                       )
@@ -144,18 +150,17 @@ class ProductState extends State<Productdetails>{
                         ),
                         SizedBox(height: 8.h),
                         Column(
-                          crossAxisAlignment: .start,
-
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                               "Rs. ${widget.data['price']} / ${widget.data['unit']}",
-                              style: TextStyle(fontWeight: FontWeight.bold,fontSize: 18.sp),
+                              "Rs. ${widget.data['price']} / ${widget.data['unit']}",
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 18.sp),
                             ),
-                            SizedBox(height: 6.w,),
+                            SizedBox(
+                              height: 6.w,
+                            ),
                           ],
-                        ),
-                            ],
-                          ),
                         ),
                       ],
                     ),
@@ -163,62 +168,74 @@ class ProductState extends State<Productdetails>{
                   Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: Row(
-                      mainAxisAlignment: .spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12.r),
-                              border: Border.all(
-                                color: Colors.grey,
-                                width: 2.sp
-                              )
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Column(
-                                crossAxisAlignment: .start,
-                                children: [
-                                  Image.asset("assets/images/weight.png",width: 30.w,color: Colors.brown,),
-                                  SizedBox(height: 6.h,),
-                                  Text("Available Qty",style: TextStyle(
-                                    fontSize: 14.sp
-                                  ),),
-                                  Text("${widget.data['quantity']}",style: TextStyle(
-                                    fontSize: 20.sp,
-                                    fontWeight: FontWeight.bold
-                                  ),)
-
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 10.w,),
                         Expanded(
                           child: Container(
                             decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(12.r),
                                 border: Border.all(
-                                    color: Colors.grey,
-                                    width: 2.sp
-                                )
-                            ),
+                                    color: Colors.grey, width: 2.sp)),
                             child: Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: Column(
-                                crossAxisAlignment: .start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Image.asset("assets/images/pin.png",width: 30.w,color: Colors.brown,),
-                                  SizedBox(height: 6.h,),
-                                  Text("Location",style: TextStyle(
-                                      fontSize: 14.sp
-                                  ),),
-                                  Text("${widget.data['location']}",style: TextStyle(
-                                      fontSize: 20.sp,
-                                      fontWeight: FontWeight.bold
-                                  ),)
-
+                                  Image.asset(
+                                    "assets/images/weight.png",
+                                    width: 30.w,
+                                    color: Colors.brown,
+                                  ),
+                                  SizedBox(
+                                    height: 6.h,
+                                  ),
+                                  Text(
+                                    "Available Qty",
+                                    style: TextStyle(fontSize: 14.sp),
+                                  ),
+                                  Text(
+                                    "${widget.data['quantity']}",
+                                    style: TextStyle(
+                                        fontSize: 20.sp,
+                                        fontWeight: FontWeight.bold),
+                                  )
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 10.w,
+                        ),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12.r),
+                                border: Border.all(
+                                    color: Colors.grey, width: 2.sp)),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Image.asset(
+                                    "assets/images/pin.png",
+                                    width: 30.w,
+                                    color: Colors.brown,
+                                  ),
+                                  SizedBox(
+                                    height: 6.h,
+                                  ),
+                                  Text(
+                                    "Location",
+                                    style: TextStyle(fontSize: 14.sp),
+                                  ),
+                                  Text(
+                                    "${widget.data['location']}",
+                                    style: TextStyle(
+                                        fontSize: 20.sp,
+                                        fontWeight: FontWeight.bold),
+                                  )
                                 ],
                               ),
                             ),
@@ -227,23 +244,34 @@ class ProductState extends State<Productdetails>{
                       ],
                     ),
                   ),
-            SizedBox(height: 10.h,),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 10.h,
+            ),
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: Row(
                 children: [
-                  Text("Bids Received",style: TextStyle(
-                      fontSize: 25.sp,
-                    fontWeight: FontWeight.w700
-                  ),),
-                  SizedBox(width: 5.w,),
-                  Text("${widget.data['bids']}",style: TextStyle(
-                      fontSize: 25.sp,fontWeight: FontWeight.w700
-                  ),)
+                  Text(
+                    "Bids Received",
+                    style: TextStyle(
+                        fontSize: 25.sp, fontWeight: FontWeight.w700),
+                  ),
+                  SizedBox(
+                    width: 5.w,
+                  ),
+                  Text(
+                    "${widget.data['bids']}",
+                    style: TextStyle(
+                        fontSize: 25.sp, fontWeight: FontWeight.w700),
+                  )
                 ],
               ),
             ),
-              Divider(color: Colors.grey.shade300, thickness: 2),
+            Divider(color: Colors.grey.shade300, thickness: 2),
+
             ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -265,155 +293,151 @@ class ProductState extends State<Productdetails>{
                       )
                     ],
                   ),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          width: 4.w,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0D3E2A),
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(12.r),
-                              bottomLeft: Radius.circular(12.r),
-                            ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 4.w,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0D3E2A),
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(12.r),
+                            bottomLeft: Radius.circular(12.r),
                           ),
                         ),
-
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.all(12.w),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 20.r,
-                                      backgroundImage: AssetImage(data["photo"]!),
-                                    ),
-                                    SizedBox(width: 12.w),
-
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            data["name"]!,
-                                            style: TextStyle(
-                                              fontSize: 16.sp,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          SizedBox(height: 4.h),
-                                          Row(
-                                            children: [
-                                              Icon(Icons.star,
-                                                  color: Colors.orange.shade700,
-                                                  size: 14.sp),
-                                              SizedBox(width: 4.w),
-                                              Text(
-                                                "${data["rating"]} (${data["reviews"]} reviews)",
-                                                style: TextStyle(
-                                                  fontSize: 12.sp,
-                                                  color: Colors.grey.shade600,
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        ],
-                                      ),
-                                    ),
-
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.all(12.w),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 30.r,
+                                    backgroundImage:
+                                    AssetImage(data["photo"]!),
+                                  ),
+                                  SizedBox(width: 12.w),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          "Offered Price",
+                                          data["name"]!,
                                           style: TextStyle(
-                                            fontSize: 13.sp,
-                                            color: Colors.grey.shade600,
+                                            fontSize: 16.sp,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        SizedBox(height: 2.h),
-                                        Text(
-                                          "Rs. ${data["offeredPrice"]}",
-                                          style: TextStyle(
-                                            fontSize: 18.sp,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
+                                        SizedBox(height: 4.h),
+                                        Row(
+                                          children: [
+                                            Icon(Icons.star,
+                                                color: Colors.orange.shade700,
+                                                size: 14.sp),
+                                            SizedBox(width: 4.w),
+                                            Text(
+                                              "${data["rating"]} (${data["reviews"]} reviews)",
+                                              style: TextStyle(
+                                                fontSize: 12.sp,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ],
+                                        )
                                       ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        "Offered Price",
+                                        style: TextStyle(
+                                          fontSize: 13.sp,
+                                          color: Colors.grey.shade600,
+                                        ),
+                                      ),
+                                      SizedBox(height: 2.h),
+                                      Text(
+                                        "Rs. ${data["offeredPrice"]}",
+                                        style: TextStyle(
+                                          fontSize: 18.sp,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: 12.w, vertical: 10.h),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 3,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-
-                                        },style: ElevatedButton.styleFrom(
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: 12.w, vertical: 10.h),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    flex: 3,
+                                    child: ElevatedButton(
+                                      onPressed: () {},
+                                      style: ElevatedButton.styleFrom(
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadiusGeometry.circular(10.r),
-
+                                          borderRadius:
+                                          BorderRadiusGeometry.circular(
+                                              10.r),
                                         ),
                                         backgroundColor: Color(0xFF1B3A2D),
-                                        foregroundColor: Colors.white
+                                        foregroundColor: Colors.white,
                                       ),
-                                        child: const Text("Accept"),
-                                      ),
+                                      child: const Text("Accept"),
                                     ),
-                                    SizedBox(width: 8.w),
-                                    Expanded(
-                                      flex: 3,
-                                      child: OutlinedButton(
-                                        onPressed: () {
-
-                                        },style: ElevatedButton.styleFrom(
+                                  ),
+                                  SizedBox(width: 8.w),
+                                  Expanded(
+                                    flex: 3,
+                                    child: OutlinedButton(
+                                      onPressed: () {},
+                                      style: ElevatedButton.styleFrom(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                          BorderRadiusGeometry.circular(
+                                              10.r),
+                                        ),
+                                        backgroundColor: Colors.white,
+                                        foregroundColor: Colors.blue,
+                                      ),
+                                      child: const Text("Counter"),
+                                    ),
+                                  ),
+                                  SizedBox(width: 7.w),
+                                  OutlinedButton(
+                                    onPressed: () {},
+                                    style: OutlinedButton.styleFrom(
                                       shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadiusGeometry.circular(10.r),
-
-                                    ),
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: Colors.blue
-                              ),
-                                        child: const Text("Counter"),
+                                        borderRadius:
+                                        BorderRadius.circular(10.r),
                                       ),
                                     ),
-                                    SizedBox(width: 7.w),
-                                    Expanded(
-                                      flex: 1,
-                                      child: OutlinedButton(
-                                        onPressed: () {
-
-                                        },
-                                        child: Icon(Icons.close,
-                                            color: Colors.red, size: 15.sp),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                    child: Icon(Icons.close,
+                                        color: Colors.red, size: 22.sp),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 );
               },
-            )
+            ),
           ],
         ),
-      )
+      ),
     );
   }
-
 }
