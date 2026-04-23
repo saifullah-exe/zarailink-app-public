@@ -20,6 +20,7 @@ class Appcolors {
   static const Color warningColor = Color(0xFFFFC107);
   static const Color errorColor = Color(0xFFE53935);
   static const Color infoColor = Color(0xFF2196F3);
+  static const Color roboticblueColor = Color(0xFF52A6F6);
 
   // Background Colors
   static const Color backgroundColor = Color(0xFFFAFAFA);
