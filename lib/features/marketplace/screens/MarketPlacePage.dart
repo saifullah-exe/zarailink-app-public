@@ -38,14 +38,6 @@ class MarketPage extends State<Marketplacepage> {
                 Padding(
                   padding: const EdgeInsets.all(8.0),
                   child: Image.asset(
-                    "assets/images/back.png",
-                    width: 25.w,
-                    height: 30.h,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Image.asset(
                     "assets/images/market.png",
                     width: 25.w,
                     height: 30.h,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/marketplace/screens/MarketPlacePage.dart';
 import 'package:zarailink_app/features/marketplace/screens/SellScreen.dart';
 
 class Acceptpage extends StatefulWidget {
@@ -136,10 +137,12 @@ class AcceptState extends State<Acceptpage>
                     elevation: 0,
                   ),
                   onPressed: () {
-                    Navigator.pushAndRemoveUntil(
+                    setState(() {
+
+                    });
+                    Navigator.pushReplacement(
                       context,
-                      MaterialPageRoute(builder: (context) => Sellscreen()),
-                      (route) => false,
+                      MaterialPageRoute(builder: (context) => Marketplacepage()),
                     );
                   },
                   child: Text(

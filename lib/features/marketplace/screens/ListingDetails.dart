@@ -195,7 +195,9 @@ class ListingState extends ConsumerState<Listingdetails> {
               width: double.infinity,
               height: 52.h,
               child: ElevatedButton(
-                onPressed: isSubmitting ? null : _PublishingData,
+                onPressed: (){
+
+                },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _darkGreen,
                   shape: RoundedRectangleBorder(
@@ -613,7 +615,7 @@ class ListingState extends ConsumerState<Listingdetails> {
       ],
     ),
   );
-  // ── Date picker ─────────────────────────────────────────────────────────
+  // ── Date picker ──────────────
   Future<void> datepicker() async {
     final date = await showDatePicker(
         context: context,
@@ -626,7 +628,7 @@ class ListingState extends ConsumerState<Listingdetails> {
     }
   }
 
-  // ── Cloudinary upload ────────────────────────────────────────────────────
+  // ── Cloudinary upload ─────────
   Future<String?> _UploadDatatoCloud(File image) async {
     final cloudname = dotenv.env['CLOUDINARY_CLOUD_NAME']!;
     const uploadPreset = 'zarailink_listings';
@@ -641,7 +643,7 @@ class ListingState extends ConsumerState<Listingdetails> {
     return body['secure_url'] as String?;
   }
 
-  // ── Publish ──────────────────────────────────────────────────────────────
+  // ── Publish ───────────────────
   Future<void> _PublishingData() async {
     // ── Validate ──────────────────────────────────────────
     if (quantity.text.trim().isEmpty) {
@@ -676,20 +678,20 @@ class ListingState extends ConsumerState<Listingdetails> {
         int.parse(dateParts[0]),
       );
 
-      await supabase.from('listings').insert({
-        'farmer_id': supabase.auth.currentUser!.id,
-        'crop_type': selectedCrop,
-        'title': selectedCrop,
-        'quantity_kg': quantKgs,
-        'quantity_available_kg': quantKgs,
-        'unit_price_pkr': double.tryParse(pricepu.text) ?? 0,
-        'quality_grade': qualityGrades[selectedGrade]['label'].toString().toLowerCase(),
-        'photos_json': photoUrls,
-        'province': selectedProvince,
-        'district': location.text.trim(),
-        'status': 'active',
-        'expires_at': expiresAt.toIso8601String(),
-      });
+      // await supabase.from('listings').insert({
+      //   'farmer_id': supabase.auth.currentUser!.id,
+      //   'crop_type': selectedCrop,
+      //   'title': selectedCrop,
+      //   'quantity_kg': quantKgs,
+      //   'quantity_available_kg': quantKgs,
+      //   'unit_price_pkr': double.tryParse(pricepu.text) ?? 0,
+      //   'quality_grade': qualityGrades[selectedGrade]['label'].toString().toLowerCase(),
+      //   'photos_json': photoUrls,
+      //   'province': selectedProvince,
+      //   'district': location.text.trim(),
+      //   'status': 'active',
+      //   'expires_at': expiresAt.toIso8601String(),
+      // });
 
       if (!mounted) return;
       _showSnack('Listing Published! ✓');

@@ -371,6 +371,9 @@ class CounterState extends State<CounterOffer> {
       height: 52.h,
       child: ElevatedButton(
         onPressed: () {
+          setState(() {
+
+          });
           print('done');
         },
         style: ElevatedButton.styleFrom(

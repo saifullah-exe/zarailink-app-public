@@ -21,6 +21,7 @@ class SellState extends State<Sellscreen> {
       "grade": "Grade A",
       "bids": "3",
       "location": "Isb",
+      "status":"Manual"
     },
     {
       "cropImg": "assets/images/mazie.webp",
@@ -31,6 +32,7 @@ class SellState extends State<Sellscreen> {
       "grade": "Grade A+",
       "bids": "5",
       "location": "Islamabad",
+      "status":"ZaraiAgent"
     },
   ];
 
@@ -74,6 +76,9 @@ class SellState extends State<Sellscreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
+                    setState(() {
+
+                    });
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (context) => Listingdetails()),
@@ -126,6 +131,7 @@ class _ListingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () {
+
         Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => Productdetails(data: data)),

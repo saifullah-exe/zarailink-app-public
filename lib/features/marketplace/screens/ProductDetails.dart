@@ -385,6 +385,9 @@ class ProductState extends State<Productdetails> {
                                     flex: 3,
                                     child: ElevatedButton(
                                       onPressed: () {
+                                        setState(() {
+
+                                        });
                                         Navigator.push(context, MaterialPageRoute(builder: (context)=>Acceptpage(data: data, crop: widget.data['name']!, quantity: widget.data['quantity']!)));
                                       },
                                       style: ElevatedButton.styleFrom(
@@ -404,6 +407,9 @@ class ProductState extends State<Productdetails> {
                                     flex: 3,
                                     child: OutlinedButton(
                                       onPressed: () {
+                                        setState(() {
+
+                                        });
                                         Navigator.push(context, MaterialPageRoute(builder: (context)=>CounterOffer(data: data,listedPrice: widget.data['price']!)));
                                       },
                                       style: ElevatedButton.styleFrom(
@@ -420,7 +426,11 @@ class ProductState extends State<Productdetails> {
                                   ),
                                   SizedBox(width: 7.w),
                                   OutlinedButton(
-                                    onPressed: () {},
+                                    onPressed: () {
+                                      setState(() {
+                                        dummyBidData.removeAt(index);
+                                      });
+                                    },
                                     style: OutlinedButton.styleFrom(
                                       shape: RoundedRectangleBorder(
                                         borderRadius:
