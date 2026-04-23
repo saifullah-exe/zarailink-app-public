@@ -18,7 +18,7 @@ class MarketPage extends State<Marketplacepage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: 0,
       child: Scaffold(
         backgroundColor:Appcolors.backgroundColor ,
@@ -67,9 +67,9 @@ class MarketPage extends State<Marketplacepage> {
             Tab(
               child: Text("Sell"),
             ),
-            // Tab(
-            //   child: Text("Buy"),
-            // ),
+            Tab(
+              child: Text("Buy"),
+            ),
             Tab(
               child: Text("Orders"),
 
@@ -82,7 +82,7 @@ class MarketPage extends State<Marketplacepage> {
 
         body:TabBarView(children: [
           Sellscreen(),
-          // Buyscreen(),
+          Buyscreen(),
           OrderScreen(),
           Insightscreen()
         ])

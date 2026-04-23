@@ -9,6 +9,9 @@ class Sellscreen extends StatefulWidget{
 }
 
 class SellState extends State<Sellscreen>{
+  //loading the dummy data
+
+  List<Map<String,String>> dummyData=[{"cropImg":"assets/images/crops.png","name":"Wheat","price":"4500","Quantity":"50 maund","bids":"3"}];
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -57,7 +60,30 @@ class SellState extends State<Sellscreen>{
                   padding: const EdgeInsets.all(8.0),
                   child: Image.asset("assets/images/orders.png",height: 30.h,width: 30.w,),
                 ),
-                Text("My Listings",style: TextStyle(fontSize: 15.sp,color: Appcolors.textPrimary),)
+                Text("My Listings",style: TextStyle(fontSize: 15.sp,color: Appcolors.textPrimary),),
+                ListView.builder(itemBuilder:(builder,index){
+                  final data=dummyData[index];
+                  return Container(
+                    decoration: BoxDecoration(
+                    ),
+                    child: Row(
+                      children: [
+                        Column(
+                          children: [
+                            Image.asset(data['cropImg']!)
+                          ],
+                        ),
+                        Column(
+                          children: [
+                            Text('${data['name']}'),
+                            Text("Rs ${data['price']}"),
+                            Text("${data['Quantity']}")
+                          ],
+                        )
+                      ],
+                    ),
+                  );
+                },itemCount: dummyData.length,)
               ],
             ),
           ),
