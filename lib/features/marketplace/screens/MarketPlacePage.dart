@@ -56,18 +56,7 @@ class MarketPage extends State<Marketplacepage> {
                 )
               ],
             ),
-            InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => Listingdetails()),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Image.asset("assets/images/plus.png", width: 20.w, height: 20.h),
-              ),
-            )
+
           ],
         ),
       ),

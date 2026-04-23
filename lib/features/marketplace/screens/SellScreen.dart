@@ -22,6 +22,7 @@ class SellState extends State<Sellscreen> {
       "quantity": "50 maunds",
       "grade": "Grade A",
       "bids": "3",
+      "location":"Isb"
     },
     {
       "cropImg": "assets/images/mazie.webp",
@@ -31,6 +32,7 @@ class SellState extends State<Sellscreen> {
       "quantity": "30 maunds",
       "grade": "Grade A+",
       "bids": "5",
+      "location":"Islamabad"
     },
   ];
 
