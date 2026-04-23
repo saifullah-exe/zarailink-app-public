@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/marketplace/screens/AcceptPage.dart';
+import 'package:zarailink_app/features/marketplace/screens/CounterOfferPage.dart';
 
 import 'InfoChip.dart';
 
@@ -54,7 +56,7 @@ class ProductState extends State<Productdetails> {
                 color: Colors.black)),
         centerTitle: true,
       ),
-      // 1. Wrap the Column in a SingleChildScrollView
+
       body: SingleChildScrollView(
         child: Column(
           children: [
@@ -382,7 +384,9 @@ class ProductState extends State<Productdetails> {
                                   Expanded(
                                     flex: 3,
                                     child: ElevatedButton(
-                                      onPressed: () {},
+                                      onPressed: () {
+                                        Navigator.push(context, MaterialPageRoute(builder: (context)=>Acceptpage(data: data, crop: widget.data['name']!, quantity: widget.data['quantity']!)));
+                                      },
                                       style: ElevatedButton.styleFrom(
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
@@ -399,7 +403,9 @@ class ProductState extends State<Productdetails> {
                                   Expanded(
                                     flex: 3,
                                     child: OutlinedButton(
-                                      onPressed: () {},
+                                      onPressed: () {
+                                        Navigator.push(context, MaterialPageRoute(builder: (context)=>CounterOffer(data: data,listedPrice: widget.data['price']!)));
+                                      },
                                       style: ElevatedButton.styleFrom(
                                         shape: RoundedRectangleBorder(
                                           borderRadius:

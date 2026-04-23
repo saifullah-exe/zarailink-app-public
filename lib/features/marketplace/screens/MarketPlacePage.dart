@@ -14,7 +14,6 @@ class Marketplacepage extends StatefulWidget {
 }
 
 class MarketPage extends State<Marketplacepage> {
-
   int _currentIndex = 0;
 
   final List<Widget> _screens = [
@@ -38,11 +37,19 @@ class MarketPage extends State<Marketplacepage> {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Image.asset("assets/images/back.png", width: 25.w, height: 30.h),
+                  child: Image.asset(
+                    "assets/images/back.png",
+                    width: 25.w,
+                    height: 30.h,
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Image.asset("assets/images/market.png", width: 25.w, height: 30.h),
+                  child: Image.asset(
+                    "assets/images/market.png",
+                    width: 25.w,
+                    height: 30.h,
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(8.0),
@@ -53,10 +60,9 @@ class MarketPage extends State<Marketplacepage> {
                       color: Appcolors.textPrimary,
                     ),
                   ),
-                )
+                ),
               ],
             ),
-
           ],
         ),
       ),
@@ -77,10 +83,7 @@ class MarketPage extends State<Marketplacepage> {
         },
 
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.sell),
-            label: "Sell",
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.sell), label: "Sell"),
           BottomNavigationBarItem(
             icon: Icon(Icons.shopping_cart),
             label: "Buy",

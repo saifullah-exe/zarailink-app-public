@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:zarailink_app/constants/AppColors.dart';
 import 'package:zarailink_app/features/marketplace/screens/ListingDetails.dart';
 import 'package:zarailink_app/features/marketplace/screens/ProductDetails.dart';
 
-// Ensure InfoChip is imported appropriately for your project
 import 'InfoChip.dart';
 
 class Sellscreen extends StatefulWidget {
@@ -22,7 +20,7 @@ class SellState extends State<Sellscreen> {
       "quantity": "50 maunds",
       "grade": "Grade A",
       "bids": "3",
-      "location":"Isb"
+      "location": "Isb",
     },
     {
       "cropImg": "assets/images/mazie.webp",
@@ -32,7 +30,7 @@ class SellState extends State<Sellscreen> {
       "quantity": "30 maunds",
       "grade": "Grade A+",
       "bids": "5",
-      "location":"Islamabad"
+      "location": "Islamabad",
     },
   ];
 
@@ -121,13 +119,17 @@ class SellState extends State<Sellscreen> {
 
 class _ListingCard extends StatelessWidget {
   final Map<String, String> data;
+
   const _ListingCard({required this.data});
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: (){
-        Navigator.push(context, MaterialPageRoute(builder: (context)=>Productdetails(data: data,)));
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => Productdetails(data: data)),
+        );
       },
       child: Container(
         margin: EdgeInsets.only(bottom: 16.h),
