@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/marketplace/screens/BuyDetails.dart';
 
 class Buyscreen extends StatefulWidget {
   @override
@@ -64,17 +65,14 @@ class BuyState extends State<Buyscreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ── Search Bar ──
                   _buildSearchBar(),
 
                   SizedBox(height: 16.h),
 
-                  // ── Category Chips ──
                   _buildCategoryChips(),
 
                   SizedBox(height: 18.h),
 
-                  // ── Product Grid ──
                   _buildProductGrid(),
                 ],
               ),
@@ -271,7 +269,7 @@ class BuyState extends State<Buyscreen> {
                   height: 32.h,
                   child: ElevatedButton(
                     onPressed: () {
-                      // TODO: navigate to product detail
+                      Navigator.push(context, MaterialPageRoute(builder: (context) => BuyProductDetails(item: item)));
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _green,
