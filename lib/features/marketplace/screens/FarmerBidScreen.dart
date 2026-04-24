@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'BidCompleteScreen.dart';
+
 
 class FarmerBidScreen extends StatefulWidget {
   final Map<String, String> data;
@@ -278,7 +280,18 @@ class FarmerBidState extends State<FarmerBidScreen> {
                     );
                     return;
                   }
-                  print('Bid placed');
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => BidPlacedScreen(
+                        data: widget.data,
+                        bidPrice: bidController.text,
+                        quantity: quantityController.text,
+                        unit: selectedUnit,
+                        note: noteController.text,
+                      ),
+                    ),
+                  );
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1B4332),
