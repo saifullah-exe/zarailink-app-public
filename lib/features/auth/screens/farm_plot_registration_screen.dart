@@ -1,47 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
-import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
+import 'package:zarailink_app/features/auth/providers/farm_plot_provider.dart';
+import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
 
 // ============================================================
 // Screen 1.6 — Farm Plot Registration (Optional / Skippable)
 // ============================================================
 
 const List<String> _soilTypes = [
-  'Loam',
-  'Sandy Loam',
-  'Clay Loam',
-  'Silty Loam',
-  'Sandy',
-  'Clay',
-  'Silt',
-  'Silty Clay',
+  'Loam', 'Sandy Loam', 'Clay Loam', 'Silty Loam',
+  'Sandy', 'Clay', 'Silt', 'Silty Clay',
 ];
 
-class FarmPlotRegistrationScreen extends StatefulWidget {
+class FarmPlotRegistrationScreen extends ConsumerStatefulWidget {
   const FarmPlotRegistrationScreen({super.key});
 
   @override
-  State<FarmPlotRegistrationScreen> createState() =>
+  ConsumerState<FarmPlotRegistrationScreen> createState() =>
       _FarmPlotRegistrationScreenState();
 }
 
 class _FarmPlotRegistrationScreenState
-    extends State<FarmPlotRegistrationScreen>
+    extends ConsumerState<FarmPlotRegistrationScreen>
     with SingleTickerProviderStateMixin {
   final _plotNameController = TextEditingController();
-  final _areaController = TextEditingController();
+  final _areaController     = TextEditingController();
   String? _soilType = 'Loam';
   bool _isDetecting = false;
   double? _latitude;
   double? _longitude;
-  bool _isLoading = false;
 
   late AnimationController _anim;
-  late Animation<double> _fade;
-  late Animation<Offset> _slide;
+  late Animation<double>  _fade;
+  late Animation<Offset>  _slide;
 
   bool get _canRegister =>
       _plotNameController.text.trim().isNotEmpty &&
@@ -56,7 +51,7 @@ class _FarmPlotRegistrationScreenState
     ));
     _anim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 450));
-    _fade = CurvedAnimation(parent: _anim, curve: Curves.easeOut);
+    _fade  = CurvedAnimation(parent: _anim, curve: Curves.easeOut);
     _slide = Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero)
         .animate(CurvedAnimation(parent: _anim, curve: Curves.easeOut));
     _anim.forward();
@@ -78,67 +73,64 @@ class _FarmPlotRegistrationScreenState
     if (mounted) {
       setState(() {
         _isDetecting = false;
-        _latitude = 31.5204; // mock — Lahore
+        _latitude  = 31.5204; // mock — Lahore
         _longitude = 74.3587;
       });
     }
   }
 
-  void _skip() {
-    // Skip to onboarding complete / home dashboard
-    // TODO: Navigator.pushReplacement to OnboardingCompleteScreen or HomeScreen
-    Navigator.pop(context);
-  }
+  void _skip() => Navigator.pop(context);
 
   Future<void> _registerPlot() async {
-    if (!_canRegister || _isLoading) return;
-    
-    setState(() => _isLoading = true);
-    
-    try {
-      await UserRepository.instance.createFarmPlot(
-        plotName: _plotNameController.text.trim(),
-        areaAcres: double.tryParse(_areaController.text.trim()),
-        soilType: _soilType,
-        gpsLat: _latitude,
-        gpsLng: _longitude,
-      );
-      
-      if (!mounted) return;
-      _showSuccessAndPop();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.red.shade800,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _showSuccessAndPop() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Plot "${_plotNameController.text.trim()}" registered!'),
-        backgroundColor: ZaraiColors.primaryDark,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.r)),
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) Navigator.pop(context);
-    });
+    if (!_canRegister) return;
+    await ref.read(farmPlotProvider.notifier).createPlot(
+          plotName:  _plotNameController.text.trim(),
+          areaAcres: double.tryParse(_areaController.text.trim()),
+          soilType:  _soilType,
+          gpsLat:    _latitude,
+          gpsLng:    _longitude,
+        );
   }
 
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final plotState = ref.watch(farmPlotProvider);
+
+    // ── Pop with success SnackBar on plot registered
+    ref.listen<FarmPlotState>(farmPlotProvider, (prev, next) {
+      if (!next.isSuccess) return;
+      ref.read(farmPlotProvider.notifier).resetSuccess();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Plot "${_plotNameController.text.trim()}" registered successfully!'),
+          backgroundColor: AppColors.deepGreen,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8.r)),
+        ),
+      );
+      Future.delayed(const Duration(milliseconds: 800), () {
+        if (mounted) Navigator.pop(context);
+      });
+    });
+
+    // ── Show error SnackBar
+    ref.listen<FarmPlotState>(farmPlotProvider, (prev, next) {
+      if (next.error == null || next.error == prev?.error) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(next.error!),
+          backgroundColor: Colors.red.shade800,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      ref.read(farmPlotProvider.notifier).clearError();
+    });
 
     return Scaffold(
-      backgroundColor: ZaraiColors.pageBg,
+      backgroundColor: AppColors.backgroundColor,
       appBar: _buildAppBar(context),
       body: FadeTransition(
         opacity: _fade,
@@ -146,7 +138,6 @@ class _FarmPlotRegistrationScreenState
           position: _slide,
           child: Column(
             children: [
-              // Scrollable content
               Expanded(
                 child: SingleChildScrollView(
                   padding:
@@ -165,11 +156,11 @@ class _FarmPlotRegistrationScreenState
                         controller: _plotNameController,
                         textCapitalization: TextCapitalization.words,
                         style: GoogleFonts.inter(
-                            fontSize: 14.sp, color: ZaraiColors.textPrimary),
+                            fontSize: 14.sp, color: AppColors.textPrimary),
                         decoration: InputDecoration(
                           hintText: 'e.g., Main Wheat Field',
                           hintStyle: GoogleFonts.inter(
-                              fontSize: 14.sp, color: ZaraiColors.textHint),
+                              fontSize: 14.sp, color: AppColors.textHint),
                         ),
                       ),
                       SizedBox(height: 16.h),
@@ -190,12 +181,12 @@ class _FarmPlotRegistrationScreenState
                                           decimal: true),
                                   style: GoogleFonts.inter(
                                       fontSize: 14.sp,
-                                      color: ZaraiColors.textPrimary),
+                                      color: AppColors.textPrimary),
                                   decoration: InputDecoration(
                                     hintText: '2.5',
                                     hintStyle: GoogleFonts.inter(
                                         fontSize: 14.sp,
-                                        color: ZaraiColors.textHint),
+                                        color: AppColors.textHint),
                                   ),
                                 ),
                               ],
@@ -229,8 +220,8 @@ class _FarmPlotRegistrationScreenState
                       ),
                       SizedBox(height: 16.h),
 
-                      // Warning box
-                      _WarningBox(),
+                      // Plot count info (from local state)
+                      _WarningBox(plotCount: plotState.plots.length),
                       SizedBox(height: 16.h),
                     ],
                   ),
@@ -239,7 +230,7 @@ class _FarmPlotRegistrationScreenState
 
               // Pinned Register Plot button
               Container(
-                color: ZaraiColors.cardSurface,
+                color: AppColors.surfaceColor,
                 padding: EdgeInsets.fromLTRB(
                     16.w, 12.h, 16.w, bottomPadding + 12.h),
                 child: AnimatedOpacity(
@@ -249,37 +240,33 @@ class _FarmPlotRegistrationScreenState
                     width: double.infinity,
                     height: 54.h,
                     child: ElevatedButton(
-                      onPressed: _canRegister ? _registerPlot : null,
+                      onPressed: (_canRegister && !plotState.isLoading)
+                          ? _registerPlot
+                          : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: ZaraiColors.primaryDark,
-                        disabledBackgroundColor: ZaraiColors.primaryDark,
+                        backgroundColor: AppColors.deepGreen,
+                        disabledBackgroundColor: AppColors.deepGreen,
                         foregroundColor: Colors.white,
                         disabledForegroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10.r),
-                        ),
+                            borderRadius: BorderRadius.circular(10.r)),
                       ),
-                      child: _isLoading
+                      child: plotState.isLoading
                           ? SizedBox(
                               width: 24.sp,
                               height: 24.sp,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
+                              child: const CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2.5),
                             )
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(
-                                  'Register Plot',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 15.sp,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
+                                Text('Register Plot',
+                                    style: GoogleFonts.inter(
+                                        fontSize: 15.sp,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.white)),
                                 SizedBox(width: 8.w),
                                 Icon(Icons.check_circle_rounded,
                                     size: 18.sp, color: Colors.white),
@@ -298,45 +285,31 @@ class _FarmPlotRegistrationScreenState
 
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
-      backgroundColor: ZaraiColors.pageBg,
+      backgroundColor: AppColors.backgroundColor,
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: IconButton(
         icon: Icon(Icons.arrow_back_rounded,
-            size: 22.sp, color: ZaraiColors.textPrimary),
+            size: 22.sp, color: AppColors.textPrimary),
         onPressed: () => Navigator.pop(context),
       ),
-      title: Text(
-        'Register Farm Plot',
-        style: GoogleFonts.inter(
-          fontSize: 17.sp,
-          fontWeight: FontWeight.w700,
-          color: ZaraiColors.primaryDark,
-        ),
-      ),
-      centerTitle: false,
-      // ── Skip button (top-right)
+      title: const StepProgressPills(currentStep: 3, totalSteps: 4),
+      centerTitle: true,
       actions: [
         TextButton(
           onPressed: _skip,
-          child: Text(
-            'Skip',
-            style: GoogleFonts.inter(
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w600,
-              color: ZaraiColors.textSecondary,
-            ),
-          ),
+          child: Text('Skip',
+              style: GoogleFonts.inter(
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary)),
         ),
       ],
     );
   }
 }
 
-// ============================================================
-// Green Info Card
-// ============================================================
-
+// ── Green Info Card
 class _InfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -344,9 +317,8 @@ class _InfoCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: ZaraiColors.primaryDark,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
+          color: AppColors.primaryDark,
+          borderRadius: BorderRadius.circular(12.r)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -354,22 +326,18 @@ class _InfoCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'New Field Entry',
-                  style: GoogleFonts.inter(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
+                Text('New Field Entry',
+                    style: GoogleFonts.inter(
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white)),
                 SizedBox(height: 6.h),
                 Text(
                   'Accurate plot details help us provide better yield predictions and soil health insights.',
                   style: GoogleFonts.inter(
-                    fontSize: 12.sp,
-                    color: Colors.white.withValues(alpha: 0.80),
-                    height: 1.5,
-                  ),
+                      fontSize: 12.sp,
+                      color: Colors.white.withValues(alpha: 0.80),
+                      height: 1.5),
                 ),
               ],
             ),
@@ -383,10 +351,7 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
-// ============================================================
-// GPS Card
-// ============================================================
-
+// ── GPS Card
 class _GpsCard extends StatelessWidget {
   final bool isDetecting;
   final double? latitude;
@@ -404,66 +369,52 @@ class _GpsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: ZaraiColors.cardSurface,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: ZaraiColors.divider, width: 1),
-      ),
+          color: AppColors.surfaceColor,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(color: AppColors.dividerColor, width: 1)),
       child: Column(
         children: [
-          // Header row — GPS label + Detect button
           Padding(
             padding: EdgeInsets.fromLTRB(14.w, 14.h, 14.w, 10.h),
             child: Row(
               children: [
                 Icon(Icons.location_on_rounded,
-                    size: 18.sp, color: ZaraiColors.primaryDark),
+                    size: 18.sp, color: AppColors.primaryDark),
                 SizedBox(width: 6.w),
-                Text(
-                  'GPS\nCoordinates',
-                  style: GoogleFonts.inter(
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: ZaraiColors.textPrimary,
-                    height: 1.3,
-                  ),
-                ),
+                Text('GPS\nCoordinates',
+                    style: GoogleFonts.inter(
+                        fontSize: 13.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                        height: 1.3)),
                 const Spacer(),
-                // Amber detect pill
                 GestureDetector(
                   onTap: isDetecting ? null : onDetect,
                   child: Container(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: 16.w, vertical: 10.h),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(30.r),
-                    ),
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(30.r)),
                     child: isDetecting
                         ? SizedBox(
-                            width: 16.w,
-                            height: 16.w,
+                            width: 16.w, height: 16.w,
                             child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: ZaraiColors.warningText,
-                            ),
-                          )
+                                strokeWidth: 2,
+                                color: AppColors.orange800))
                         : Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.my_location_rounded,
-                                  size: 14.sp,
-                                  color: ZaraiColors.warningText),
+                                  size: 14.sp, color: AppColors.orange800),
                               SizedBox(width: 6.w),
-                              Text(
-                                'Detect My\nLocation',
-                                style: GoogleFonts.inter(
-                                  fontSize: 12.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: ZaraiColors.warningText,
-                                  height: 1.3,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
+                              Text('Detect My\nLocation',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 12.sp,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.orange800,
+                                      height: 1.3),
+                                  textAlign: TextAlign.center),
                             ],
                           ),
                   ),
@@ -471,7 +422,6 @@ class _GpsCard extends StatelessWidget {
               ],
             ),
           ),
-
           // Map placeholder
           Container(
             height: 140.h,
@@ -489,25 +439,18 @@ class _GpsCard extends StatelessWidget {
               color: const Color(0xFF4A7C59).withValues(alpha: 0.55),
               child: Center(
                 child: Container(
-                  width: 32.w,
-                  height: 32.w,
+                  width: 32.w, height: 32.w,
                   decoration: BoxDecoration(
-                    color: ZaraiColors.primaryDark,
-                    shape: BoxShape.circle,
-                    border:
-                        Border.all(color: Colors.white, width: 2.5),
-                  ),
-                  child: Icon(Icons.circle,
-                      size: 8.sp, color: Colors.white),
+                      color: AppColors.primaryDark,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2.5)),
+                  child: Icon(Icons.circle, size: 8.sp, color: Colors.white),
                 ),
               ),
             ),
           ),
-
-          // Lat / Lng display
           Padding(
-            padding:
-                EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 14.h),
+            padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 14.h),
             child: Row(
               children: [
                 Expanded(
@@ -538,33 +481,28 @@ class _CoordBox extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 10.sp,
-            fontWeight: FontWeight.w600,
-            color: ZaraiColors.textSecondary,
-            letterSpacing: 0.8,
-          ),
-        ),
+        Text(label,
+            style: GoogleFonts.inter(
+                fontSize: 10.sp,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+                letterSpacing: 0.8)),
         SizedBox(height: 4.h),
         Container(
           width: double.infinity,
           padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
           decoration: BoxDecoration(
-            color: ZaraiColors.subtleSurface,
-            borderRadius: BorderRadius.circular(6.r),
-          ),
+              color: AppColors.slate50,
+              borderRadius: BorderRadius.circular(6.r)),
           child: Text(
-            value ?? 'Detecting...',
+            value ?? 'Not detected',
             style: GoogleFonts.inter(
-              fontSize: 12.sp,
-              color: value != null
-                  ? ZaraiColors.textPrimary
-                  : ZaraiColors.textHint,
-              fontStyle:
-                  value == null ? FontStyle.italic : FontStyle.normal,
-            ),
+                fontSize: 12.sp,
+                color: value != null
+                    ? AppColors.textPrimary
+                    : AppColors.textHint,
+                fontStyle:
+                    value == null ? FontStyle.italic : FontStyle.normal),
           ),
         ),
       ],
@@ -572,36 +510,34 @@ class _CoordBox extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Warning Info Box
-// ============================================================
-
+// ── Warning Box — shows live plot count from provider
 class _WarningBox extends StatelessWidget {
+  final int plotCount;
+  const _WarningBox({required this.plotCount});
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
-        color: ZaraiColors.warningBg,
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(
-            color: ZaraiColors.warningText.withValues(alpha: 0.25), width: 1),
-      ),
+          color: AppColors.orange50,
+          borderRadius: BorderRadius.circular(10.r),
+          border: Border.all(
+              color: AppColors.orange800.withValues(alpha: 0.25), width: 1)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_rounded,
-              size: 18.sp, color: ZaraiColors.warningText),
+          Icon(Icons.info_rounded, size: 18.sp, color: AppColors.orange800),
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
-              'You can register up to 10 plots per account. You currently have 3 plots registered.',
+              'You can register up to 10 plots per account.'
+              '${plotCount > 0 ? ' You have $plotCount plot${plotCount > 1 ? 's' : ''} registered this session.' : ''}',
               style: GoogleFonts.inter(
-                fontSize: 13.sp,
-                color: ZaraiColors.warningText,
-                height: 1.5,
-                fontWeight: FontWeight.w500,
-              ),
+                  fontSize: 13.sp,
+                  color: AppColors.orange800,
+                  height: 1.5,
+                  fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -610,10 +546,7 @@ class _WarningBox extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Soil Type Dropdown
-// ============================================================
-
+// ── Soil Type Dropdown
 class _SoilDropdown extends StatelessWidget {
   final String? value;
   final ValueChanged<String?> onChanged;
@@ -625,21 +558,20 @@ class _SoilDropdown extends StatelessWidget {
       height: 48.h,
       padding: EdgeInsets.symmetric(horizontal: 12.w),
       decoration: BoxDecoration(
-        color: ZaraiColors.cardSurface,
-        borderRadius: BorderRadius.circular(8.r),
-        border: Border.all(color: ZaraiColors.divider, width: 1),
-      ),
+          color: AppColors.surfaceColor,
+          borderRadius: BorderRadius.circular(8.r),
+          border: Border.all(color: AppColors.dividerColor, width: 1)),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
           isExpanded: true,
           icon: Icon(Icons.keyboard_arrow_down_rounded,
-              size: 20.sp, color: ZaraiColors.textSecondary),
+              size: 20.sp, color: AppColors.textSecondary),
           style: GoogleFonts.inter(
               fontSize: 14.sp,
               fontWeight: FontWeight.w500,
-              color: ZaraiColors.textPrimary),
-          dropdownColor: ZaraiColors.cardSurface,
+              color: AppColors.textPrimary),
+          dropdownColor: AppColors.surfaceColor,
           borderRadius: BorderRadius.circular(10.r),
           onChanged: onChanged,
           items: _soilTypes
@@ -651,23 +583,17 @@ class _SoilDropdown extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Field Label helper
-// ============================================================
-
+// ── Field Label helper
 class _FieldLabel extends StatelessWidget {
   final String text;
   const _FieldLabel(this.text);
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: GoogleFonts.inter(
-        fontSize: 13.sp,
-        fontWeight: FontWeight.w600,
-        color: ZaraiColors.textPrimary,
-      ),
-    );
+    return Text(text,
+        style: GoogleFonts.inter(
+            fontSize: 13.sp,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary));
   }
 }

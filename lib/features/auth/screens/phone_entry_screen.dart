@@ -1,26 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
+import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/screens/otp_verification_screen.dart';
-import 'package:zarailink_app/features/auth/repositories/auth_repository.dart';
+import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
 
 // ============================================================
 // Screen 1.2 — Phone Number Entry
 // Layout: Back + Progress bar | Title | Phone row | CTA pinned
 // ============================================================
 
-class PhoneEntryScreen extends StatefulWidget {
-  /// 'farmer' | 'buyer' — selected on RoleSelectionScreen
-  final String role;
-  const PhoneEntryScreen({super.key, this.role = 'farmer'});
+class PhoneEntryScreen extends ConsumerStatefulWidget {
+  const PhoneEntryScreen({super.key});
 
   @override
-  State<PhoneEntryScreen> createState() => _PhoneEntryScreenState();
+  ConsumerState<PhoneEntryScreen> createState() => _PhoneEntryScreenState();
 }
 
-class _PhoneEntryScreenState extends State<PhoneEntryScreen>
+class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
     with SingleTickerProviderStateMixin {
   final TextEditingController _phoneController = TextEditingController();
   final FocusNode _phoneFocus = FocusNode();
@@ -29,9 +29,8 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
   late Animation<double> _fadeIn;
   late Animation<Offset> _slideUp;
 
-  bool _isLoading = false;
-
-  bool get _canProceed => _phoneController.text.replaceAll(' ', '').length >= 10;
+  bool get _canProceed =>
+      _phoneController.text.replaceAll(' ', '').length >= 10;
 
   @override
   void initState() {
@@ -54,7 +53,6 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
     ).animate(CurvedAnimation(parent: _animController, curve: Curves.easeOut));
 
     _animController.forward();
-
     _phoneController.addListener(() => setState(() {}));
   }
 
@@ -67,45 +65,42 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
   }
 
   Future<void> _onSendOtp() async {
-    if (!_canProceed || _isLoading) return;
-    
-    setState(() => _isLoading = true);
-    
+    if (!_canProceed) return;
     final phone = '+92${_phoneController.text.trim().replaceAll(' ', '')}';
-    
-    try {
-      await AuthRepository.instance.requestOtp(phone, role: widget.role);
-      
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => OtpVerificationScreen(
-            phoneNumber: phone,
-            role: widget.role,
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.red.shade800,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+    await ref.read(authProvider.notifier).requestOtp(phone);
   }
 
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final authState = ref.watch(authProvider);
+
+    // ── Navigate to OTP screen on success
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      if (!next.isOtpSent) return;
+      ref.read(authProvider.notifier).resetOtpSent();
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const OtpVerificationScreen()),
+      );
+    });
+
+    // ── Show error SnackBar
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      if (next.error == null || next.error == prev?.error) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(next.error!),
+          backgroundColor: Colors.red.shade800,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      ref.read(authProvider.notifier).clearError();
+    });
 
     return Scaffold(
-      backgroundColor: ZaraiColors.pageBg,
+      backgroundColor: AppColors.backgroundColor,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: FadeTransition(
@@ -115,7 +110,10 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
             child: Column(
               children: [
                 // ── Top bar: Back + Progress
-                _TopBar(onBack: () => Navigator.pop(context)),
+                _TopBar(
+                  onBack: () => Navigator.pop(context),
+                  totalSteps: authState.selectedRole == 'farmer' ? 4 : 3,
+                ),
 
                 // ── Scrollable content
                 Expanded(
@@ -130,7 +128,7 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
                           style: GoogleFonts.inter(
                             fontSize: 28.sp,
                             fontWeight: FontWeight.w700,
-                            color: ZaraiColors.primaryDark,
+                            color: AppColors.primaryDark,
                             height: 1.2,
                           ),
                           textAlign: TextAlign.center,
@@ -144,7 +142,7 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
                           style: GoogleFonts.inter(
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w400,
-                            color: ZaraiColors.textSecondary,
+                            color: AppColors.textSecondary,
                             height: 1.5,
                           ),
                           textAlign: TextAlign.center,
@@ -160,7 +158,7 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
                             style: GoogleFonts.inter(
                               fontSize: 14.sp,
                               fontWeight: FontWeight.w600,
-                              color: ZaraiColors.textPrimary,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
@@ -180,7 +178,7 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
                 // ── Pinned bottom: button + T&C
                 _BottomCta(
                   canProceed: _canProceed,
-                  isLoading: _isLoading,
+                  isLoading: authState.isLoading,
                   onSendOtp: _onSendOtp,
                   bottomPadding: bottomInset > 0 ? 16.h : bottomPadding + 24.h,
                 ),
@@ -199,7 +197,8 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
 
 class _TopBar extends StatelessWidget {
   final VoidCallback onBack;
-  const _TopBar({required this.onBack});
+  final int totalSteps;
+  const _TopBar({required this.onBack, required this.totalSteps});
 
   @override
   Widget build(BuildContext context) {
@@ -207,34 +206,27 @@ class _TopBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16.w, 12.h, 20.w, 0),
       child: Row(
         children: [
-          // Back button
           GestureDetector(
             onTap: onBack,
             behavior: HitTestBehavior.opaque,
             child: Row(
               children: [
-                Icon(
-                  Icons.arrow_back_rounded,
-                  size: 20.sp,
-                  color: ZaraiColors.textPrimary,
-                ),
+                Icon(Icons.arrow_back_rounded,
+                    size: 20.sp, color: AppColors.textPrimary),
                 SizedBox(width: 6.w),
                 Text(
                   'Back',
                   style: GoogleFonts.inter(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w500,
-                    color: ZaraiColors.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ],
             ),
           ),
-
           const Spacer(),
-
-          // Progress pills — step 1 of 3
-          _ProgressPills(currentStep: 0, totalSteps: 3),
+          StepProgressPills(currentStep: 0, totalSteps: totalSteps),
         ],
       ),
     );
@@ -242,37 +234,7 @@ class _TopBar extends StatelessWidget {
 }
 
 // ============================================================
-// Progress Pills
-// ============================================================
-
-class _ProgressPills extends StatelessWidget {
-  final int currentStep;
-  final int totalSteps;
-  const _ProgressPills({required this.currentStep, required this.totalSteps});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: List.generate(totalSteps, (i) {
-        final isActive = i == currentStep;
-        return Container(
-          margin: EdgeInsets.only(left: i == 0 ? 0 : 5.w),
-          width: isActive ? 28.w : 20.w,
-          height: 4.h,
-          decoration: BoxDecoration(
-            color: isActive
-                ? ZaraiColors.primaryDark
-                : ZaraiColors.divider,
-            borderRadius: BorderRadius.circular(10.r),
-          ),
-        );
-      }),
-    );
-  }
-}
-
-// ============================================================
-// Phone Input Row — [🇵🇰 +92 ▾] [number field]
+// Phone Input Row
 // ============================================================
 
 class _PhoneInputRow extends StatelessWidget {
@@ -285,12 +247,8 @@ class _PhoneInputRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Country code picker
         _CountryCodeBox(),
-
         SizedBox(width: 10.w),
-
-        // Number input field
         Expanded(
           child: SizedBox(
             height: 52.h,
@@ -305,36 +263,33 @@ class _PhoneInputRow extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 15.sp,
                 fontWeight: FontWeight.w500,
-                color: ZaraiColors.textPrimary,
+                color: AppColors.textPrimary,
                 letterSpacing: 0.5,
               ),
               decoration: InputDecoration(
                 hintText: '300 1234567',
                 hintStyle: GoogleFonts.inter(
-                  fontSize: 15.sp,
-                  color: ZaraiColors.textHint,
-                  letterSpacing: 0.5,
-                ),
+                    fontSize: 15.sp,
+                    color: AppColors.textHint,
+                    letterSpacing: 0.5),
                 filled: true,
-                fillColor: ZaraiColors.cardSurface,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 16.w,
-                  vertical: 0,
-                ),
+                fillColor: AppColors.surfaceColor,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 16.w, vertical: 0),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10.r),
-                  borderSide: const BorderSide(
-                      color: ZaraiColors.divider, width: 1),
+                  borderSide:
+                      const BorderSide(color: AppColors.dividerColor, width: 1),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10.r),
-                  borderSide: const BorderSide(
-                      color: ZaraiColors.divider, width: 1),
+                  borderSide:
+                      const BorderSide(color: AppColors.dividerColor, width: 1),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10.r),
                   borderSide: const BorderSide(
-                      color: ZaraiColors.primaryDark, width: 1.5),
+                      color: AppColors.primaryDark, width: 1.5),
                 ),
               ),
             ),
@@ -345,10 +300,6 @@ class _PhoneInputRow extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Country Code Box — 🇵🇰 +92 ▾
-// ============================================================
-
 class _CountryCodeBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -356,59 +307,40 @@ class _CountryCodeBox extends StatelessWidget {
       height: 52.h,
       padding: EdgeInsets.symmetric(horizontal: 12.w),
       decoration: BoxDecoration(
-        color: ZaraiColors.cardSurface,
+        color: AppColors.surfaceColor,
         borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(color: ZaraiColors.divider, width: 1),
+        border: Border.all(color: AppColors.dividerColor, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Pakistan flag emoji
           Text('🇵🇰', style: TextStyle(fontSize: 20.sp)),
-
           SizedBox(width: 6.w),
-
-          Text(
-            '+92',
-            style: GoogleFonts.inter(
-              fontSize: 15.sp,
-              fontWeight: FontWeight.w600,
-              color: ZaraiColors.textPrimary,
-            ),
-          ),
-
+          Text('+92',
+              style: GoogleFonts.inter(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary)),
           SizedBox(width: 4.w),
-
-          Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 18.sp,
-            color: ZaraiColors.textSecondary,
-          ),
+          Icon(Icons.keyboard_arrow_down_rounded,
+              size: 18.sp, color: AppColors.textSecondary),
         ],
       ),
     );
   }
 }
 
-// ============================================================
-// Phone Number Formatter — formats as "3XX XXXXXXX"
-// ============================================================
-
 class _PhoneNumberFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
+      TextEditingValue oldValue, TextEditingValue newValue) {
     final digits = newValue.text.replaceAll(' ', '');
     if (digits.isEmpty) return newValue.copyWith(text: '');
-
     final buffer = StringBuffer();
     for (int i = 0; i < digits.length && i < 10; i++) {
       if (i == 3) buffer.write(' ');
       buffer.write(digits[i]);
     }
-
     final formatted = buffer.toString();
     return newValue.copyWith(
       text: formatted,
@@ -418,7 +350,7 @@ class _PhoneNumberFormatter extends TextInputFormatter {
 }
 
 // ============================================================
-// Pinned Bottom CTA — Send OTP button + T&C
+// Pinned Bottom CTA
 // ============================================================
 
 class _BottomCta extends StatelessWidget {
@@ -437,12 +369,11 @@ class _BottomCta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: ZaraiColors.pageBg,
+      color: AppColors.backgroundColor,
       padding: EdgeInsets.fromLTRB(24.w, 12.h, 24.w, bottomPadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Send OTP button
           AnimatedOpacity(
             opacity: canProceed ? 1.0 : 0.55,
             duration: const Duration(milliseconds: 200),
@@ -450,10 +381,10 @@ class _BottomCta extends StatelessWidget {
               width: double.infinity,
               height: 54.h,
               child: ElevatedButton(
-                onPressed: canProceed ? onSendOtp : null,
+                onPressed: (canProceed && !isLoading) ? onSendOtp : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: ZaraiColors.primaryDark,
-                  disabledBackgroundColor: ZaraiColors.primaryDark,
+                  backgroundColor: AppColors.deepGreen,
+                  disabledBackgroundColor: AppColors.deepGreen,
                   foregroundColor: Colors.white,
                   disabledForegroundColor: Colors.white,
                   elevation: 0,
@@ -466,29 +397,21 @@ class _BottomCta extends StatelessWidget {
                     ? SizedBox(
                         width: 24.sp,
                         height: 24.sp,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
+                        child: const CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 2.5),
                       )
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            'Send OTP',
-                            style: GoogleFonts.inter(
-                              fontSize: 15.sp,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                              letterSpacing: 0.1,
-                            ),
-                          ),
+                          Text('Send OTP',
+                              style: GoogleFonts.inter(
+                                  fontSize: 15.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                  letterSpacing: 0.1)),
                           SizedBox(width: 8.w),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 18.sp,
-                            color: Colors.white,
-                          ),
+                          Icon(Icons.arrow_forward_rounded,
+                              size: 18.sp, color: Colors.white),
                         ],
                       ),
               ),
@@ -497,15 +420,13 @@ class _BottomCta extends StatelessWidget {
 
           SizedBox(height: 14.h),
 
-          // T&C text
           RichText(
             textAlign: TextAlign.center,
             text: TextSpan(
               style: GoogleFonts.inter(
-                fontSize: 12.sp,
-                color: ZaraiColors.textSecondary,
-                height: 1.5,
-              ),
+                  fontSize: 12.sp,
+                  color: AppColors.textSecondary,
+                  height: 1.5),
               children: [
                 const TextSpan(text: 'By continuing, you agree to our '),
                 TextSpan(
@@ -513,9 +434,9 @@ class _BottomCta extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,
-                    color: ZaraiColors.primaryDark,
+                    color: AppColors.primaryDark,
                     decoration: TextDecoration.underline,
-                    decorationColor: ZaraiColors.primaryDark,
+                    decorationColor: AppColors.primaryDark,
                   ),
                 ),
               ],

@@ -1,9 +1,7 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
 
 // ============================================================

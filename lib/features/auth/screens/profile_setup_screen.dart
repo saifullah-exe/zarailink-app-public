@@ -1,35 +1,37 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:zarailink_app/core/theme/app_theme.dart';
+import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
+import 'package:zarailink_app/features/auth/providers/profile_provider.dart';
 import 'package:zarailink_app/features/auth/screens/farm_plot_registration_screen.dart';
-import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
+import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
 
 // ============================================================
 // Screen 1.4 — Basic Profile Setup
-// Layout: Back + Step indicator | Scroll content | Pinned Next
 // ============================================================
 
-// ── Pakistan location data ───────────────────────────────────
 const Map<String, Map<String, List<String>>> _pkData = {
   'Punjab': {
-    'Lahore': ['Lahore City', 'Shalimar', 'Raiwind'],
+    'Lahore':     ['Lahore City', 'Shalimar', 'Raiwind'],
     'Faisalabad': ['Faisalabad City', 'Chak Jhumra', 'Samundri'],
     'Rawalpindi': ['Rawalpindi City', 'Taxila', 'Gujar Khan'],
-    'Multan': ['Multan City', 'Shujabad', 'Jalalpur Pirwala'],
+    'Multan':     ['Multan City', 'Shujabad', 'Jalalpur Pirwala'],
     'Gujranwala': ['Gujranwala City', 'Wazirabad', 'Kamoke'],
   },
   'Sindh': {
-    'Karachi': ['Karachi East', 'Karachi West', 'Karachi Central'],
-    'Hyderabad': ['Hyderabad City', 'Latifabad', 'Qasimabad'],
-    'Sukkur': ['Sukkur City', 'Rohri', 'Pano Aqil'],
+    'Karachi':    ['Karachi East', 'Karachi West', 'Karachi Central'],
+    'Hyderabad':  ['Hyderabad City', 'Latifabad', 'Qasimabad'],
+    'Sukkur':     ['Sukkur City', 'Rohri', 'Pano Aqil'],
   },
   'KPK': {
     'Peshawar': ['Peshawar City', 'Chamkani', 'Mattani'],
-    'Mardan': ['Mardan City', 'Katlang', 'Rustam'],
-    'Swat': ['Mingora', 'Matta', 'Khwazakhela'],
+    'Mardan':   ['Mardan City', 'Katlang', 'Rustam'],
+    'Swat':     ['Mingora', 'Matta', 'Khwazakhela'],
   },
   'Balochistan': {
     'Quetta': ['Quetta City', 'Mastung', 'Kuchlak'],
@@ -40,7 +42,7 @@ const Map<String, Map<String, List<String>>> _pkData = {
   },
   'AJK': {
     'Muzaffarabad': ['Muzaffarabad City', 'Hattian Bala', 'Neelum'],
-    'Mirpur': ['Mirpur City', 'Dadyal', 'Bhimber'],
+    'Mirpur':       ['Mirpur City', 'Dadyal', 'Bhimber'],
   },
   'Gilgit-Baltistan': {
     'Gilgit': ['Gilgit City', 'Nomal', 'Danyore'],
@@ -48,19 +50,18 @@ const Map<String, Map<String, List<String>>> _pkData = {
   },
 };
 
-class ProfileSetupScreen extends StatefulWidget {
+class ProfileSetupScreen extends ConsumerStatefulWidget {
   const ProfileSetupScreen({super.key});
 
   @override
-  State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
+  ConsumerState<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
 }
 
-class _ProfileSetupScreenState extends State<ProfileSetupScreen>
+class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
     with SingleTickerProviderStateMixin {
   final _nameController = TextEditingController();
   XFile? _photo;
   bool _isDetecting = false;
-  bool _isLoading = false;
 
   String? _province;
   String? _district;
@@ -108,44 +109,51 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
   }
 
   Future<void> _onNext() async {
-    if (!_canProceed || _isLoading) return;
-    
-    setState(() => _isLoading = true);
-    
-    try {
-      await UserRepository.instance.updateProfile(
-        fullName: _nameController.text.trim(),
-        province: _province,
-        district: _district,
-        tehsil: _tehsil,
-      );
-      
-      if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const FarmPlotRegistrationScreen(),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.red.shade800,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
+    if (!_canProceed) return;
+    await ref.read(profileProvider.notifier).updateProfile(
+          fullName: _nameController.text.trim(),
+          province: _province,
+          district: _district,
+          tehsil:   _tehsil,
+        );
   }
 
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final profileState = ref.watch(profileProvider);
+
+    // ── Navigate after profile saved ─ role-aware
+    ref.listen<ProfileState>(profileProvider, (prev, next) {
+      if (!next.isSuccess) return;
+      ref.read(profileProvider.notifier).resetSuccess();
+      final role = ref.read(authProvider).selectedRole;
+      if (role == 'farmer') {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const FarmPlotRegistrationScreen()),
+        );
+      } else {
+        // Buyer: onboarding complete — pop all screens back to root
+        Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+      }
+    });
+
+    // ── Show error SnackBar
+    ref.listen<ProfileState>(profileProvider, (prev, next) {
+      if (next.error == null || next.error == prev?.error) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(next.error!),
+          backgroundColor: Colors.red.shade800,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      ref.read(profileProvider.notifier).clearError();
+    });
 
     return Scaffold(
-      backgroundColor: ZaraiColors.pageBg,
+      backgroundColor: AppColors.backgroundColor,
       body: SafeArea(
         child: FadeTransition(
           opacity: _fade,
@@ -153,10 +161,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
             position: _slide,
             child: Column(
               children: [
-                // ── Top bar
-                _TopBar(onBack: () => Navigator.pop(context)),
+                _TopBar(
+          onBack: () => Navigator.pop(context),
+          totalSteps: ref.read(authProvider).selectedRole == 'farmer' ? 4 : 3,
+        ),
 
-                // ── Scrollable content
                 Expanded(
                   child: SingleChildScrollView(
                     padding:
@@ -164,83 +173,66 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Title
                         Center(
-                          child: Text(
-                            'Set Up Your Profile',
-                            style: GoogleFonts.inter(
-                              fontSize: 24.sp,
-                              fontWeight: FontWeight.w700,
-                              color: ZaraiColors.textPrimary,
-                              height: 1.2,
-                            ),
-                          ),
+                          child: Text('Set Up Your Profile',
+                              style: GoogleFonts.inter(
+                                  fontSize: 24.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                  height: 1.2)),
                         ),
                         SizedBox(height: 10.h),
                         Center(
                           child: Text(
                             'Tell us a bit about yourself so we can\npersonalize your experience.',
                             style: GoogleFonts.inter(
-                              fontSize: 14.sp,
-                              color: ZaraiColors.textSecondary,
-                              height: 1.5,
-                            ),
+                                fontSize: 14.sp,
+                                color: AppColors.textSecondary,
+                                height: 1.5),
                             textAlign: TextAlign.center,
                           ),
                         ),
 
                         SizedBox(height: 28.h),
 
-                        // ── Photo picker
+                        // Photo picker
                         Center(
                           child: _PhotoPicker(
-                            photo: _photo,
-                            onTap: _pickPhoto,
-                          ),
+                              photo: _photo, onTap: _pickPhoto),
                         ),
 
                         SizedBox(height: 28.h),
 
-                        // ── Full Name
-                        Text(
-                          'Full Name',
-                          style: GoogleFonts.inter(
-                            fontSize: 14.sp,
-                            fontWeight: FontWeight.w600,
-                            color: ZaraiColors.textPrimary,
-                          ),
-                        ),
+                        // Full Name
+                        Text('Full Name',
+                            style: GoogleFonts.inter(
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary)),
                         SizedBox(height: 8.h),
                         TextField(
                           controller: _nameController,
                           textCapitalization: TextCapitalization.words,
                           style: GoogleFonts.inter(
-                            fontSize: 15.sp,
-                            color: ZaraiColors.textPrimary,
-                          ),
+                              fontSize: 15.sp, color: AppColors.textPrimary),
                           decoration: InputDecoration(
                             hintText: 'e.g. Ahmad Khan',
                             hintStyle: GoogleFonts.inter(
-                              fontSize: 15.sp,
-                              color: ZaraiColors.textHint,
-                            ),
+                                fontSize: 15.sp, color: AppColors.textHint),
                           ),
                         ),
 
                         SizedBox(height: 28.h),
 
-                        // ── Your Location heading
-                        Text(
-                          'Your Location',
-                          style: GoogleFonts.inter(
-                            fontSize: 20.sp,
-                            fontWeight: FontWeight.w700,
-                            color: ZaraiColors.textPrimary,
-                          ),
-                        ),
+                        // Location heading
+                        Text('Your Location',
+                            style: GoogleFonts.inter(
+                                fontSize: 20.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary)),
                         SizedBox(height: 14.h),
 
-                        // Detect location button
+                        // Detect location
                         SizedBox(
                           width: double.infinity,
                           height: 52.h,
@@ -248,36 +240,29 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
                             onPressed:
                                 _isDetecting ? null : _detectLocation,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: ZaraiColors.primaryDark,
+                              backgroundColor: AppColors.deepGreen,
                               disabledBackgroundColor:
-                                  ZaraiColors.primaryDark.withValues(alpha: 0.7),
+                                  AppColors.primaryDark.withValues(alpha: 0.7),
                               foregroundColor: Colors.white,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10.r),
-                              ),
+                                  borderRadius: BorderRadius.circular(10.r)),
                             ),
                             child: _isDetecting
                                 ? Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       SizedBox(
-                                        width: 18.w,
-                                        height: 18.w,
+                                        width: 18.w, height: 18.w,
                                         child: const CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
+                                            color: Colors.white, strokeWidth: 2),
                                       ),
                                       SizedBox(width: 10.w),
-                                      Text(
-                                        'Detecting...',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 15.sp,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
-                                        ),
-                                      ),
+                                      Text('Detecting...',
+                                          style: GoogleFonts.inter(
+                                              fontSize: 15.sp,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white)),
                                     ],
                                   )
                                 : Row(
@@ -286,27 +271,21 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
                                       Icon(Icons.my_location_rounded,
                                           size: 18.sp, color: Colors.white),
                                       SizedBox(width: 8.w),
-                                      Text(
-                                        'Detect My Location',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 15.sp,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
-                                        ),
-                                      ),
+                                      Text('Detect My Location',
+                                          style: GoogleFonts.inter(
+                                              fontSize: 15.sp,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white)),
                                     ],
                                   ),
                           ),
                         ),
 
                         SizedBox(height: 18.h),
-
-                        // OR divider
                         _OrDivider(),
-
                         SizedBox(height: 18.h),
 
-                        // Province dropdown
+                        // Province
                         _LocationDropdown(
                           hint: 'Select Province',
                           value: _province,
@@ -320,7 +299,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
 
                         SizedBox(height: 10.h),
 
-                        // District dropdown
+                        // District
                         _LocationDropdown(
                           hint: 'Select District',
                           value: _district,
@@ -337,7 +316,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
 
                         SizedBox(height: 10.h),
 
-                        // Tehsil dropdown
+                        // Tehsil
                         _LocationDropdown(
                           hint: 'Select Tehsil',
                           value: _tehsil,
@@ -355,9 +334,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
                   ),
                 ),
 
-                // ── Pinned Next button
+                // Pinned Next button
                 Container(
-                  color: ZaraiColors.pageBg,
+                  color: AppColors.backgroundColor,
                   padding: EdgeInsets.fromLTRB(
                       24.w, 12.h, 24.w, bottomPadding + 16.h),
                   child: AnimatedOpacity(
@@ -367,34 +346,30 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
                       width: double.infinity,
                       height: 54.h,
                       child: ElevatedButton(
-                        onPressed: _canProceed ? _onNext : null,
+                        onPressed: (_canProceed && !profileState.isLoading)
+                            ? _onNext
+                            : null,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: ZaraiColors.primaryDark,
-                          disabledBackgroundColor: ZaraiColors.primaryDark,
+                          backgroundColor: AppColors.deepGreen,
+                          disabledBackgroundColor: AppColors.deepGreen,
                           foregroundColor: Colors.white,
                           disabledForegroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10.r),
-                          ),
+                              borderRadius: BorderRadius.circular(10.r)),
                         ),
-                        child: _isLoading
+                        child: profileState.isLoading
                             ? SizedBox(
                                 width: 24.sp,
                                 height: 24.sp,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.5,
-                                ),
+                                child: const CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2.5),
                               )
-                            : Text(
-                                'Next',
+                            : Text('Next',
                                 style: GoogleFonts.inter(
-                                  fontSize: 15.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
+                                    fontSize: 15.sp,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white)),
                       ),
                     ),
                   ),
@@ -408,13 +383,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen>
   }
 }
 
-// ============================================================
-// Top Bar — Back + Step indicator
-// ============================================================
-
+// ── Top Bar
 class _TopBar extends StatelessWidget {
   final VoidCallback onBack;
-  const _TopBar({required this.onBack});
+  final int totalSteps;
+  const _TopBar({required this.onBack, required this.totalSteps});
 
   @override
   Widget build(BuildContext context) {
@@ -425,30 +398,19 @@ class _TopBar extends StatelessWidget {
           IconButton(
             onPressed: onBack,
             icon: Icon(Icons.arrow_back_rounded,
-                size: 22.sp, color: ZaraiColors.textPrimary),
+                size: 22.sp, color: AppColors.textPrimary),
           ),
-          Expanded(
-            child: Text(
-              'Step 3 of 4',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w500,
-                color: ZaraiColors.textSecondary,
-              ),
-            ),
-          ),
-          SizedBox(width: 40.w), // balance the back button
+          const Spacer(),
+          StepProgressPills(currentStep: 2, totalSteps: totalSteps),
+          const Spacer(),
+          SizedBox(width: 40.w),
         ],
       ),
     );
   }
 }
 
-// ============================================================
-// Photo Picker — dashed circle + camera icon + green "+" badge
-// ============================================================
-
+// ── Photo Picker
 class _PhotoPicker extends StatelessWidget {
   final XFile? photo;
   final VoidCallback onTap;
@@ -465,38 +427,25 @@ class _PhotoPicker extends StatelessWidget {
             height: 90.w,
             child: Stack(
               children: [
-                // Dashed circle
                 CustomPaint(
                   size: Size(90.w, 90.w),
                   painter: _DashedCirclePainter(),
                   child: Container(
-                    width: 90.w,
-                    height: 90.w,
                     decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.transparent,
-                    ),
+                        shape: BoxShape.circle, color: Colors.transparent),
                     child: photo == null
-                        ? Icon(
-                            Icons.camera_alt_rounded,
-                            size: 32.sp,
-                            color: ZaraiColors.textHint,
-                          )
+                        ? Icon(Icons.camera_alt_rounded,
+                            size: 32.sp, color: AppColors.textHint)
                         : ClipOval(
-                            child: Image.network(
-                              photo!.path,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Icon(
-                                Icons.person_rounded,
-                                size: 40.sp,
-                                color: ZaraiColors.textHint,
-                              ),
-                            ),
+                            child: Image.network(photo!.path,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Icon(
+                                    Icons.person_rounded,
+                                    size: 40.sp,
+                                    color: AppColors.textHint)),
                           ),
                   ),
                 ),
-
-                // Green "+" badge
                 Positioned(
                   bottom: 2.h,
                   right: 2.w,
@@ -504,10 +453,10 @@ class _PhotoPicker extends StatelessWidget {
                     width: 24.w,
                     height: 24.w,
                     decoration: BoxDecoration(
-                      color: ZaraiColors.primaryDark,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: ZaraiColors.pageBg, width: 2),
-                    ),
+                        color: AppColors.primaryDark,
+                        shape: BoxShape.circle,
+                        border:
+                            Border.all(color: AppColors.backgroundColor, width: 2)),
                     child: Icon(Icons.add, size: 14.sp, color: Colors.white),
                   ),
                 ),
@@ -515,20 +464,15 @@ class _PhotoPicker extends StatelessWidget {
             ),
           ),
           SizedBox(height: 8.h),
-          Text(
-            'Upload Photo (Optional)',
-            style: GoogleFonts.inter(
-              fontSize: 13.sp,
-              color: ZaraiColors.textSecondary,
-            ),
-          ),
+          Text('Upload Photo (Optional)',
+              style: GoogleFonts.inter(
+                  fontSize: 13.sp, color: AppColors.textSecondary)),
         ],
       ),
     );
   }
 }
 
-// ── Dashed circle painter
 class _DashedCirclePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -536,23 +480,15 @@ class _DashedCirclePainter extends CustomPainter {
       ..color = const Color(0xFFD1D5DB)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
-
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 1;
     const dashCount = 28;
     const gapFraction = 0.45;
-
     for (int i = 0; i < dashCount; i++) {
       final startAngle = (2 * math.pi / dashCount) * i;
-      final sweepAngle =
-          (2 * math.pi / dashCount) * (1 - gapFraction);
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        startAngle,
-        sweepAngle,
-        false,
-        paint,
-      );
+      final sweepAngle = (2 * math.pi / dashCount) * (1 - gapFraction);
+      canvas.drawArc(Rect.fromCircle(center: center, radius: radius),
+          startAngle, sweepAngle, false, paint);
     }
   }
 
@@ -560,38 +496,29 @@ class _DashedCirclePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// ============================================================
-// OR Divider — lines + "OR SELECT MANUALLY"
-// ============================================================
-
+// ── OR Divider
 class _OrDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: Divider(color: ZaraiColors.divider, thickness: 1)),
+        Expanded(child: Divider(color: AppColors.dividerColor, thickness: 1)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 12.w),
-          child: Text(
-            'OR SELECT MANUALLY',
-            style: GoogleFonts.inter(
-              fontSize: 11.sp,
-              fontWeight: FontWeight.w500,
-              color: ZaraiColors.textSecondary,
-              letterSpacing: 0.5,
-            ),
-          ),
+          child: Text('OR SELECT MANUALLY',
+              style: GoogleFonts.inter(
+                  fontSize: 11.sp,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.5)),
         ),
-        Expanded(child: Divider(color: ZaraiColors.divider, thickness: 1)),
+        Expanded(child: Divider(color: AppColors.dividerColor, thickness: 1)),
       ],
     );
   }
 }
 
-// ============================================================
-// Location Dropdown
-// ============================================================
-
+// ── Location Dropdown
 class _LocationDropdown extends StatelessWidget {
   final String hint;
   final String? value;
@@ -608,43 +535,34 @@ class _LocationDropdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDisabled = onChanged == null || items.isEmpty;
-
     return Container(
       height: 52.h,
       padding: EdgeInsets.symmetric(horizontal: 14.w),
       decoration: BoxDecoration(
-        color: isDisabled
-            ? ZaraiColors.subtleSurface
-            : ZaraiColors.cardSurface,
+        color: isDisabled ? AppColors.slate50 : AppColors.surfaceColor,
         borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(color: ZaraiColors.divider, width: 1),
+        border: Border.all(color: AppColors.dividerColor, width: 1),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
-          hint: Text(
-            hint,
-            style: GoogleFonts.inter(
-              fontSize: 14.sp,
-              color: isDisabled
-                  ? ZaraiColors.textHint
-                  : ZaraiColors.textSecondary,
-            ),
-          ),
+          hint: Text(hint,
+              style: GoogleFonts.inter(
+                  fontSize: 14.sp,
+                  color: isDisabled
+                      ? AppColors.textHint
+                      : AppColors.textSecondary)),
           isExpanded: true,
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 22.sp,
-            color: isDisabled
-                ? ZaraiColors.textHint
-                : ZaraiColors.textSecondary,
-          ),
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
+              size: 22.sp,
+              color: isDisabled
+                  ? AppColors.textHint
+                  : AppColors.textSecondary),
           style: GoogleFonts.inter(
-            fontSize: 14.sp,
-            fontWeight: FontWeight.w500,
-            color: ZaraiColors.textPrimary,
-          ),
-          dropdownColor: ZaraiColors.cardSurface,
+              fontSize: 14.sp,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary),
+          dropdownColor: AppColors.surfaceColor,
           borderRadius: BorderRadius.circular(10.r),
           onChanged: isDisabled ? null : onChanged,
           items: items

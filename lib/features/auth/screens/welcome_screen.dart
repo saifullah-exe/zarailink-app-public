@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
+import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 import 'package:zarailink_app/features/auth/screens/role_selection_screen.dart';
 
 // ============================================================
@@ -64,7 +65,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     final screenHeight = 1.sh;
 
     return Scaffold(
-      backgroundColor: ZaraiColors.pageBg,
+      backgroundColor: AppColors.backgroundColor,
       body: Column(
         children: [
           // ── TOP 60%: Hero image with gradient fade at bottom
@@ -110,9 +111,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          ZaraiColors.pageBg.withValues(alpha: 0.55),
-                          ZaraiColors.pageBg.withValues(alpha: 0.90),
-                          ZaraiColors.pageBg,
+                          AppColors.backgroundColor.withValues(alpha: 0.55),
+                          AppColors.backgroundColor.withValues(alpha: 0.90),
+                          AppColors.backgroundColor,
                         ],
                         stops: const [0.0, 0.45, 0.78, 1.0],
                       ),
@@ -181,7 +182,7 @@ class _LanguageToggle extends StatelessWidget {
             Icon(
               Icons.language_rounded,
               size: 16.sp,
-              color: ZaraiColors.textSecondary,
+              color: AppColors.textSecondary,
             ),
             SizedBox(width: 6.w),
             Text(
@@ -189,7 +190,7 @@ class _LanguageToggle extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 13.sp,
                 fontWeight: FontWeight.w500,
-                color: ZaraiColors.textPrimary,
+                color: AppColors.textPrimary,
               ),
             ),
           ],
@@ -212,7 +213,7 @@ class _BottomContent extends StatelessWidget {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Container(
-      color: ZaraiColors.pageBg,
+      color: AppColors.backgroundColor,
       padding: EdgeInsets.fromLTRB(24.w, 4.h, 24.w, 0),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -228,7 +229,7 @@ class _BottomContent extends StatelessWidget {
             style: GoogleFonts.inter(
               fontSize: 15.sp,
               fontWeight: FontWeight.w400,
-              color: ZaraiColors.textSecondary,
+              color: AppColors.textSecondary,
               height: 1.5,
             ),
             textAlign: TextAlign.center,
@@ -241,7 +242,7 @@ class _BottomContent extends StatelessWidget {
             'کسانوں کی طاقت، منڈیوں کا ساتھ',
             style: GoogleFonts.notoNastaliqUrdu(
               fontSize: 14.sp,
-              color: ZaraiColors.textSecondary,
+              color: AppColors.textSecondary,
               height: 2.0,
             ),
             textAlign: TextAlign.center,
@@ -278,7 +279,7 @@ class _LogoRow extends StatelessWidget {
       children: [
         Icon(
           Icons.eco_rounded,
-          color: ZaraiColors.primary,
+          color: AppColors.deepGreen,
           size: 30.sp,
         ),
         SizedBox(width: 8.w),
@@ -287,7 +288,7 @@ class _LogoRow extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 26.sp,
             fontWeight: FontWeight.w700,
-            color: ZaraiColors.primary,
+            color: AppColors.deepGreen,
             letterSpacing: -0.5,
             height: 1.0,
           ),
@@ -313,7 +314,7 @@ class _GetStartedButton extends StatelessWidget {
           MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: ZaraiColors.primary,
+          backgroundColor: AppColors.deepGreen,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -362,9 +363,9 @@ class _AlreadyHaveAccountButton extends StatelessWidget {
           MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
         ),
         style: OutlinedButton.styleFrom(
-          foregroundColor: ZaraiColors.primaryDark,
+          foregroundColor: AppColors.primaryDark,
           backgroundColor: Colors.transparent,
-          side: BorderSide(color: ZaraiColors.primaryDark, width: 1.5.w),
+          side: BorderSide(color: AppColors.primaryDark, width: 1.5.w),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10.r),
           ),
@@ -376,7 +377,7 @@ class _AlreadyHaveAccountButton extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 15.sp,
             fontWeight: FontWeight.w600,
-            color: ZaraiColors.primaryDark,
+            color: AppColors.primaryDark,
             letterSpacing: 0.1,
           ),
         ),

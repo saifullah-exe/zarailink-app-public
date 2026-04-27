@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
+import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 
 // ============================================================
@@ -10,18 +12,15 @@ import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 // Comes after WelcomeScreen, before PhoneEntryScreen
 // ============================================================
 
-class RoleSelectionScreen extends StatefulWidget {
+class RoleSelectionScreen extends ConsumerStatefulWidget {
   const RoleSelectionScreen({super.key});
 
   @override
-  State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
+  ConsumerState<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
 }
 
-class _RoleSelectionScreenState extends State<RoleSelectionScreen>
+class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
     with SingleTickerProviderStateMixin {
-  // 'farmer' | 'buyer' | null (nothing selected yet)
-  String? _selectedRole = 'farmer'; // default matches mockup
-
   late AnimationController _anim;
   late Animation<double> _fade;
   late Animation<Offset> _slide;
@@ -52,12 +51,9 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
   }
 
   void _onContinue() {
-    if (_selectedRole == null) return;
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => PhoneEntryScreen(role: _selectedRole!),
-      ),
+      MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
     );
   }
 
@@ -66,7 +62,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
-      backgroundColor: ZaraiColors.pageBg,
+      backgroundColor: AppColors.backgroundColor,
       body: SafeArea(
         child: FadeTransition(
           opacity: _fade,
@@ -91,7 +87,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                           style: GoogleFonts.inter(
                             fontSize: 26.sp,
                             fontWeight: FontWeight.w800,
-                            color: ZaraiColors.textPrimary,
+                            color: AppColors.textPrimary,
                             height: 1.2,
                           ),
                         ),
@@ -102,7 +98,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                           'How would you like to use ZaraiLink today?',
                           style: GoogleFonts.inter(
                             fontSize: 15.sp,
-                            color: ZaraiColors.textSecondary,
+                            color: AppColors.textSecondary,
                             height: 1.5,
                           ),
                         ),
@@ -112,14 +108,13 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                         // ── Farmer Card
                         _RoleCard(
                           role: 'farmer',
-                          selectedRole: _selectedRole,
+                          selectedRole: ref.watch(authProvider).selectedRole,
                           emoji: '🌾',
                           title: 'I am a Farmer',
                           description:
                               'Sell your produce directly, manage your crops with precision tools, and also browse the marketplace as a buyer.',
                           badge: 'Seller + Buyer Access',
-                          onTap: () =>
-                              setState(() => _selectedRole = 'farmer'),
+                          onTap: () => ref.read(authProvider.notifier).selectRole('farmer'),
                         ),
 
                         SizedBox(height: 14.h),
@@ -127,14 +122,13 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                         // ── Buyer Card
                         _RoleCard(
                           role: 'buyer',
-                          selectedRole: _selectedRole,
+                          selectedRole: ref.watch(authProvider).selectedRole,
                           emoji: '🛒',
                           title: 'I am a Buyer',
                           description:
                               'Browse fresh harvests from local farms and purchase produce at competitive prices.',
                           badge: null,
-                          onTap: () =>
-                              setState(() => _selectedRole = 'buyer'),
+                          onTap: () => ref.read(authProvider.notifier).selectRole('buyer'),
                         ),
 
                         SizedBox(height: 20.h),
@@ -150,7 +144,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
 
                 // ── Pinned bottom CTA
                 _BottomCta(
-                  canProceed: _selectedRole != null,
+                  canProceed: true, // role always pre-selected
                   onContinue: _onContinue,
                   bottomPadding: bottomPadding,
                 ),
@@ -182,7 +176,7 @@ class _TopBar extends StatelessWidget {
             icon: Icon(
               Icons.arrow_back_rounded,
               size: 22.sp,
-              color: ZaraiColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const Spacer(),
@@ -191,14 +185,14 @@ class _TopBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.eco_rounded,
-                  size: 18.sp, color: ZaraiColors.primary),
+                  size: 18.sp, color: AppColors.deepGreen),
               SizedBox(width: 4.w),
               Text(
                 'ZaraiLink',
                 style: GoogleFonts.inter(
                   fontSize: 15.sp,
                   fontWeight: FontWeight.w700,
-                  color: ZaraiColors.primary,
+                  color: AppColors.deepGreen,
                 ),
               ),
             ],
@@ -249,19 +243,19 @@ class _RoleCard extends StatelessWidget {
         curve: Curves.easeOut,
         decoration: BoxDecoration(
           color: _isSelected
-              ? ZaraiColors.primaryTint
-              : ZaraiColors.cardSurface,
+              ? AppColors.green50
+              : AppColors.surfaceColor,
           borderRadius: BorderRadius.circular(14.r),
           border: Border.all(
             color: _isSelected
-                ? ZaraiColors.primaryDark
-                : ZaraiColors.divider,
+                ? AppColors.primaryDark
+                : AppColors.dividerColor,
             width: _isSelected ? 2.0 : 1.0,
           ),
           boxShadow: _isSelected
               ? [
                   BoxShadow(
-                    color: ZaraiColors.primaryDark.withValues(alpha: 0.10),
+                    color: AppColors.primaryDark.withValues(alpha: 0.10),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   )
@@ -307,7 +301,7 @@ class _RoleCard extends StatelessWidget {
                       style: GoogleFonts.inter(
                         fontSize: 16.sp,
                         fontWeight: FontWeight.w700,
-                        color: ZaraiColors.textPrimary,
+                        color: AppColors.textPrimary,
                         height: 1.2,
                       ),
                     ),
@@ -316,7 +310,7 @@ class _RoleCard extends StatelessWidget {
                       description,
                       style: GoogleFonts.inter(
                         fontSize: 13.sp,
-                        color: ZaraiColors.textSecondary,
+                        color: AppColors.textSecondary,
                         height: 1.5,
                       ),
                     ),
@@ -329,7 +323,7 @@ class _RoleCard extends StatelessWidget {
                           vertical: 4.h,
                         ),
                         decoration: BoxDecoration(
-                          color: ZaraiColors.primaryDark
+                          color: AppColors.primaryDark
                               .withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(20.r),
                         ),
@@ -339,7 +333,7 @@ class _RoleCard extends StatelessWidget {
                             Icon(
                               Icons.verified_rounded,
                               size: 11.sp,
-                              color: ZaraiColors.primaryDark,
+                              color: AppColors.primaryDark,
                             ),
                             SizedBox(width: 4.w),
                             Text(
@@ -347,7 +341,7 @@ class _RoleCard extends StatelessWidget {
                               style: GoogleFonts.inter(
                                 fontSize: 11.sp,
                                 fontWeight: FontWeight.w600,
-                                color: ZaraiColors.primaryDark,
+                                color: AppColors.primaryDark,
                               ),
                             ),
                           ],
@@ -368,12 +362,12 @@ class _RoleCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _isSelected
-                      ? ZaraiColors.primaryDark
+                      ? AppColors.primaryDark
                       : Colors.transparent,
                   border: Border.all(
                     color: _isSelected
-                        ? ZaraiColors.primaryDark
-                        : ZaraiColors.textHint,
+                        ? AppColors.primaryDark
+                        : AppColors.textHint,
                     width: 2.0,
                   ),
                 ),
@@ -451,7 +445,7 @@ class _BottomCta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: ZaraiColors.pageBg,
+      color: AppColors.backgroundColor,
       padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, bottomPadding + 20.h),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -465,8 +459,8 @@ class _BottomCta extends StatelessWidget {
               child: ElevatedButton(
                 onPressed: canProceed ? onContinue : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: ZaraiColors.primaryDark,
-                  disabledBackgroundColor: ZaraiColors.primaryDark,
+                  backgroundColor: AppColors.deepGreen,
+                  disabledBackgroundColor: AppColors.deepGreen,
                   foregroundColor: Colors.white,
                   disabledForegroundColor: Colors.white,
                   elevation: 0,
@@ -502,7 +496,7 @@ class _BottomCta extends StatelessWidget {
             text: TextSpan(
               style: GoogleFonts.inter(
                 fontSize: 12.sp,
-                color: ZaraiColors.textSecondary,
+                color: AppColors.textSecondary,
                 height: 1.5,
               ),
               children: [
@@ -512,9 +506,9 @@ class _BottomCta extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,
-                    color: ZaraiColors.primaryDark,
+                    color: AppColors.primaryDark,
                     decoration: TextDecoration.underline,
-                    decorationColor: ZaraiColors.primaryDark,
+                    decorationColor: AppColors.primaryDark,
                   ),
                 ),
               ],

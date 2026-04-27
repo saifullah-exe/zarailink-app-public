@@ -23,10 +23,7 @@ class ZaraiRoutes {
     splash:       (_) => const SplashScreen(),
     welcome:      (_) => const WelcomeScreen(),
     phoneEntry:   (_) => const PhoneEntryScreen(),
-    otpVerify:    (ctx) {
-      final phone = ModalRoute.of(ctx)?.settings.arguments as String?;
-      return OtpVerificationScreen(phoneNumber: phone ?? '+92 300 1234567');
-    },
+    otpVerify:    (_) => const OtpVerificationScreen(),
     // profileSetup registered when ProfileSetupScreen is built
   };
 
