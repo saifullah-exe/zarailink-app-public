@@ -14,9 +14,11 @@ import 'package:zarailink_app/features/auth/repositories/auth_repository.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String phoneNumber;
+  final String role;
   const OtpVerificationScreen({
     super.key,
     this.phoneNumber = '+92 300 1234567',
+    this.role = 'farmer',
   });
 
   @override

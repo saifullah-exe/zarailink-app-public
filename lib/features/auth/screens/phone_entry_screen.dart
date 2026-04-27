@@ -12,7 +12,9 @@ import 'package:zarailink_app/features/auth/repositories/auth_repository.dart';
 // ============================================================
 
 class PhoneEntryScreen extends StatefulWidget {
-  const PhoneEntryScreen({super.key});
+  /// 'farmer' | 'buyer' — selected on RoleSelectionScreen
+  final String role;
+  const PhoneEntryScreen({super.key, this.role = 'farmer'});
 
   @override
   State<PhoneEntryScreen> createState() => _PhoneEntryScreenState();
@@ -72,13 +74,16 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen>
     final phone = '+92${_phoneController.text.trim().replaceAll(' ', '')}';
     
     try {
-      await AuthRepository.instance.requestOtp(phone);
+      await AuthRepository.instance.requestOtp(phone, role: widget.role);
       
       if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => OtpVerificationScreen(phoneNumber: phone),
+          builder: (_) => OtpVerificationScreen(
+            phoneNumber: phone,
+            role: widget.role,
+          ),
         ),
       );
     } catch (e) {

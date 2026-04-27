@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
-import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
+import 'package:zarailink_app/features/auth/screens/role_selection_screen.dart';
 
 // ============================================================
 // Screen 1.1b — Welcome Screen
@@ -310,7 +310,7 @@ class _GetStartedButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
+          MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: ZaraiColors.primary,

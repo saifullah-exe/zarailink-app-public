@@ -14,15 +14,15 @@ class AuthRepository {
   // We will try to register with dummy data. If it fails due to conflict (409),
   // it means the user already exists, which is fine, we just proceed to OTP.
   // In a real production scenario, the backend would have a dedicated 'send-otp' endpoint.
-  Future<void> requestOtp(String phoneNumber) async {
+  Future<void> requestOtp(String phoneNumber, {String role = 'farmer'}) async {
     try {
       await _api.post(
         '/api/v1/auth/register',
         {
           'phone_number': phoneNumber,
-          'password': 'DefaultPassword123!', // Dummy password for now
-          'full_name': 'New Farmer',         // Dummy name, updated later
-          'role': 'farmer',
+          'password': 'DefaultPassword123!', // Placeholder; OTP-only flow
+          'full_name': 'New User',           // Updated later in ProfileSetupScreen
+          'role': role,
         },
         auth: false,
       );
