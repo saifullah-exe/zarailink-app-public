@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'BidCompleteScreen.dart';
 
+import '../../../core/theme/app_theme.dart';
 
 class FarmerBidScreen extends StatefulWidget {
   final Map<String, String> data;
@@ -39,13 +40,17 @@ class FarmerBidState extends State<FarmerBidScreen> {
     final quantity = widget.data['quantity'] ?? '';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F0),
+      backgroundColor: AppColors.ivory,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: AppColors.matWhite,
+        surfaceTintColor: AppColors.matTransparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18.sp, color: const Color(0xFF1A1A1A)),
+          icon: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            size: 18.sp,
+            color: AppColors.almostBlack,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -53,7 +58,7 @@ class FarmerBidState extends State<FarmerBidScreen> {
           style: TextStyle(
             fontSize: 17.sp,
             fontWeight: FontWeight.w800,
-            color: const Color(0xFF1A1A1A),
+            color: AppColors.almostBlack,
           ),
         ),
         centerTitle: true,
@@ -77,17 +82,17 @@ class FarmerBidState extends State<FarmerBidScreen> {
               style: TextStyle(
                 fontSize: 16.sp,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF1A1A1A),
+                color: AppColors.almostBlack,
               ),
             ),
             SizedBox(height: 12.h),
             Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.matWhite,
                 borderRadius: BorderRadius.circular(14.r),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: AppColors.matBlack.withOpacity(0.05),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -103,15 +108,15 @@ class FarmerBidState extends State<FarmerBidScreen> {
                       style: TextStyle(
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade600,
+                        color: AppColors.matGrey600,
                       ),
                     ),
                     SizedBox(height: 8.h),
                     Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5F5F0),
+                        color: AppColors.ivory,
                         borderRadius: BorderRadius.circular(10.r),
-                        border: Border.all(color: Colors.grey.shade200),
+                        border: Border.all(color: AppColors.matGrey200),
                       ),
                       child: Row(
                         children: [
@@ -122,29 +127,38 @@ class FarmerBidState extends State<FarmerBidScreen> {
                               style: TextStyle(
                                 fontSize: 15.sp,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF1A1A1A),
+                                color: AppColors.almostBlack,
                               ),
                             ),
                           ),
-                          Container(width: 1, height: 40.h, color: Colors.grey.shade200),
+                          Container(
+                            width: 1,
+                            height: 40.h,
+                            color: AppColors.matGrey200,
+                          ),
                           Expanded(
                             child: TextField(
                               controller: bidController,
                               keyboardType: TextInputType.number,
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
                               style: TextStyle(
                                 fontSize: 15.sp,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF1A1A1A),
+                                color: AppColors.almostBlack,
                               ),
                               decoration: InputDecoration(
                                 border: InputBorder.none,
                                 hintText: price,
                                 hintStyle: TextStyle(
                                   fontSize: 15.sp,
-                                  color: Colors.grey.shade400,
+                                  color: AppColors.matGrey400,
                                 ),
-                                contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 14.w,
+                                  vertical: 13.h,
+                                ),
                               ),
                               onChanged: (_) => setState(() {}),
                             ),
@@ -153,14 +167,14 @@ class FarmerBidState extends State<FarmerBidScreen> {
                       ),
                     ),
                     SizedBox(height: 16.h),
-                    Divider(color: Colors.grey.shade100, thickness: 1),
+                    Divider(color: AppColors.matGrey100, thickness: 1),
                     SizedBox(height: 16.h),
                     Text(
                       'Quantity',
                       style: TextStyle(
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade600,
+                        color: AppColors.matGrey600,
                       ),
                     ),
                     SizedBox(height: 8.h),
@@ -169,27 +183,32 @@ class FarmerBidState extends State<FarmerBidScreen> {
                         Expanded(
                           child: Container(
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF5F5F0),
+                              color: AppColors.ivory,
                               borderRadius: BorderRadius.circular(10.r),
-                              border: Border.all(color: Colors.grey.shade200),
+                              border: Border.all(color: AppColors.matGrey200),
                             ),
                             child: TextField(
                               controller: quantityController,
                               keyboardType: TextInputType.number,
-                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
                               style: TextStyle(
                                 fontSize: 15.sp,
                                 fontWeight: FontWeight.w700,
-                                color: const Color(0xFF1A1A1A),
+                                color: AppColors.almostBlack,
                               ),
                               decoration: InputDecoration(
                                 border: InputBorder.none,
                                 hintText: '0',
                                 hintStyle: TextStyle(
                                   fontSize: 15.sp,
-                                  color: Colors.grey.shade400,
+                                  color: AppColors.matGrey400,
                                 ),
-                                contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 14.w,
+                                  vertical: 13.h,
+                                ),
                               ),
                               onChanged: (_) => setState(() {}),
                             ),
@@ -199,9 +218,9 @@ class FarmerBidState extends State<FarmerBidScreen> {
                         Container(
                           padding: EdgeInsets.symmetric(horizontal: 12.w),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF5F5F0),
+                            color: AppColors.ivory,
                             borderRadius: BorderRadius.circular(10.r),
-                            border: Border.all(color: Colors.grey.shade200),
+                            border: Border.all(color: AppColors.matGrey200),
                           ),
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
@@ -209,49 +228,57 @@ class FarmerBidState extends State<FarmerBidScreen> {
                               style: TextStyle(
                                 fontSize: 14.sp,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF1A1A1A),
+                                color: AppColors.almostBlack,
                               ),
-                              icon: Icon(Icons.keyboard_arrow_down_rounded, size: 20.sp, color: Colors.grey.shade600),
+                              icon: Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 20.sp,
+                                color: AppColors.matGrey600,
+                              ),
                               items: units.map((u) {
-                                return DropdownMenuItem(value: u, child: Text(u));
+                                return DropdownMenuItem(
+                                  value: u,
+                                  child: Text(u),
+                                );
                               }).toList(),
-                              onChanged: (val) => setState(() => selectedUnit = val!),
+                              onChanged: (val) =>
+                                  setState(() => selectedUnit = val!),
                             ),
                           ),
                         ),
                       ],
                     ),
                     SizedBox(height: 16.h),
-                    Divider(color: Colors.grey.shade100, thickness: 1),
+                    Divider(color: AppColors.matGrey100, thickness: 1),
                     SizedBox(height: 16.h),
                     Text(
                       'Note to Seller (optional)',
                       style: TextStyle(
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade600,
+                        color: AppColors.matGrey600,
                       ),
                     ),
                     SizedBox(height: 8.h),
                     Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF5F5F0),
+                        color: AppColors.ivory,
                         borderRadius: BorderRadius.circular(10.r),
-                        border: Border.all(color: Colors.grey.shade200),
+                        border: Border.all(color: AppColors.matGrey200),
                       ),
                       child: TextField(
                         controller: noteController,
                         maxLines: 3,
                         style: TextStyle(
                           fontSize: 13.sp,
-                          color: const Color(0xFF1A1A1A),
+                          color: AppColors.almostBlack,
                         ),
                         decoration: InputDecoration(
                           border: InputBorder.none,
                           hintText: 'Add any terms or conditions...',
                           hintStyle: TextStyle(
                             fontSize: 13.sp,
-                            color: Colors.grey.shade400,
+                            color: AppColors.matGrey400,
                           ),
                           contentPadding: EdgeInsets.all(14.w),
                         ),
@@ -274,9 +301,12 @@ class FarmerBidState extends State<FarmerBidScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  if (bidController.text.isEmpty || quantityController.text.isEmpty) {
+                  if (bidController.text.isEmpty ||
+                      quantityController.text.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Please fill in bid price and quantity.')),
+                      const SnackBar(
+                        content: Text('Please fill in bid price and quantity.'),
+                      ),
                     );
                     return;
                   }
@@ -294,7 +324,7 @@ class FarmerBidState extends State<FarmerBidScreen> {
                   );
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1B4332),
+                  backgroundColor: AppColors.forestGreen,
                   elevation: 0,
                   padding: EdgeInsets.symmetric(vertical: 16.h),
                   shape: RoundedRectangleBorder(
@@ -306,7 +336,7 @@ class FarmerBidState extends State<FarmerBidScreen> {
                   style: TextStyle(
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: AppColors.matWhite,
                     letterSpacing: 0.2,
                   ),
                 ),
@@ -336,11 +366,11 @@ class _ProductSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.matWhite,
         borderRadius: BorderRadius.circular(16.r),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: AppColors.matBlack.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -361,9 +391,13 @@ class _ProductSummaryCard extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => Container(
                 height: 150.h,
-                color: const Color(0xFFF0EDE6),
+                color: AppColors.bone,
                 child: Center(
-                  child: Icon(Icons.image_rounded, color: Colors.grey.shade400, size: 40.sp),
+                  child: Icon(
+                    Icons.image_rounded,
+                    color: AppColors.matGrey400,
+                    size: 40.sp,
+                  ),
                 ),
               ),
             ),
@@ -381,13 +415,16 @@ class _ProductSummaryCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 17.sp,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF1A1A1A),
+                        color: AppColors.almostBlack,
                       ),
                     ),
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10.w,
+                        vertical: 4.h,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
+                        color: AppColors.green50,
                         borderRadius: BorderRadius.circular(20.r),
                       ),
                       child: Text(
@@ -395,7 +432,7 @@ class _ProductSummaryCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.sp,
                           fontWeight: FontWeight.w600,
-                          color: const Color(0xFF1B4332),
+                          color: AppColors.forestGreen,
                         ),
                       ),
                     ),
@@ -407,26 +444,42 @@ class _ProductSummaryCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15.sp,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF1B4332),
+                    color: AppColors.forestGreen,
                   ),
                 ),
                 SizedBox(height: 10.h),
-                Divider(color: Colors.grey.shade100, thickness: 1),
+                Divider(color: AppColors.matGrey100, thickness: 1),
                 SizedBox(height: 10.h),
                 Row(
                   children: [
-                    Icon(Icons.inventory_2_outlined, size: 14.sp, color: Colors.grey.shade500),
+                    Icon(
+                      Icons.inventory_2_outlined,
+                      size: 14.sp,
+                      color: AppColors.matGrey500,
+                    ),
                     SizedBox(width: 5.w),
                     Text(
                       quantity,
-                      style: TextStyle(fontSize: 12.sp, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: AppColors.matGrey600,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     SizedBox(width: 16.w),
-                    Icon(Icons.location_on_outlined, size: 14.sp, color: Colors.grey.shade500),
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 14.sp,
+                      color: AppColors.matGrey500,
+                    ),
                     SizedBox(width: 5.w),
                     Text(
                       location,
-                      style: TextStyle(fontSize: 12.sp, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        fontSize: 12.sp,
+                        color: AppColors.matGrey600,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
@@ -462,11 +515,11 @@ class _BidSummaryCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.matWhite,
         borderRadius: BorderRadius.circular(14.r),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: AppColors.matBlack.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -482,17 +535,27 @@ class _BidSummaryCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14.sp,
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF1A1A1A),
+                color: AppColors.almostBlack,
               ),
             ),
             SizedBox(height: 14.h),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Listed Price', style: TextStyle(fontSize: 13.sp, color: Colors.grey.shade600)),
+                Text(
+                  'Listed Price',
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.matGrey600,
+                  ),
+                ),
                 Text(
                   'Rs. $listedPrice / $unit',
-                  style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700, color: const Color(0xFF1A1A1A)),
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.almostBlack,
+                  ),
                 ),
               ],
             ),
@@ -500,13 +563,27 @@ class _BidSummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Your Bid', style: TextStyle(fontSize: 13.sp, color: Colors.grey.shade600)),
+                Text(
+                  'Your Bid',
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.matGrey600,
+                  ),
+                ),
                 Row(
                   children: [
                     if (bidLower)
-                      Icon(Icons.arrow_downward_rounded, size: 13.sp, color: Colors.red.shade400),
+                      Icon(
+                        Icons.arrow_downward_rounded,
+                        size: 13.sp,
+                        color: AppColors.matRed400,
+                      ),
                     if (bidHigher)
-                      Icon(Icons.arrow_upward_rounded, size: 13.sp, color: Colors.green.shade600),
+                      Icon(
+                        Icons.arrow_upward_rounded,
+                        size: 13.sp,
+                        color: AppColors.matGreen600,
+                      ),
                     SizedBox(width: 3.w),
                     Text(
                       bid > 0 ? 'Rs. $bidPrice / $unit' : '—',
@@ -514,10 +591,10 @@ class _BidSummaryCard extends StatelessWidget {
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w700,
                         color: bidLower
-                            ? Colors.red.shade400
+                            ? AppColors.matRed400
                             : bidHigher
-                            ? Colors.green.shade700
-                            : Colors.grey.shade400,
+                            ? AppColors.matGreen700
+                            : AppColors.matGrey400,
                       ),
                     ),
                   ],
@@ -528,29 +605,43 @@ class _BidSummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Quantity', style: TextStyle(fontSize: 13.sp, color: Colors.grey.shade600)),
+                Text(
+                  'Quantity',
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    color: AppColors.matGrey600,
+                  ),
+                ),
                 Text(
                   qty > 0 ? '$qty $selectedUnit' : '—',
-                  style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700, color: const Color(0xFF1A1A1A)),
+                  style: TextStyle(
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.almostBlack,
+                  ),
                 ),
               ],
             ),
             SizedBox(height: 12.h),
-            Divider(color: Colors.grey.shade100, thickness: 1),
+            Divider(color: AppColors.matGrey100, thickness: 1),
             SizedBox(height: 12.h),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   'Estimated Total',
-                  style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w800, color: const Color(0xFF1A1A1A)),
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.almostBlack,
+                  ),
                 ),
                 Text(
                   total > 0 ? 'Rs. ${total.toString()}' : '—',
                   style: TextStyle(
                     fontSize: 15.sp,
                     fontWeight: FontWeight.w800,
-                    color: const Color(0xFF1B4332),
+                    color: AppColors.forestGreen,
                   ),
                 ),
               ],

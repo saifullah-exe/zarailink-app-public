@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
+import '../../../core/theme/app_theme.dart';
+import '../services/listing_services.dart';
+
+
 class CounterOffer extends StatefulWidget {
-  final Map<String, String> data;
-  final String listedPrice;
+  final FarmerBidModel bid;
+  final double listedPrice;
 
   const CounterOffer({
     Key? key,
-    required this.data,
+    required this.bid,
     required this.listedPrice,
   }) : super(key: key);
 
@@ -17,23 +21,22 @@ class CounterOffer extends StatefulWidget {
 }
 
 class CounterState extends State<CounterOffer> {
+  final TextEditingController _priceController    = TextEditingController();
+  final TextEditingController _messageController  = TextEditingController();
+  bool _isSubmitting = false;
 
-  final TextEditingController _priceController = TextEditingController();
-  final TextEditingController _messageController = TextEditingController();
-
-  // ── Design tokens (matching product details screen) ──
-  static const Color _green = Color(0xFF2D6A4F);
-  static const Color _amber = Color(0xFFF59E0B);
-  static const Color _textDark = Color(0xFF1A1A1A);
-  static const Color _textGrey = Color(0xFF6B7280);
-  static const Color _border = Color(0xFFE5E7EB);
-  static const Color _bg = Color(0xFFF9FAF8);
+  static const Color _green    = AppColors.seaGreen;
+  static const Color _amber    = AppColors.amber500;
+  static const Color _textDark = AppColors.almostBlack;
+  static const Color _textGrey = AppColors.slate500;
+  static const Color _border   = AppColors.slate200;
+  static const Color _bg       = AppColors.snow;
 
   @override
   void initState() {
     super.initState();
-    // Pre-fill counter price as midpoint suggestion
-    _priceController.text = 'Rs. ${widget.listedPrice}';
+    // Pre-fill with the listing price as a suggested counter
+    _priceController.text = widget.listedPrice.toStringAsFixed(0);
   }
 
   @override
@@ -43,33 +46,58 @@ class CounterState extends State<CounterOffer> {
     super.dispose();
   }
 
-  /// Returns initials from buyer name for the avatar
-  String _getInitials(String name) {
-    final parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  // ── Send Counter ──────────────────────────────────────────────────────
+  // NOTE: The API only supports 'accept' | 'reject' for the respond
+  // endpoint. A counter-offer is expressed as a 'reject' — the farmer
+  // rejects the buyer's current bid, signalling the buyer to submit a new
+  // bid closer to the listing price. The counter-price shown here is only
+  // for the farmer's reference and the on-screen message.
+  Future<void> _sendCounter() async {
+    final raw          = _priceController.text.trim().replaceAll(',', '');
+    final counterPrice = double.tryParse(raw);
+
+    if (counterPrice == null || counterPrice <= 0) {
+      _showSnack('Please enter a valid counter price');
+      return;
     }
-    return name.isNotEmpty ? name[0].toUpperCase() : '?';
+    if (counterPrice > widget.listedPrice) {
+      _showSnack('Counter price cannot exceed your listing price');
+      return;
+    }
+    if (counterPrice <= widget.bid.buyerOfferPrice) {
+      _showSnack('Counter price must be higher than the buyer\'s offer');
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      await ListingService.respondToBid(
+        bidId:  widget.bid.id,
+        action: 'reject',
+      );
+
+      if (!mounted) return;
+      _showSnack('Counter offer sent ✓');
+      // Return true so ProductDetails knows to refresh
+      Navigator.pop(context, true);
+    } catch (e) {
+      _showSnack('Error: $e');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final buyerName = widget.data['name'] ?? 'Unknown Buyer';
-    final rating = widget.data['rating'] ?? '4.5';
-    final reviews = widget.data['reviews'] ?? '0';
-    final offeredPrice = widget.data['offeredPrice'] ?? '0';
-    final buyerType = widget.data['buyerType'] ?? 'Wholesaler';
-    final buyerMessage = widget.data['message'] ?? '';
-
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: AppColors.matWhite,
+        surfaceTintColor: AppColors.matTransparent,
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: _textDark, size: 22.sp),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(context, false),
         ),
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -93,18 +121,20 @@ class CounterState extends State<CounterOffer> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildBuyerCard(buyerName, rating, reviews, buyerType),
-
+            // ── Buyer card ───────────────────────────────────────────
+            _buildBuyerCard(),
             SizedBox(height: 14.h),
-            _buildPriceCard(offeredPrice, buyerMessage),
 
+            // ── Price comparison card ────────────────────────────────
+            _buildPriceCard(),
             SizedBox(height: 20.h),
 
+            // ── Counter input fields ─────────────────────────────────
             _buildCounterFields(),
-
             SizedBox(height: 32.h),
-            _buildSendButton(buyerName),
 
+            // ── Send button ──────────────────────────────────────────
+            _buildSendButton(),
             SizedBox(height: 24.h),
           ],
         ),
@@ -112,18 +142,18 @@ class CounterState extends State<CounterOffer> {
     );
   }
 
-  Widget _buildBuyerCard(
-      String name, String rating, String reviews, String type) {
+  // ── Buyer Card ────────────────────────────────────────────────────────
+  Widget _buildBuyerCard() {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.matWhite,
         borderRadius: BorderRadius.circular(14.r),
         border: Border.all(color: _border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.matBlack.withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -131,14 +161,28 @@ class CounterState extends State<CounterOffer> {
       ),
       child: Row(
         children: [
-          Image.asset("${widget.data['photo']}",width: 70,),
-          SizedBox(width: 12.w),
+          // Letter avatar
+          CircleAvatar(
+            radius: 28.r,
+            backgroundColor: const Color(0xFF1B4332),
+            child: Text(
+              widget.bid.buyerName.isNotEmpty
+                  ? widget.bid.buyerName[0].toUpperCase()
+                  : 'B',
+              style: TextStyle(
+                fontSize: 20.sp,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          SizedBox(width: 14.w),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name,
+                  widget.bid.buyerName,
                   style: TextStyle(
                     fontSize: 15.sp,
                     fontWeight: FontWeight.w700,
@@ -146,33 +190,23 @@ class CounterState extends State<CounterOffer> {
                   ),
                 ),
                 SizedBox(height: 4.h),
-                Row(
-                  children: [
-                    Icon(Icons.star_rounded,
-                        color: _amber, size: 14.sp),
-                    SizedBox(width: 3.w),
-                    Text(
-                      '$rating ($reviews reviews)',
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: _textGrey,
-                        fontWeight: FontWeight.w500,
-                      ),
+                Row(children: [
+                  Icon(Icons.star_rounded, color: _amber, size: 14.sp),
+                  SizedBox(width: 3.w),
+                  Text(
+                    '${widget.bid.buyerRating.toStringAsFixed(1)} '
+                        '(${widget.bid.buyerReviewCount} reviews)',
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: _textGrey,
+                      fontWeight: FontWeight.w500,
                     ),
-                    SizedBox(width: 6.w),
-                    Text('•',
-                        style: TextStyle(
-                            color: _textGrey, fontSize: 12.sp)),
-                    SizedBox(width: 6.w),
-                    Text(
-                      type,
-                      style: TextStyle(
-                        fontSize: 12.sp,
-                        color: _textGrey,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+                  ),
+                ]),
+                SizedBox(height: 4.h),
+                Text(
+                  'Round ${widget.bid.roundNumber}',
+                  style: TextStyle(fontSize: 11.sp, color: _textGrey),
                 ),
               ],
             ),
@@ -182,20 +216,18 @@ class CounterState extends State<CounterOffer> {
     );
   }
 
-  // ─────────────────────────────────────────────
-  // Price Comparison Card
-  // ─────────────────────────────────────────────
-  Widget _buildPriceCard(String offeredPrice, String buyerMessage) {
+  // ── Price Comparison Card ─────────────────────────────────────────────
+  Widget _buildPriceCard() {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.matWhite,
         borderRadius: BorderRadius.circular(14.r),
         border: Border.all(color: _border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.matBlack.withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -203,60 +235,36 @@ class CounterState extends State<CounterOffer> {
       ),
       child: Column(
         children: [
-          // Your Listing Price row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Your Listing Price',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  color: _textGrey,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                'Rs. ${widget.listedPrice}',
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
-              ),
-            ],
+          _priceRow(
+            label: 'Your Listing Price',
+            value: 'Rs. ${_fmt(widget.listedPrice)}',
+            valueColor: _textDark,
           ),
           SizedBox(height: 10.h),
-          // Buyer Bid row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Buyer Bid',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  color: _textGrey,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                'Rs. $offeredPrice',
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _amber,
-                ),
-              ),
-            ],
+          _priceRow(
+            label: 'Buyer\'s Offer',
+            value: 'Rs. ${_fmt(widget.bid.buyerOfferPrice)}',
+            valueColor: _amber,
           ),
+          // Previous agent counter (if any)
+          if (widget.bid.agentCounterPrice != null) ...[
+            SizedBox(height: 10.h),
+            _priceRow(
+              label: 'Previous Counter',
+              value: 'Rs. ${_fmt(widget.bid.agentCounterPrice!)}',
+              valueColor: _green,
+            ),
+          ],
           // Buyer message (if any)
-          if (buyerMessage.isNotEmpty) ...[
+          if (widget.bid.buyerMessage != null &&
+              widget.bid.buyerMessage!.isNotEmpty) ...[
             SizedBox(height: 12.h),
             Divider(color: _border, height: 1),
             SizedBox(height: 12.h),
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '"$buyerMessage"',
+                '"${widget.bid.buyerMessage}"',
                 style: TextStyle(
                   fontSize: 12.5.sp,
                   color: _textGrey,
@@ -271,90 +279,122 @@ class CounterState extends State<CounterOffer> {
     );
   }
 
+  Widget _priceRow({
+    required String label,
+    required String value,
+    required Color valueColor,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style: TextStyle(
+                fontSize: 13.sp,
+                color: _textGrey,
+                fontWeight: FontWeight.w500)),
+        Text(value,
+            style: TextStyle(
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w700,
+                color: valueColor)),
+      ],
+    );
+  }
+
+  // ── Counter Input Fields ──────────────────────────────────────────────
   Widget _buildCounterFields() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Counter Price label
-        Row(
-          children: [
-            Text('💬', style: TextStyle(fontSize: 14.sp)),
-            SizedBox(width: 6.w),
-            Text(
-              'Counter Price',
-              style: TextStyle(
-                fontSize: 13.5.sp,
-                fontWeight: FontWeight.w600,
-                color: _textDark,
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 8.h),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: _border),
-          ),
-          child: TextField(
-            controller: _priceController,
-            keyboardType: TextInputType.number,
+        Row(children: [
+          Text('💬', style: TextStyle(fontSize: 14.sp)),
+          SizedBox(width: 6.w),
+          Text(
+            'Your Counter Price (per maund)',
             style: TextStyle(
-              fontSize: 14.sp,
+              fontSize: 13.5.sp,
               fontWeight: FontWeight.w600,
               color: _textDark,
             ),
-            decoration: InputDecoration(
-              contentPadding:
-              EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-              border: InputBorder.none,
-              hintText: 'Rs. 0',
-              hintStyle: TextStyle(
-                fontSize: 14.sp,
-                color: _textGrey,
-              ),
-            ),
           ),
-        ),
-        SizedBox(height: 16.h),
-        Row(
-          children: [
-            Text('📋', style: TextStyle(fontSize: 14.sp)),
-            SizedBox(width: 6.w),
-            Text(
-              'Message (optional)',
-              style: TextStyle(
-                fontSize: 13.5.sp,
-                fontWeight: FontWeight.w600,
-                color: _textDark,
-              ),
-            ),
-          ],
-        ),
+        ]),
         SizedBox(height: 8.h),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.matWhite,
+            borderRadius: BorderRadius.circular(12.r),
+            border: Border.all(color: _border),
+          ),
+          child: Row(
+            children: [
+              Padding(
+                padding: EdgeInsets.only(left: 14.w),
+                child: Text('Rs.',
+                    style: TextStyle(
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w600,
+                        color: _textDark)),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _priceController,
+                  keyboardType: TextInputType.number,
+                  style: TextStyle(
+                      fontSize: 14.sp,
+                      fontWeight: FontWeight.w600,
+                      color: _textDark),
+                  decoration: InputDecoration(
+                    contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10.w, vertical: 14.h),
+                    border: InputBorder.none,
+                    hintText: '0',
+                    hintStyle:
+                    TextStyle(fontSize: 14.sp, color: _textGrey),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 6.h),
+        // Range hint
+        Text(
+          'Must be between Rs. ${_fmt(widget.bid.buyerOfferPrice)} '
+              'and Rs. ${_fmt(widget.listedPrice)}',
+          style: TextStyle(fontSize: 11.sp, color: _textGrey),
+        ),
+        SizedBox(height: 16.h),
+
+        Row(children: [
+          Text('📋', style: TextStyle(fontSize: 14.sp)),
+          SizedBox(width: 6.w),
+          Text(
+            'Message (optional)',
+            style: TextStyle(
+              fontSize: 13.5.sp,
+              fontWeight: FontWeight.w600,
+              color: _textDark,
+            ),
+          ),
+        ]),
+        SizedBox(height: 8.h),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.matWhite,
             borderRadius: BorderRadius.circular(12.r),
             border: Border.all(color: _border),
           ),
           child: TextField(
             controller: _messageController,
             maxLines: 4,
-            style: TextStyle(
-              fontSize: 13.5.sp,
-              color: _textDark,
-            ),
+            style: TextStyle(fontSize: 13.5.sp, color: _textDark),
             decoration: InputDecoration(
-              contentPadding:
-              EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+              contentPadding: EdgeInsets.symmetric(
+                  horizontal: 14.w, vertical: 14.h),
               border: InputBorder.none,
-              hintText: 'Your terms...',
-              hintStyle: TextStyle(
-                fontSize: 13.5.sp,
-                color: _textGrey,
-              ),
+              hintText: 'Explain your terms to the buyer...',
+              hintStyle:
+              TextStyle(fontSize: 13.5.sp, color: _textGrey),
             ),
           ),
         ),
@@ -362,29 +402,24 @@ class CounterState extends State<CounterOffer> {
     );
   }
 
-  // ─────────────────────────────────────────────
-  // Bottom Send Button
-  // ─────────────────────────────────────────────
-  Widget _buildSendButton(String buyerName) {
+  // ── Send Button ───────────────────────────────────────────────────────
+  Widget _buildSendButton() {
     return SizedBox(
       width: double.infinity,
       height: 52.h,
       child: ElevatedButton(
-        onPressed: () {
-          setState(() {
-
-          });
-          print('done');
-        },
+        onPressed: _isSubmitting ? null : _sendCounter,
         style: ElevatedButton.styleFrom(
           backgroundColor: _amber,
-          foregroundColor: Colors.white,
+          disabledBackgroundColor: _amber.withOpacity(0.6),
+          foregroundColor: AppColors.matWhite,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14.r),
-          ),
+              borderRadius: BorderRadius.circular(14.r)),
         ),
-        child: Text(
+        child: _isSubmitting
+            ? const CircularProgressIndicator(color: Colors.white)
+            : Text(
           '📨  Send Counter Offer',
           style: TextStyle(
             fontSize: 15.sp,
@@ -395,4 +430,11 @@ class CounterState extends State<CounterOffer> {
       ),
     );
   }
+
+  void _showSnack(String msg) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(msg)));
 }
+
+String _fmt(double price) => price
+    .toStringAsFixed(0)
+    .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');

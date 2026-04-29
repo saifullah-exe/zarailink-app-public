@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import '../../../core/theme/app_theme.dart';
 import 'package:zarailink_app/features/marketplace/screens/BuyDetails.dart';
 
 class Buyscreen extends StatefulWidget {
@@ -37,13 +39,12 @@ class BuyState extends State<Buyscreen> {
     'Fertilizer',
   ];
 
-  // ── Design tokens ──
-  static const Color _green = Color(0xFF1E4D2B);
-  static const Color _greenLight = Color(0xFFE8F5E9);
-  static const Color _textDark = Color(0xFF1A1A1A);
-  static const Color _textGrey = Color(0xFF6B7280);
-  static const Color _border = Color(0xFFE5E7EB);
-  static const Color _bg = Color(0xFFF9F9F6);
+  static const Color _green = AppColors.pineGreen;
+  static const Color _greenLight = AppColors.green50;
+  static const Color _textDark = AppColors.almostBlack;
+  static const Color _textGrey = AppColors.slate500;
+  static const Color _border = AppColors.slate200;
+  static const Color _bg = AppColors.floralWhite;
 
   @override
   void dispose() {
@@ -55,13 +56,11 @@ class BuyState extends State<Buyscreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
-      // ── Body ──
       body: Column(
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding:
-              EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -80,7 +79,6 @@ class BuyState extends State<Buyscreen> {
           ),
         ],
       ),
-
     );
   }
 
@@ -91,7 +89,7 @@ class BuyState extends State<Buyscreen> {
     return Container(
       height: 48.h,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.matWhite,
         borderRadius: BorderRadius.circular(12.r),
         border: Border.all(color: _border),
       ),
@@ -100,12 +98,13 @@ class BuyState extends State<Buyscreen> {
         style: TextStyle(fontSize: 14.sp, color: _textDark),
         decoration: InputDecoration(
           border: InputBorder.none,
-          contentPadding:
-          EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 14.w,
+            vertical: 13.h,
+          ),
           hintText: 'Search crops, seeds, machinery...',
           hintStyle: TextStyle(fontSize: 13.sp, color: _textGrey),
-          prefixIcon: Icon(Icons.search_rounded,
-              color: _textGrey, size: 20.sp),
+          prefixIcon: Icon(Icons.search_rounded, color: _textGrey, size: 20.sp),
         ),
       ),
     );
@@ -125,17 +124,15 @@ class BuyState extends State<Buyscreen> {
             child: GestureDetector(
               onTap: () => setState(() => _selectedCategory = i),
               child: Container(
-                padding: EdgeInsets.symmetric(
-                    horizontal: 16.w, vertical: 8.h),
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? Color(0xFFEDD9B8) // warm tan for "All"
-                      : Colors.white,
+                      ? AppColors
+                            .wheat // warm tan for "All"
+                      : AppColors.matWhite,
                   borderRadius: BorderRadius.circular(20.r),
                   border: Border.all(
-                    color: isSelected
-                        ? Color(0xFFEDD9B8)
-                        : _border,
+                    color: isSelected ? AppColors.wheat : _border,
                     width: 1.2,
                   ),
                 ),
@@ -143,9 +140,7 @@ class BuyState extends State<Buyscreen> {
                   _categories[i],
                   style: TextStyle(
                     fontSize: 13.sp,
-                    fontWeight: isSelected
-                        ? FontWeight.w700
-                        : FontWeight.w500,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: _textDark,
                   ),
                 ),
@@ -183,12 +178,12 @@ class BuyState extends State<Buyscreen> {
   Widget _buildProductCard(Map<String, String> item) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.matWhite,
         borderRadius: BorderRadius.circular(14.r),
         border: Border.all(color: _border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: AppColors.matBlack.withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -199,29 +194,29 @@ class BuyState extends State<Buyscreen> {
         children: [
           // ── Product Image ──
           ClipRRect(
-            borderRadius:
-            BorderRadius.vertical(top: Radius.circular(14.r)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
             child: Image.asset(
               item['photo']!,
               height: 130.h,
               width: double.infinity,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) =>
-                  Container(
-                    height: 130.h,
-                    color: Color(0xFFF0EDE6),
-                    child: Center(
-                      child: Icon(Icons.image_rounded,
-                          color: _textGrey, size: 32.sp),
-                    ),
+              errorBuilder: (_, __, ___) => Container(
+                height: 130.h,
+                color: AppColors.bone,
+                child: Center(
+                  child: Icon(
+                    Icons.image_rounded,
+                    color: _textGrey,
+                    size: 32.sp,
                   ),
+                ),
+              ),
             ),
           ),
 
           // ── Info ──
           Padding(
-            padding:
-            EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -250,15 +245,15 @@ class BuyState extends State<Buyscreen> {
                 // Quantity as location-style info
                 Row(
                   children: [
-                    Icon(Icons.inventory_2_outlined,
-                        size: 11.sp, color: _textGrey),
+                    Icon(
+                      Icons.inventory_2_outlined,
+                      size: 11.sp,
+                      color: _textGrey,
+                    ),
                     SizedBox(width: 3.w),
                     Text(
                       item['quantity']!,
-                      style: TextStyle(
-                        fontSize: 11.sp,
-                        color: _textGrey,
-                      ),
+                      style: TextStyle(fontSize: 11.sp, color: _textGrey),
                     ),
                   ],
                 ),
@@ -269,11 +264,16 @@ class BuyState extends State<Buyscreen> {
                   height: 32.h,
                   child: ElevatedButton(
                     onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (context) => BuyProductDetails(item: item)));
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => BuyProductDetails(item: item),
+                        ),
+                      );
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _green,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppColors.matWhite,
                       elevation: 0,
                       padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(

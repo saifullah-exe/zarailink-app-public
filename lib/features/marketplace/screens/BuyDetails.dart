@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/features/marketplace/screens/FarmerBidScreen.dart';
+import '../../../core/theme/app_theme.dart';
 
 class BuyProductDetails extends StatefulWidget {
   final Map<String, String> item;
@@ -11,13 +12,13 @@ class BuyProductDetails extends StatefulWidget {
 }
 
 class _BuyProductDetailsState extends State<BuyProductDetails> {
-  static const Color _green = Color(0xFF1E4D2B);
-  static const Color _greenLight = Color(0xFFE8F5E9);
-  static const Color _textDark = Color(0xFF1A1A1A);
-  static const Color _textGrey = Color(0xFF6B7280);
-  static const Color _border = Color(0xFFE5E7EB);
-  static const Color _bg = Color(0xFFF9F9F6);
-  static const Color _tan = Color(0xFFEDD9B8);
+  static const Color _green = AppColors.pineGreen;
+  static const Color _greenLight = AppColors.green50;
+  static const Color _textDark = AppColors.almostBlack;
+  static const Color _textGrey = AppColors.slate500;
+  static const Color _border = AppColors.slate200;
+  static const Color _bg = AppColors.floralWhite;
+  static const Color _tan = AppColors.wheat;
 
   @override
   Widget build(BuildContext context) {
@@ -42,11 +43,10 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                       width: double.infinity,
                       child: photo.isNotEmpty
                           ? Image.asset(
-                        photo,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            _imagePlaceholder(),
-                      )
+                              photo,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _imagePlaceholder(),
+                            )
                           : _imagePlaceholder(),
                     ),
                     Positioned(
@@ -58,11 +58,11 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                           width: 38.w,
                           height: 38.w,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.92),
+                            color: AppColors.matWhite.withOpacity(0.92),
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.12),
+                                color: AppColors.matBlack.withOpacity(0.12),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
                               ),
@@ -80,9 +80,10 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                 ),
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(24.r)),
+                    color: AppColors.matWhite,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(24.r),
+                    ),
                   ),
                   padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 120.h),
                   child: Column(
@@ -104,7 +105,9 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                           SizedBox(width: 8.w),
                           Container(
                             padding: EdgeInsets.symmetric(
-                                horizontal: 10.w, vertical: 4.h),
+                              horizontal: 10.w,
+                              vertical: 4.h,
+                            ),
                             decoration: BoxDecoration(
                               color: _greenLight,
                               borderRadius: BorderRadius.circular(20.r),
@@ -133,10 +136,16 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                       Row(
                         children: [
                           _infoChip(
-                              Icons.inventory_2_outlined, 'Stock', quantity),
+                            Icons.inventory_2_outlined,
+                            'Stock',
+                            quantity,
+                          ),
                           SizedBox(width: 10.w),
-                          _infoChip(Icons.location_on_outlined, 'Location',
-                              'Punjab, PK'),
+                          _infoChip(
+                            Icons.location_on_outlined,
+                            'Location',
+                            'Punjab, PK',
+                          ),
                           SizedBox(width: 10.w),
                           _infoChip(Icons.star_rounded, 'Rating', '4.8 ★'),
                         ],
@@ -155,9 +164,9 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                       SizedBox(height: 8.h),
                       Text(
                         'This is a premium quality $name, freshly harvested and '
-                            'carefully processed. Ideal for wholesale buyers looking '
-                            'for consistent supply. Packaged in standard 40 kg bags. '
-                            'Minimum order: 5 bags.',
+                        'carefully processed. Ideal for wholesale buyers looking '
+                        'for consistent supply. Packaged in standard 40 kg bags. '
+                        'Minimum order: 5 bags.',
                         style: TextStyle(
                           fontSize: 13.sp,
                           color: _textGrey,
@@ -190,8 +199,11 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                               CircleAvatar(
                                 radius: 22.r,
                                 backgroundColor: _tan,
-                                child: Icon(Icons.person_rounded,
-                                    color: _green, size: 22.sp),
+                                child: Icon(
+                                  Icons.person_rounded,
+                                  color: _green,
+                                  size: 22.sp,
+                                ),
                               ),
                               SizedBox(width: 12.w),
                               Expanded(
@@ -216,8 +228,11 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                                   ],
                                 ),
                               ),
-                              Icon(Icons.verified_rounded,
-                                  color: _green, size: 20.sp),
+                              Icon(
+                                Icons.verified_rounded,
+                                color: _green,
+                                size: 20.sp,
+                              ),
                             ],
                           ),
                         ),
@@ -235,10 +250,10 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
             child: Container(
               padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 28.h),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.matWhite,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.07),
+                    color: AppColors.matBlack.withOpacity(0.07),
                     blurRadius: 16,
                     offset: const Offset(0, -4),
                   ),
@@ -249,11 +264,16 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
                 height: 50.h,
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.push(context, MaterialPageRoute(builder: (context)=>FarmerBidScreen(data: item)));
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => FarmerBidScreen(data: item),
+                      ),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _green,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.matWhite,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14.r),
@@ -278,7 +298,7 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
 
   Widget _imagePlaceholder() {
     return Container(
-      color: const Color(0xFFF0EDE6),
+      color: AppColors.bone,
       child: Center(
         child: Icon(Icons.image_rounded, color: _textGrey, size: 48.sp),
       ),
@@ -299,8 +319,10 @@ class _BuyProductDetailsState extends State<BuyProductDetails> {
           children: [
             Icon(icon, size: 14.sp, color: _green),
             SizedBox(height: 4.h),
-            Text(label,
-                style: TextStyle(fontSize: 10.sp, color: _textGrey)),
+            Text(
+              label,
+              style: TextStyle(fontSize: 10.sp, color: _textGrey),
+            ),
             SizedBox(height: 2.h),
             Text(
               value,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/features/marketplace/screens/MarketPlacePage.dart';
-
+import '../../../core/theme/app_theme.dart';
 class BidPlacedScreen extends StatefulWidget {
   final Map<String, String> data;
   final String bidPrice;
@@ -22,7 +22,8 @@ class BidPlacedScreen extends StatefulWidget {
   State<StatefulWidget> createState() => BidPlacedState();
 }
 
-class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderStateMixin {
+class BidPlacedState extends State<BidPlacedScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController animationController;
   late Animation<double> scaleAnimation;
 
@@ -54,13 +55,13 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.matWhite,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: AppColors.matTransparent,
+        surfaceTintColor: AppColors.matTransparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.black),
+          icon: const Icon(Icons.close, color: AppColors.matBlack),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -68,7 +69,7 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
           style: TextStyle(
             fontSize: 18.sp,
             fontWeight: FontWeight.w700,
-            color: Colors.black,
+            color: AppColors.matBlack,
           ),
         ),
         centerTitle: true,
@@ -81,19 +82,19 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
             children: [
               ScaleTransition(
                 scale: scaleAnimation,
-                child:Icon(
-                    Icons.check_circle_rounded,
-                    size: 100.sp,
-                    color: const Color(0xFF1B4332),
-                  ),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 100.sp,
+                  color: AppColors.forestGreen,
                 ),
+              ),
               SizedBox(height: 8.h),
               Text(
                 'Bid Placed Successfully!',
                 style: TextStyle(
                   fontSize: 20.sp,
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF1A1A1A),
+                  color: AppColors.almostBlack,
                 ),
               ),
               SizedBox(height: 6.h),
@@ -102,7 +103,7 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.sp,
-                  color: Colors.grey.shade500,
+                  color: AppColors.matGrey500,
                   height: 1.5,
                 ),
               ),
@@ -111,12 +112,12 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
                 width: double.infinity,
                 padding: EdgeInsets.all(20.w),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.matWhite,
                   borderRadius: BorderRadius.circular(16.r),
-                  border: Border.all(color: Colors.grey.shade200),
+                  border: Border.all(color: AppColors.matGrey200),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withOpacity(0.08),
+                      color: AppColors.matGrey.withOpacity(0.08),
                       spreadRadius: 2,
                       blurRadius: 15,
                       offset: const Offset(0, 5),
@@ -126,24 +127,47 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
                 child: Column(
                   children: [
                     _buildDetailRow('Seller', widget.data['name'] ?? '—'),
-                    Divider(height: 28.h, color: Colors.grey.shade200, thickness: 1),
+                    Divider(
+                      height: 28.h,
+                      color: AppColors.matGrey200,
+                      thickness: 1,
+                    ),
                     _buildDetailRow('Crop', widget.data['name'] ?? '—'),
-                    Divider(height: 28.h, color: Colors.grey.shade200, thickness: 1),
+                    Divider(
+                      height: 28.h,
+                      color: AppColors.matGrey200,
+                      thickness: 1,
+                    ),
                     _buildDetailRow(
                       'Bid Price',
                       'Rs. ${widget.bidPrice} / ${widget.data['unit'] ?? 'unit'}',
                     ),
-                    Divider(height: 28.h, color: Colors.grey.shade200, thickness: 1),
-                    _buildDetailRow('Quantity', '${widget.quantity} ${widget.unit}'),
-                    Divider(height: 28.h, color: Colors.grey.shade200, thickness: 1),
+                    Divider(
+                      height: 28.h,
+                      color: AppColors.matGrey200,
+                      thickness: 1,
+                    ),
+                    _buildDetailRow(
+                      'Quantity',
+                      '${widget.quantity} ${widget.unit}',
+                    ),
+                    Divider(
+                      height: 28.h,
+                      color: AppColors.matGrey200,
+                      thickness: 1,
+                    ),
                     _buildDetailRow(
                       'Est. Total',
                       estimatedTotal > 0 ? 'Rs. $estimatedTotal' : '—',
-                      valueColor: const Color(0xFF1B4332),
+                      valueColor: AppColors.forestGreen,
                       valueBold: true,
                     ),
                     if (widget.note.isNotEmpty) ...[
-                      Divider(height: 28.h, color: Colors.grey.shade200, thickness: 1),
+                      Divider(
+                        height: 28.h,
+                        color: AppColors.matGrey200,
+                        thickness: 1,
+                      ),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -153,7 +177,7 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
                             style: TextStyle(
                               fontSize: 15.sp,
                               fontWeight: FontWeight.w500,
-                              color: Colors.grey.shade600,
+                              color: AppColors.matGrey600,
                             ),
                           ),
                           SizedBox(width: 16.w),
@@ -164,7 +188,7 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
                               style: TextStyle(
                                 fontSize: 15.sp,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.black87,
+                                color: AppColors.matBlack87,
                               ),
                             ),
                           ),
@@ -180,10 +204,15 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
                 height: 55.h,
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context)=>Marketplacepage()));
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => Marketplacepage(),
+                      ),
+                    );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1B4332),
+                    backgroundColor: AppColors.forestGreen,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(50.r),
@@ -194,7 +223,7 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
                     style: TextStyle(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: AppColors.matWhite,
                     ),
                   ),
                 ),
@@ -208,11 +237,11 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
   }
 
   Widget _buildDetailRow(
-      String label,
-      String value, {
-        Color? valueColor,
-        bool valueBold = false,
-      }) {
+    String label,
+    String value, {
+    Color? valueColor,
+    bool valueBold = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -221,7 +250,7 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
           style: TextStyle(
             fontSize: 15.sp,
             fontWeight: FontWeight.w500,
-            color: Colors.grey.shade600,
+            color: AppColors.matGrey600,
           ),
         ),
         Text(
@@ -229,7 +258,7 @@ class BidPlacedState extends State<BidPlacedScreen> with SingleTickerProviderSta
           style: TextStyle(
             fontSize: 15.sp,
             fontWeight: valueBold ? FontWeight.w800 : FontWeight.w600,
-            color: valueColor ?? Colors.black87,
+            color: valueColor ?? AppColors.matBlack87,
           ),
         ),
       ],

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
 import 'package:zarailink_app/features/marketplace/screens/ListingDetails.dart';
-import 'package:zarailink_app/features/marketplace/screens/ProductDetails.dart';
-
+import '../../../core/theme/app_theme.dart';
+import '../services/listing_services.dart';
 import 'InfoChip.dart';
+
 
 class Sellscreen extends StatefulWidget {
   @override
@@ -11,39 +13,29 @@ class Sellscreen extends StatefulWidget {
 }
 
 class SellState extends State<Sellscreen> {
-  List<Map<String, String>> dummyData = [
-    {
-      "cropImg": "assets/images/wheatcrop.jpg",
-      "name": "Premium Wheat",
-      "price": "4,200",
-      "unit": "40kg",
-      "quantity": "50 maunds",
-      "grade": "Grade A",
-      "bids": "3",
-      "location": "Isb",
-      "status":"Manual"
-    },
-    {
-      "cropImg": "assets/images/mazie.webp",
-      "name": "Basmati Rice (Super)",
-      "price": "5,000",
-      "unit": "40kg",
-      "quantity": "30 maunds",
-      "grade": "Grade A+",
-      "bids": "5",
-      "location": "Islamabad",
-      "status":"ZaraiAgent"
-    },
-  ];
+  late Future<List<ListingModel>> _listingsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _listingsFuture = ListingService.getMyListings();
+  }
+
+  void _refresh() {
+    setState(() {
+      _listingsFuture = ListingService.getMyListings();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F0),
+      backgroundColor: AppColors.ivory,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Header ──────────────────────────────────────────────
             Padding(
               padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 4.h),
               child: Column(
@@ -54,7 +46,7 @@ class SellState extends State<Sellscreen> {
                     style: TextStyle(
                       fontSize: 28.sp,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF1A1A1A),
+                      color: AppColors.almostBlack,
                       letterSpacing: -0.5,
                     ),
                   ),
@@ -63,39 +55,39 @@ class SellState extends State<Sellscreen> {
                     "Manage your marketplace offerings and\ntrack active bids.",
                     style: TextStyle(
                       fontSize: 13.sp,
-                      color: Colors.grey.shade600,
+                      color: AppColors.matGrey600,
                       height: 1.4,
                     ),
                   ),
                 ],
               ),
             ),
+
+            // ── Create Button ────────────────────────────────────────
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 14.h),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    setState(() {
-
-                    });
-                    Navigator.push(
+                  onPressed: () async {
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(builder: (context) => Listingdetails()),
                     );
+                    _refresh(); // Reload after returning from create screen
                   },
-                  icon: Icon(Icons.add, color: Colors.white, size: 20.sp),
+                  icon: Icon(Icons.add, color: AppColors.matWhite, size: 20.sp),
                   label: Text(
                     "Create New Listing",
                     style: TextStyle(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: AppColors.matWhite,
                       letterSpacing: 0.2,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1B4332),
+                    backgroundColor: AppColors.forestGreen,
                     elevation: 0,
                     padding: EdgeInsets.symmetric(vertical: 16.h),
                     shape: RoundedRectangleBorder(
@@ -105,13 +97,104 @@ class SellState extends State<Sellscreen> {
                 ),
               ),
             ),
+
+            // ── Listings List ────────────────────────────────────────
             Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: 20.w),
-                itemCount: dummyData.length,
-                itemBuilder: (context, index) {
-                  final data = dummyData[index];
-                  return _ListingCard(data: data);
+              child: FutureBuilder<List<ListingModel>>(
+                future: _listingsFuture,
+                builder: (context, snapshot) {
+                  // Loading state
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.forestGreen,
+                      ),
+                    );
+                  }
+
+                  // Error state
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24.w),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 48.sp,
+                              color: AppColors.matGrey400,
+                            ),
+                            SizedBox(height: 12.h),
+                            Text(
+                              snapshot.error.toString(),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14.sp,
+                                color: AppColors.matGrey600,
+                              ),
+                            ),
+                            SizedBox(height: 16.h),
+                            TextButton(
+                              onPressed: _refresh,
+                              child: const Text('Try Again'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  final listings = snapshot.data ?? [];
+
+                  // Empty state
+                  if (listings.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24.w),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.storefront_outlined,
+                              size: 56.sp,
+                              color: AppColors.matGrey300,
+                            ),
+                            SizedBox(height: 12.h),
+                            Text(
+                              "No listings yet",
+                              style: TextStyle(
+                                fontSize: 18.sp,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.matGrey500,
+                              ),
+                            ),
+                            SizedBox(height: 4.h),
+                            Text(
+                              "Tap Create New Listing to get started.",
+                              style: TextStyle(
+                                fontSize: 13.sp,
+                                color: AppColors.matGrey400,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  // Data state
+                  return RefreshIndicator(
+                    color: AppColors.forestGreen,
+                    onRefresh: () async => _refresh(),
+                    child: ListView.builder(
+                      padding: EdgeInsets.symmetric(horizontal: 20.w),
+                      itemCount: listings.length,
+                      itemBuilder: (context, index) {
+                        return _ListingCard(listing: listings[index]);
+                      },
+                    ),
+                  );
                 },
               ),
             ),
@@ -122,29 +205,60 @@ class SellState extends State<Sellscreen> {
   }
 }
 
-class _ListingCard extends StatelessWidget {
-  final Map<String, String> data;
+// ─────────────────────────────────────────────────────────────────────────────
+// Listing Card
+// ─────────────────────────────────────────────────────────────────────────────
 
-  const _ListingCard({required this.data});
+class _ListingCard extends StatelessWidget {
+  final ListingModel listing;
+
+  const _ListingCard({required this.listing});
+
+  // Maps listing status → display label & color
+  _StatusStyle _statusStyle(String status) {
+    switch (status) {
+      case 'active':
+        return _StatusStyle('Active', AppColors.forestGreen);
+      case 'sold':
+        return _StatusStyle('Sold', AppColors.blue800);
+      case 'expired':
+        return _StatusStyle('Expired', AppColors.red800);
+      case 'draft':
+      default:
+        return _StatusStyle('Draft', AppColors.textSecondary);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final displayName = listing.variety != null
+        ? '${listing.cropType} (${listing.variety})'
+        : listing.cropType;
+
+    final priceFormatted = listing.unitPricePkr
+        .toStringAsFixed(0)
+        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+
+    final agentLabel = listing.zaraiAgentActive ? 'ZaraiAgent' : 'Manual';
+    final statusStyle = _statusStyle(listing.status);
+
     return InkWell(
       onTap: () {
-
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => Productdetails(data: data)),
-        );
+        // Navigator.push(
+        //   context,
+        //   MaterialPageRoute(
+        //     builder: (context) => Productdetails(listing: listing),
+        //   ),
+        // );
       },
       child: Container(
         margin: EdgeInsets.only(bottom: 16.h),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.matWhite,
           borderRadius: BorderRadius.circular(16.r),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: AppColors.matBlack.withOpacity(0.06),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -153,29 +267,39 @@ class _ListingCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // ── Crop Image ─────────────────────────────────────────
             ClipRRect(
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(16.r),
                 topRight: Radius.circular(16.r),
               ),
-              child: Image.asset(
-                data['cropImg']!,
-                width: double.infinity,
-                height: 170.h,
-                fit: BoxFit.cover,
-              ),
+              child: listing.imageUrl != null
+                  ? Image.network(
+                      listing.imageUrl!,
+                      width: double.infinity,
+                      height: 170.h,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _imagePlaceholder(),
+                      loadingBuilder: (_, child, progress) {
+                        if (progress == null) return child;
+                        return _imagePlaceholder();
+                      },
+                    )
+                  : _imagePlaceholder(),
             ),
+
+            // ── Card Body ──────────────────────────────────────────
             Padding(
               padding: EdgeInsets.fromLTRB(14.w, 12.h, 14.w, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    data['name']!,
+                    displayName,
                     style: TextStyle(
                       fontSize: 18.sp,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF1A1A1A),
+                      color: AppColors.almostBlack,
                     ),
                   ),
                   SizedBox(height: 8.h),
@@ -183,47 +307,50 @@ class _ListingCard extends StatelessWidget {
                     children: [
                       InfoChip(
                         icon: Icons.hourglass_empty_rounded,
-                        label: data['quantity']!,
+                        label:
+                            '${listing.quantityMaund.toStringAsFixed(0)} maunds',
                       ),
                       SizedBox(width: 16.w),
                       InfoChip(
                         icon: Icons.credit_card_rounded,
-                        label: "Rs. ${data['price']} / ${data['unit']}",
+                        label: 'Rs. $priceFormatted / maund',
                       ),
                     ],
                   ),
                   SizedBox(height: 10.h),
-                  Divider(color: Colors.grey.shade100, thickness: 1),
+                  Divider(color: AppColors.matGrey100, thickness: 1),
                   Padding(
                     padding: EdgeInsets.only(bottom: 12.h, top: 2.h),
                     child: Row(
-                      mainAxisAlignment: .spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.gavel_rounded,
-                              size: 16.sp,
-                              color: Colors.grey.shade600,
+                        // Listing status badge
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10.w,
+                            vertical: 4.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusStyle.color.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(20.r),
+                          ),
+                          child: Text(
+                            statusStyle.label,
+                            style: TextStyle(
+                              fontSize: 12.sp,
+                              fontWeight: FontWeight.w600,
+                              color: statusStyle.color,
                             ),
-                            SizedBox(width: 6.w),
-                            Text(
-                              "${data['bids']} Bids Received",
-                              style: TextStyle(
-                                fontSize: 13.sp,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.grey.shade700,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
 
+                        // Agent mode label
                         Text(
-                          "${data['status']}",
+                          agentLabel,
                           style: TextStyle(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade700,
+                            color: AppColors.matGrey700,
                           ),
                         ),
                       ],
@@ -237,4 +364,23 @@ class _ListingCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _imagePlaceholder() {
+    return Container(
+      width: double.infinity,
+      height: 170.h,
+      color: AppColors.matGrey100,
+      child: Icon(
+        Icons.image_outlined,
+        size: 40.sp,
+        color: AppColors.matGrey300,
+      ),
+    );
+  }
+}
+
+class _StatusStyle {
+  final String label;
+  final Color color;
+  _StatusStyle(this.label, this.color);
 }

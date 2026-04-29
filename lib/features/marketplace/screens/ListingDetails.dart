@@ -1,74 +1,108 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/theme/app_theme.dart';
+import '../services/listing_services.dart';
 
 
-final supabase = Supabase.instance.client;
+// Tracks whether a network call is in flight
 final isSubmittingProvider = StateProvider<bool>((ref) => false);
 
 class Listingdetails extends ConsumerStatefulWidget {
   @override
-  ConsumerState<ConsumerStatefulWidget> createState() => ListingState();
+  ConsumerState<Listingdetails> createState() => ListingState();
 }
 
 class ListingState extends ConsumerState<Listingdetails> {
+  // ── Constants ────────────────────────────────────────────────────────
+  static const Color _darkGreen = AppColors.deepGreen;
+  static const Color _cardBorder = AppColors.platinum;
+  static const Color _bg = AppColors.whiteSmoke;
+  static const Color _label = AppColors.slate500;
+  static const Color _inputBorder = AppColors.slate300;
 
+  // ── Form options ─────────────────────────────────────────────────────
   final List<Map<String, dynamic>> cropOptions = [
     {'label': 'Wheat', 'icon': Icons.grass},
-    {'label': 'Rice',  'icon': Icons.eco},
-    {'label': 'Corn',  'icon': Icons.energy_savings_leaf},
+    {'label': 'Rice', 'icon': Icons.eco},
+    {'label': 'Corn', 'icon': Icons.energy_savings_leaf},
     {'label': 'Maize', 'icon': Icons.spa},
   ];
 
-  final List<String> categories  = ['Grains', 'Vegetables', 'Fruits', 'Pulses'];
-  final List<String> province    = ['Punjab', 'Sindh', 'KPK', 'Balochistan', 'Federal'];
-  final List<String> units       = ['Maund', 'Kgs'];
+  // Values match API: 'grains' | 'fruits' | 'vegetables' | 'livestock'
+  final List<Map<String, String>> categories = [
+    {'label': 'Grains', 'value': 'grains'},
+    {'label': 'Vegetables', 'value': 'vegetables'},
+    {'label': 'Fruits', 'value': 'fruits'},
+    {'label': 'Livestock', 'value': 'livestock'},
+  ];
 
+  // Values match API: 'Premium' | 'Standard' | 'Economy'
   final List<Map<String, dynamic>> qualityGrades = [
     {
       'label': 'Premium',
       'desc': 'Export quality, sorted and cleaned.',
       'icon': Icons.star_rounded,
-      'iconColor': const Color(0xFFF5A623),
+      'iconColor': AppColors.orangeAccent,
     },
     {
       'label': 'Standard',
-      'desc': 'Market average quality, acceptable moisture.',
+      'desc': 'Market average, acceptable moisture.',
       'icon': Icons.verified_rounded,
-      'iconColor': const Color(0xFF5C8A6B),
+      'iconColor': AppColors.mutedGreen,
+    },
+    {
+      'label': 'Economy',
+      'desc': 'Below average, bulk use only.',
+      'icon': Icons.remove_circle_outline_rounded,
+      'iconColor': AppColors.slate400,
     },
   ];
 
+  final List<String> provinces = [
+    'Punjab',
+    'Sindh',
+    'KPK',
+    'Balochistan',
+    'Federal',
+  ];
+  final List<String> units = ['Maund', 'Kgs'];
 
-  String? selectedCategory;
-  String  selectedCrop     = 'Wheat';
-  String  selectedUnit     = 'Maund';
-  String  selectedProvince = 'Punjab';
-  int     selectedGrade    = 0;
-  int     selectedCropIdx  = 0;
+  // ── State ────────────────────────────────────────────────────────────
+  String? selectedCategoryValue;
+  String selectedCrop = 'Wheat';
+  String selectedUnit = 'Maund';
+  String selectedProvince = 'Punjab';
+  int selectedGrade = 0;
+  int selectedCropIdx = 0;
+
+  // Mandate settings (Section 6)
+  bool _autoAcceptEnabled = true;
+  bool _splitOrderAllowed = false;
 
   List<File?> images = [null, null, null, null, null];
   final ImagePicker _picker = ImagePicker();
 
-  final TextEditingController quantity     = TextEditingController();
-  final TextEditingController pricepu      = TextEditingController();
-  final TextEditingController location     = TextEditingController();
+  // ── Controllers ──────────────────────────────────────────────────────
+  final TextEditingController quantity = TextEditingController();
+  final TextEditingController pricepu = TextEditingController();
+  final TextEditingController reservationPrice = TextEditingController();
+  final TextEditingController location = TextEditingController();
   final TextEditingController dateController = TextEditingController();
 
+  @override
+  void dispose() {
+    quantity.dispose();
+    pricepu.dispose();
+    reservationPrice.dispose();
+    location.dispose();
+    dateController.dispose();
+    super.dispose();
+  }
 
-  static const Color _darkGreen   = Color(0xFF1B3A2D);
-  static const Color _cardBorder  = Color(0xFFE4E4E4);
-  static const Color _bg          = Color(0xFFF6F6F6);
-  static const Color _label       = Color(0xFF6B7280);
-  static const Color _inputBorder = Color(0xFFD1D5DB);
-
-
+  // ── UI helpers ───────────────────────────────────────────────────────
   InputDecoration _inputDeco({String? hint, Widget? prefix, Widget? suffix}) =>
       InputDecoration(
         hintText: hint,
@@ -77,7 +111,7 @@ class ListingState extends ConsumerState<Listingdetails> {
         suffixIcon: suffix,
         contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.matWhite,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10.r),
           borderSide: const BorderSide(color: _inputBorder),
@@ -88,59 +122,72 @@ class ListingState extends ConsumerState<Listingdetails> {
         ),
       );
 
-  Widget _sectionCard({required String number, required String title, required Widget child}) =>
-      Container(
-        margin: EdgeInsets.only(bottom: 16.h),
-        padding: EdgeInsets.all(16.w),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16.r),
-          border: Border.all(color: _cardBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _sectionCard({
+    required String number,
+    required String title,
+    required Widget child,
+  }) => Container(
+    margin: EdgeInsets.only(bottom: 16.h),
+    padding: EdgeInsets.all(16.w),
+    decoration: BoxDecoration(
+      color: AppColors.matWhite,
+      borderRadius: BorderRadius.circular(16.r),
+      border: Border.all(color: _cardBorder),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(children: [
-              _numberBadge(number),
-              SizedBox(width: 10.w),
-              Text(title,
-                  style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w700,
-                      color: _darkGreen)),
-            ]),
-            SizedBox(height: 16.h),
-            child,
+            _numberBadge(number),
+            SizedBox(width: 10.w),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.w700,
+                color: _darkGreen,
+              ),
+            ),
           ],
         ),
-      );
+        SizedBox(height: 16.h),
+        child,
+      ],
+    ),
+  );
 
   Widget _numberBadge(String n) => Container(
     width: 28.w,
     height: 28.h,
-    decoration: BoxDecoration(
-      color: n == '1' ? _darkGreen : const Color(0xFFEEEEEE),
-      shape: BoxShape.circle,
-    ),
+    decoration: const BoxDecoration(color: _darkGreen, shape: BoxShape.circle),
     child: Center(
-      child: Text(n,
-          style: TextStyle(
-              fontSize: 13.sp,
-              fontWeight: FontWeight.bold,
-              color: n == '1' ? Colors.white : _label)),
+      child: Text(
+        n,
+        style: TextStyle(
+          fontSize: 13.sp,
+          fontWeight: FontWeight.bold,
+          color: AppColors.matWhite,
+        ),
+      ),
     ),
   );
 
   Widget _fieldLabel(String text) => Padding(
     padding: EdgeInsets.only(bottom: 6.h),
-    child: Text(text,
-        style: TextStyle(
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF374151))),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 13.sp,
+        fontWeight: FontWeight.w600,
+        color: AppColors.slate700,
+      ),
+    ),
   );
 
-
+  // ─────────────────────────────────────────────────────────────────────
+  // Build
+  // ─────────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final isSubmitting = ref.watch(isSubmittingProvider);
@@ -148,27 +195,34 @@ class ListingState extends ConsumerState<Listingdetails> {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.matWhite,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.black),
+          icon: const Icon(Icons.close, color: AppColors.matBlack),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Create Listing',
-            style: TextStyle(
-                fontSize: 17.sp,
-                fontWeight: FontWeight.w600,
-                color: Colors.black)),
+        title: Text(
+          'Create Listing',
+          style: TextStyle(
+            fontSize: 17.sp,
+            fontWeight: FontWeight.w600,
+            color: AppColors.matBlack,
+          ),
+        ),
         centerTitle: true,
         actions: [
+          // Save as draft (step 1 only — no mandate/activate)
           TextButton(
-            onPressed: () {},
-            child: Text('Draft',
-                style: TextStyle(
-                    fontSize: 15.sp,
-                    color: const Color(0xFFF5A623),
-                    fontWeight: FontWeight.w600)),
-          )
+            onPressed: isSubmitting ? null : _saveDraft,
+            child: Text(
+              'Draft',
+              style: TextStyle(
+                fontSize: 15.sp,
+                color: AppColors.orangeAccent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
 
@@ -177,48 +231,57 @@ class ListingState extends ConsumerState<Listingdetails> {
           Expanded(
             child: SingleChildScrollView(
               padding: EdgeInsets.all(16.w),
-              child: Column(children: [
-                _buildProductDetails(),
-                _buildQuantityPricing(),
-                _buildQualityGrade(),
-                _buildPhotos(),
-                _buildLocationExpiry(),
-              ]),
+              child: Column(
+                children: [
+                  _buildProductDetails(),
+                  _buildQuantityPricing(),
+                  _buildQualityGrade(),
+                  _buildPhotos(),
+                  _buildLocationExpiry(),
+                  _buildMandateSettings(), // Section 6 — ZaraiAgent rules
+                ],
+              ),
             ),
           ),
 
-          // ── Post Listing Button ──────────────────────────────────────
+          // ── Post Listing button ──────────────────────────────────────
           Container(
-            color: Colors.white,
+            color: AppColors.matWhite,
             padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
             child: SizedBox(
               width: double.infinity,
               height: 52.h,
               child: ElevatedButton(
-                onPressed: (){
-
-                },
+                onPressed: isSubmitting ? null : _publishListing,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _darkGreen,
+                  disabledBackgroundColor: _darkGreen.withOpacity(0.6),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14.r)),
+                    borderRadius: BorderRadius.circular(14.r),
+                  ),
                   elevation: 0,
                 ),
                 child: isSubmitting
-                    ? const CircularProgressIndicator(color: Colors.white)
+                    ? const CircularProgressIndicator(color: AppColors.matWhite)
                     : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('Post Listing',
-                        style: TextStyle(
-                            fontSize: 16.sp,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white)),
-                    SizedBox(width: 8.w),
-                    const Icon(Icons.arrow_forward,
-                        color: Colors.white, size: 20),
-                  ],
-                ),
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Post Listing',
+                            style: TextStyle(
+                              fontSize: 16.sp,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.matWhite,
+                            ),
+                          ),
+                          SizedBox(width: 8.w),
+                          const Icon(
+                            Icons.arrow_forward,
+                            color: AppColors.matWhite,
+                            size: 20,
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -227,27 +290,30 @@ class ListingState extends ConsumerState<Listingdetails> {
     );
   }
 
-  // ── Section 1 : Product Details ────────────────────────────────────────
+  // ── Section 1: Product Details ────────────────────────────────────────
   Widget _buildProductDetails() => _sectionCard(
     number: '1',
     title: 'Product Details',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Category dropdown
         _fieldLabel('Category'),
         DropdownButtonFormField<String>(
-          value: selectedCategory,
+          value: selectedCategoryValue,
           decoration: _inputDeco(hint: 'Select a category'),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           items: categories
-              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+              .map(
+                (c) => DropdownMenuItem(
+                  value: c['value'],
+                  child: Text(c['label']!),
+                ),
+              )
               .toList(),
-          onChanged: (v) => setState(() => selectedCategory = v),
+          onChanged: (v) => setState(() => selectedCategoryValue = v),
         ),
         SizedBox(height: 16.h),
 
-        // Crop selector cards
         _fieldLabel('Select Crop'),
         SizedBox(
           height: 90.h,
@@ -267,7 +333,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                   duration: const Duration(milliseconds: 200),
                   width: 80.w,
                   decoration: BoxDecoration(
-                    color: selected ? const Color(0xFFF0F7F3) : Colors.white,
+                    color: selected ? AppColors.mintCream : AppColors.matWhite,
                     borderRadius: BorderRadius.circular(12.r),
                     border: Border.all(
                       color: selected ? _darkGreen : _inputBorder,
@@ -277,15 +343,20 @@ class ListingState extends ConsumerState<Listingdetails> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(crop['icon'] as IconData,
-                          color: selected ? _darkGreen : _label,
-                          size: 28.sp),
+                      Icon(
+                        crop['icon'] as IconData,
+                        color: selected ? _darkGreen : _label,
+                        size: 28.sp,
+                      ),
                       SizedBox(height: 6.h),
-                      Text(crop['label'] as String,
-                          style: TextStyle(
-                              fontSize: 12.sp,
-                              fontWeight: FontWeight.w500,
-                              color: selected ? _darkGreen : _label)),
+                      Text(
+                        crop['label'] as String,
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w500,
+                          color: selected ? _darkGreen : _label,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -297,7 +368,7 @@ class ListingState extends ConsumerState<Listingdetails> {
     ),
   );
 
-  // ── Section 2 : Quantity & Pricing ─────────────────────────────────────
+  // ── Section 2: Quantity & Pricing ─────────────────────────────────────
   Widget _buildQuantityPricing() => _sectionCard(
     number: '2',
     title: 'Quantity & Pricing',
@@ -305,64 +376,82 @@ class ListingState extends ConsumerState<Listingdetails> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _fieldLabel('Available Quantity'),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: quantity,
-              keyboardType: TextInputType.number,
-              decoration: _inputDeco(hint: '0.00'),
-            ),
-          ),
-          SizedBox(width: 8.w),
-          Container(
-            height: 50.h,
-            padding: EdgeInsets.symmetric(horizontal: 12.w),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10.r),
-              border: Border.all(color: _inputBorder),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: selectedUnit,
-                items: units
-                    .map((u) => DropdownMenuItem(value: u, child: Text(u, style: TextStyle(fontSize: 14.sp))))
-                    .toList(),
-                onChanged: (v) => setState(() => selectedUnit = v!),
-                icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: quantity,
+                keyboardType: TextInputType.number,
+                decoration: _inputDeco(hint: '0.00'),
               ),
             ),
-          ),
-        ]),
+            SizedBox(width: 8.w),
+            Container(
+              height: 50.h,
+              padding: EdgeInsets.symmetric(horizontal: 12.w),
+              decoration: BoxDecoration(
+                color: AppColors.matWhite,
+                borderRadius: BorderRadius.circular(10.r),
+                border: Border.all(color: _inputBorder),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: selectedUnit,
+                  items: units
+                      .map(
+                        (u) => DropdownMenuItem(
+                          value: u,
+                          child: Text(u, style: TextStyle(fontSize: 14.sp)),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setState(() => selectedUnit = v!),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+                ),
+              ),
+            ),
+          ],
+        ),
         SizedBox(height: 14.h),
 
-        _fieldLabel('Asking Price'),
+        _fieldLabel('Asking Price (per maund)'),
         TextField(
           controller: pricepu,
           keyboardType: TextInputType.number,
           decoration: _inputDeco(hint: '0.00').copyWith(
             prefixIcon: Padding(
               padding: EdgeInsets.only(left: 14.w, right: 8.w),
-              child: Text('Rs',
-                  style: TextStyle(
-                      fontSize: 14.sp,
-                      color: Colors.black87,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                'Rs',
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  color: AppColors.matBlack87,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 0,
+              minHeight: 0,
+            ),
             suffixIcon: Padding(
               padding: EdgeInsets.only(right: 14.w),
-              child: Text('/ unit',
-                  style: TextStyle(fontSize: 13.sp, color: _label)),
+              child: Text(
+                '/ maund',
+                style: TextStyle(fontSize: 13.sp, color: _label),
+              ),
             ),
-            suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            suffixIconConstraints: const BoxConstraints(
+              minWidth: 0,
+              minHeight: 0,
+            ),
           ),
         ),
       ],
     ),
   );
 
-  // ── Section 3 : Quality Grade ──────────────────────────────────────────
+  // ── Section 3: Quality Grade ──────────────────────────────────────────
   Widget _buildQualityGrade() => _sectionCard(
     number: '3',
     title: 'Quality Grade',
@@ -375,10 +464,12 @@ class ListingState extends ConsumerState<Listingdetails> {
             onTap: () => setState(() => selectedGrade = i),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              margin: EdgeInsets.only(right: i == 0 ? 8.w : 0),
-              padding: EdgeInsets.all(14.w),
+              margin: EdgeInsets.only(
+                right: i < qualityGrades.length - 1 ? 8.w : 0,
+              ),
+              padding: EdgeInsets.all(12.w),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.matWhite,
                 borderRadius: BorderRadius.circular(12.r),
                 border: Border.all(
                   color: selected ? _darkGreen : _inputBorder,
@@ -391,8 +482,11 @@ class ListingState extends ConsumerState<Listingdetails> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Icon(grade['icon'] as IconData,
-                          color: grade['iconColor'] as Color, size: 22.sp),
+                      Icon(
+                        grade['icon'] as IconData,
+                        color: grade['iconColor'] as Color,
+                        size: 20.sp,
+                      ),
                       Radio<int>(
                         value: i,
                         groupValue: selectedGrade,
@@ -402,15 +496,24 @@ class ListingState extends ConsumerState<Listingdetails> {
                       ),
                     ],
                   ),
-                  SizedBox(height: 8.h),
-                  Text(grade['label'] as String,
-                      style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black87)),
-                  SizedBox(height: 4.h),
-                  Text(grade['desc'] as String,
-                      style: TextStyle(fontSize: 12.sp, color: _label, height: 1.4)),
+                  SizedBox(height: 6.h),
+                  Text(
+                    grade['label'] as String,
+                    style: TextStyle(
+                      fontSize: 13.sp,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.matBlack87,
+                    ),
+                  ),
+                  SizedBox(height: 3.h),
+                  Text(
+                    grade['desc'] as String,
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      color: _label,
+                      height: 1.4,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -420,62 +523,66 @@ class ListingState extends ConsumerState<Listingdetails> {
     ),
   );
 
-  // ── Section 4 : Photos ─────────────────────────────────────────────────
+  // ── Section 4: Photos ─────────────────────────────────────────────────
   Widget _buildPhotos() => _sectionCard(
     number: '4',
     title: 'Photos',
     child: Column(
       children: [
-        // Main upload zone
         GestureDetector(
           onTap: () => _showImageSourceSheet(0),
           child: Container(
             width: double.infinity,
             height: 140.h,
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
+              color: AppColors.slate50,
               borderRadius: BorderRadius.circular(12.r),
               border: Border.all(
-                  color: const Color(0xFFD1D5DB),
-                  style: BorderStyle.solid,
-                  width: 1.5),
+                color: AppColors.slate300,
+                style: BorderStyle.solid,
+                width: 1.5,
+              ),
             ),
             child: images[0] != null
                 ? ClipRRect(
-                borderRadius: BorderRadius.circular(11.r),
-                child: Image.file(images[0]!, fit: BoxFit.cover))
+                    borderRadius: BorderRadius.circular(11.r),
+                    child: Image.file(images[0]!, fit: BoxFit.cover),
+                  )
                 : Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 48.w,
-                  height: 48.h,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEEEEEE),
-                    shape: BoxShape.circle,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 48.w,
+                        height: 48.h,
+                        decoration: const BoxDecoration(
+                          color: AppColors.dividerColor,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.add_a_photo_outlined,
+                          color: _label,
+                          size: 22.sp,
+                        ),
+                      ),
+                      SizedBox(height: 10.h),
+                      Text(
+                        'Upload Crop Photo',
+                        style: TextStyle(
+                          fontSize: 14.sp,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.matBlack87,
+                        ),
+                      ),
+                      SizedBox(height: 4.h),
+                      Text(
+                        'Good photos increase chances of a quick sale.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12.sp, color: _label),
+                      ),
+                    ],
                   ),
-                  child: Icon(Icons.add_a_photo_outlined,
-                      color: _label, size: 22.sp),
-                ),
-                SizedBox(height: 10.h),
-                Text('Upload Crop Photos',
-                    style: TextStyle(
-                        fontSize: 14.sp,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87)),
-                SizedBox(height: 4.h),
-                Text('Tap here to add up to 5 clear images.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.sp, color: _label)),
-                Text('Good photos increase chances of a quick sale.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.sp, color: _label)),
-              ],
-            ),
           ),
         ),
-
-        // Extra image slots
         if (images.any((img) => img != null)) ...[
           SizedBox(height: 12.h),
           Row(
@@ -488,14 +595,15 @@ class ListingState extends ConsumerState<Listingdetails> {
                     width: 56.w,
                     height: 56.h,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: AppColors.slate100,
                       borderRadius: BorderRadius.circular(10.r),
                       border: Border.all(color: _inputBorder),
                     ),
                     child: images[i] != null
                         ? ClipRRect(
-                        borderRadius: BorderRadius.circular(9.r),
-                        child: Image.file(images[i]!, fit: BoxFit.cover))
+                            borderRadius: BorderRadius.circular(9.r),
+                            child: Image.file(images[i]!, fit: BoxFit.cover),
+                          )
                         : Icon(Icons.add, color: _label, size: 20.sp),
                   ),
                 ),
@@ -507,9 +615,184 @@ class ListingState extends ConsumerState<Listingdetails> {
     ),
   );
 
-  // ── Image Picker ────────────────────────────────────────────────────────
-  Future<void> _ImagePicker(int index, ImageSource source) async {
-    final XFile? picked = await _picker.pickImage(source: source, imageQuality: 75);
+  // ── Section 5: Location & Expiry ──────────────────────────────────────
+  Widget _buildLocationExpiry() => _sectionCard(
+    number: '5',
+    title: 'Location & Expiry',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel('Province'),
+        DropdownButtonFormField<String>(
+          value: selectedProvince,
+          decoration: _inputDeco(hint: 'Select province'),
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          items: provinces
+              .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+              .toList(),
+          onChanged: (v) => setState(() => selectedProvince = v!),
+        ),
+        SizedBox(height: 14.h),
+
+        _fieldLabel('City / District'),
+        TextField(
+          controller: location,
+          decoration: _inputDeco(hint: 'e.g. Islamabad').copyWith(
+            prefixIcon: Icon(
+              Icons.location_on_outlined,
+              color: _label,
+              size: 20.sp,
+            ),
+          ),
+        ),
+        SizedBox(height: 14.h),
+
+        _fieldLabel('Expected Harvest / Listing Deadline'),
+        TextField(
+          controller: dateController,
+          readOnly: true,
+          onTap: _datePicker,
+          decoration: _inputDeco(hint: 'dd / mm / yyyy').copyWith(
+            prefixIcon: Icon(
+              Icons.calendar_today_outlined,
+              color: _label,
+              size: 18.sp,
+            ),
+            suffixIcon: dateController.text.isNotEmpty
+                ? IconButton(
+                    icon: Icon(Icons.close, color: _label, size: 18.sp),
+                    onPressed: () => setState(() => dateController.clear()),
+                  )
+                : null,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  // ── Section 6: ZaraiAgent Mandate Settings ────────────────────────────
+  Widget _buildMandateSettings() => _sectionCard(
+    number: '6',
+    title: 'ZaraiAgent Settings',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Info banner
+        Container(
+          padding: EdgeInsets.all(12.w),
+          decoration: BoxDecoration(
+            color: AppColors.mintCream,
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(color: AppColors.lightMint),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, color: _darkGreen, size: 18.sp),
+              SizedBox(width: 8.w),
+              Expanded(
+                child: Text(
+                  'ZaraiAgent negotiates on your behalf. Set the minimum '
+                  'price you will accept — bids below it are auto-rejected. '
+                  'Bids at or above your asking price are auto-accepted.',
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    color: _darkGreen,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 16.h),
+
+        // Minimum (reservation) price
+        _fieldLabel('Minimum Acceptable Price (per maund)'),
+        TextField(
+          controller: reservationPrice,
+          keyboardType: TextInputType.number,
+          decoration: _inputDeco(hint: '0.00').copyWith(
+            prefixIcon: Padding(
+              padding: EdgeInsets.only(left: 14.w, right: 8.w),
+              child: Text(
+                'Rs',
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  color: AppColors.matBlack87,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 0,
+              minHeight: 0,
+            ),
+            helperText: 'Must be ≤ asking price. Bids below this are rejected.',
+            helperStyle: TextStyle(fontSize: 11.sp, color: _label),
+          ),
+        ),
+        SizedBox(height: 16.h),
+
+        // Auto-accept toggle
+        _toggleRow(
+          label: 'Auto-accept at asking price',
+          subtitle: 'ZaraiAgent instantly accepts bids ≥ your asking price.',
+          value: _autoAcceptEnabled,
+          onChanged: (v) => setState(() => _autoAcceptEnabled = v),
+        ),
+        SizedBox(height: 12.h),
+
+        // Split order toggle
+        _toggleRow(
+          label: 'Allow split orders',
+          subtitle: 'Buyers can purchase part of the total quantity.',
+          value: _splitOrderAllowed,
+          onChanged: (v) => setState(() => _splitOrderAllowed = v),
+        ),
+      ],
+    ),
+  );
+
+  Widget _toggleRow({
+    required String label,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) => Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+                color: AppColors.slate700,
+              ),
+            ),
+            SizedBox(height: 2.h),
+            Text(
+              subtitle,
+              style: TextStyle(fontSize: 12.sp, color: _label),
+            ),
+          ],
+        ),
+      ),
+      Switch(value: value, onChanged: onChanged, activeColor: _darkGreen),
+    ],
+  );
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Image Picker
+  // ─────────────────────────────────────────────────────────────────────
+  Future<void> _pickImage(int index, ImageSource source) async {
+    final XFile? picked = await _picker.pickImage(
+      source: source,
+      imageQuality: 75,
+    );
     if (picked != null) setState(() => images[index] = File(picked.path));
   }
 
@@ -517,25 +800,28 @@ class ListingState extends ConsumerState<Listingdetails> {
     showModalBottomSheet(
       context: context,
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20.r))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
       builder: (context) => Padding(
         padding: EdgeInsets.all(20.w),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Select Image Source',
-                style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold)),
+            Text(
+              'Select Image Source',
+              style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold),
+            ),
             SizedBox(height: 20.h),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 _sourceOption('Camera', Icons.camera_alt, () {
                   Navigator.pop(context);
-                  _ImagePicker(index, ImageSource.camera);
+                  _pickImage(index, ImageSource.camera);
                 }),
                 _sourceOption('Gallery', Icons.photo_library, () {
                   Navigator.pop(context);
-                  _ImagePicker(index, ImageSource.gallery);
+                  _pickImage(index, ImageSource.gallery);
                 }),
               ],
             ),
@@ -549,152 +835,181 @@ class ListingState extends ConsumerState<Listingdetails> {
   Widget _sourceOption(String label, IconData icon, VoidCallback onTap) =>
       GestureDetector(
         onTap: onTap,
-        child: Column(children: [
-          Container(
-            width: 60.w,
-            height: 60.h,
-            decoration: BoxDecoration(
-                color: _darkGreen, borderRadius: BorderRadius.circular(15.r)),
-            child: Icon(icon, color: Colors.white, size: 28.sp),
-          ),
-          SizedBox(height: 8.h),
-          Text(label, style: TextStyle(fontSize: 13.sp)),
-        ]),
+        child: Column(
+          children: [
+            Container(
+              width: 60.w,
+              height: 60.h,
+              decoration: BoxDecoration(
+                color: _darkGreen,
+                borderRadius: BorderRadius.circular(15.r),
+              ),
+              child: Icon(icon, color: AppColors.matWhite, size: 28.sp),
+            ),
+            SizedBox(height: 8.h),
+            Text(label, style: TextStyle(fontSize: 13.sp)),
+          ],
+        ),
       );
 
-
-  // ── Section 5 : Location & Expiry ─────────────────────────────────────
-  Widget _buildLocationExpiry() => _sectionCard(
-    number: '5',
-    title: 'Location & Expiry',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Province
-        _fieldLabel('Province'),
-        DropdownButtonFormField<String>(
-          value: selectedProvince,
-          decoration: _inputDeco(hint: 'Select province'),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded),
-          items: province
-              .map((p) => DropdownMenuItem(value: p, child: Text(p)))
-              .toList(),
-          onChanged: (v) => setState(() => selectedProvince = v!),
-        ),
-        SizedBox(height: 14.h),
-
-        // City / District
-        _fieldLabel('City / District'),
-        TextField(
-          controller: location,
-          decoration: _inputDeco(hint: 'e.g. Islamabad').copyWith(
-            prefixIcon: Icon(Icons.location_on_outlined,
-                color: _label, size: 20.sp),
-          ),
-        ),
-        SizedBox(height: 14.h),
-
-        // Expiry Date
-        _fieldLabel('Listing Expires At'),
-        TextField(
-          controller: dateController,
-          readOnly: true,
-          onTap: datepicker,
-          decoration: _inputDeco(hint: 'dd / mm / yyyy').copyWith(
-            prefixIcon: Icon(Icons.calendar_today_outlined,
-                color: _label, size: 18.sp),
-            suffixIcon: dateController.text.isNotEmpty
-                ? IconButton(
-              icon: Icon(Icons.close, color: _label, size: 18.sp),
-              onPressed: () =>
-                  setState(() => dateController.clear()),
-            )
-                : null,
-          ),
-        ),
-      ],
-    ),
-  );
-  // ── Date picker ──────────────
-  Future<void> datepicker() async {
+  // ─────────────────────────────────────────────────────────────────────
+  // Date Picker
+  // ─────────────────────────────────────────────────────────────────────
+  Future<void> _datePicker() async {
     final date = await showDatePicker(
-        context: context,
-        firstDate: DateTime.now(),
-        initialDate: DateTime.now(),
-        lastDate: DateTime(2100));
+      context: context,
+      firstDate: DateTime.now().add(const Duration(days: 1)),
+      initialDate: DateTime.now().add(const Duration(days: 7)),
+      lastDate: DateTime(2100),
+    );
     if (date != null) {
-      setState(() =>
-      dateController.text = '${date.day}/${date.month}/${date.year}');
+      setState(
+        () => dateController.text = '${date.day}/${date.month}/${date.year}',
+      );
     }
   }
 
-  // ── Cloudinary upload ─────────
-  Future<String?> _UploadDatatoCloud(File image) async {
-    final cloudname = dotenv.env['CLOUDINARY_CLOUD_NAME']!;
-    const uploadPreset = 'zarailink_listings';
-    final uri =
-    Uri.parse('https://api.cloudinary.com/v1_1/$cloudname/image/upload');
-    final request = http.MultipartRequest('POST', uri)
-      ..fields['upload_preset'] = uploadPreset
-      ..fields['folder'] = 'zarailink/listings'
-      ..files.add(await http.MultipartFile.fromPath('file', image.path));
-    final response = await request.send();
-    final body = jsonDecode(await response.stream.bytesToString());
-    return body['secure_url'] as String?;
-  }
-
-  // ── Publish ───────────────────
-  Future<void> _PublishingData() async {
-    // ── Validate ──────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────
+  // Validation helpers
+  // ─────────────────────────────────────────────────────────────────────
+  bool _validateBasicFields() {
+    if (selectedCategoryValue == null) {
+      _showSnack('Please select a category');
+      return false;
+    }
     if (quantity.text.trim().isEmpty) {
-      _showSnack('Please enter a quantity'); return;
+      _showSnack('Please enter a quantity');
+      return false;
     }
     if (pricepu.text.trim().isEmpty) {
-      _showSnack('Please enter a price'); return;
+      _showSnack('Please enter a price');
+      return false;
     }
     if (location.text.trim().isEmpty) {
-      _showSnack('Please enter a city'); return;
+      _showSnack('Please enter a city');
+      return false;
     }
     if (dateController.text.trim().isEmpty) {
-      _showSnack('Please select an expiry date'); return;
+      _showSnack('Please select a harvest / deadline date');
+      return false;
     }
+    return true;
+  }
+
+  bool _validateMandateFields() {
+    if (reservationPrice.text.trim().isEmpty) {
+      _showSnack('Please enter a minimum acceptable price');
+      return false;
+    }
+    final asking = double.tryParse(pricepu.text) ?? 0;
+    final reserve = double.tryParse(reservationPrice.text) ?? 0;
+    if (reserve <= 0) {
+      _showSnack('Minimum price must be greater than zero');
+      return false;
+    }
+    if (reserve > asking) {
+      _showSnack('Minimum price cannot exceed the asking price');
+      return false;
+    }
+    return true;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Helpers: parse form values
+  // ─────────────────────────────────────────────────────────────────────
+
+  /// Converts quantity to maunds regardless of selected unit.
+  double _quantityInMaunds() {
+    final raw = double.tryParse(quantity.text) ?? 0;
+    return selectedUnit == 'Kgs' ? raw / 40 : raw; // 1 maund = 40 kg
+  }
+
+  /// Converts dd/mm/yyyy → yyyy-MM-dd (API format).
+  String _toApiDate(String ddmmyyyy) {
+    final parts = ddmmyyyy.split('/');
+    return '${parts[2].padLeft(4, '0')}-'
+        '${parts[1].padLeft(2, '0')}-'
+        '${parts[0].padLeft(2, '0')}';
+  }
+
+  /// Converts dd/mm/yyyy → DateTime at end of that day UTC.
+  DateTime _toDeadlineDateTime(String ddmmyyyy) {
+    final parts = ddmmyyyy.split('/');
+    return DateTime.utc(
+      int.parse(parts[2]),
+      int.parse(parts[1]),
+      int.parse(parts[0]),
+      23,
+      59,
+      59,
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  // Actions
+  // ─────────────────────────────────────────────────────────────────────
+
+  /// Draft: creates the listing only (status = draft). No mandate/activate.
+  Future<void> _saveDraft() async {
+    if (!_validateBasicFields()) return;
 
     ref.read(isSubmittingProvider.notifier).state = true;
     try {
-      List<String> photoUrls = [];
-      for (var image in images) {
-        if (image != null) {
-          final url = await _UploadDatatoCloud(image);
-          if (url != null) photoUrls.add(url);
-        }
-      }
-
-      final double quant = double.tryParse(quantity.text) ?? 0;
-      final double quantKgs = selectedUnit == 'Maund' ? quant * 40 : quant;
-      final dateParts = dateController.text.split('/');
-      final expiresAt = DateTime(
-        int.parse(dateParts[2]),
-        int.parse(dateParts[1]),
-        int.parse(dateParts[0]),
+      await ListingService.createListing(
+        cropType: selectedCrop,
+        category: selectedCategoryValue!,
+        quantityMaund: _quantityInMaunds(),
+        unitPricePkr: double.parse(pricepu.text),
+        qualityGrade: qualityGrades[selectedGrade]['label'] as String,
+        expectedHarvestDt: _toApiDate(dateController.text),
+        pickupLocation: '${location.text.trim()}, $selectedProvince',
+        image: images.firstWhere((f) => f != null, orElse: () => null),
       );
 
-      // await supabase.from('listings').insert({
-      //   'farmer_id': supabase.auth.currentUser!.id,
-      //   'crop_type': selectedCrop,
-      //   'title': selectedCrop,
-      //   'quantity_kg': quantKgs,
-      //   'quantity_available_kg': quantKgs,
-      //   'unit_price_pkr': double.tryParse(pricepu.text) ?? 0,
-      //   'quality_grade': qualityGrades[selectedGrade]['label'].toString().toLowerCase(),
-      //   'photos_json': photoUrls,
-      //   'province': selectedProvince,
-      //   'district': location.text.trim(),
-      //   'status': 'active',
-      //   'expires_at': expiresAt.toIso8601String(),
-      // });
+      if (!mounted) return;
+      _showSnack('Draft saved ✓');
+      Navigator.pop(context);
+    } catch (e) {
+      _showSnack('Error: $e');
+    } finally {
+      if (mounted) ref.read(isSubmittingProvider.notifier).state = false;
+    }
+  }
+
+  /// Publish: create → set mandate → activate.
+  Future<void> _publishListing() async {
+    if (!_validateBasicFields()) return;
+    if (!_validateMandateFields()) return;
+
+    ref.read(isSubmittingProvider.notifier).state = true;
+    try {
+      // Step 1 — Create draft
+      final listing = await ListingService.createListing(
+        cropType: selectedCrop,
+        category: selectedCategoryValue!,
+        quantityMaund: _quantityInMaunds(),
+        unitPricePkr: double.parse(pricepu.text),
+        qualityGrade: qualityGrades[selectedGrade]['label'] as String,
+        expectedHarvestDt: _toApiDate(dateController.text),
+        pickupLocation: '${location.text.trim()}, $selectedProvince',
+        image: images.firstWhere((f) => f != null, orElse: () => null),
+      );
+
+      // Step 2 — Set mandate
+      await ListingService.setMandate(
+        listingId: listing.id,
+        reservationPrice: double.parse(reservationPrice.text),
+        preferredPrice: double.parse(pricepu.text),
+        deadline: _toDeadlineDateTime(dateController.text),
+        autoAcceptEnabled: _autoAcceptEnabled,
+        splitOrderAllowed: _splitOrderAllowed,
+      );
+
+      // Step 3 — Activate
+      await ListingService.activateListing(listing.id);
 
       if (!mounted) return;
-      _showSnack('Listing Published! ✓');
+      _showSnack('Listing published! ✓');
       Navigator.pop(context);
     } catch (e) {
       _showSnack('Error: $e');
@@ -705,6 +1020,4 @@ class ListingState extends ConsumerState<Listingdetails> {
 
   void _showSnack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-
-
 }

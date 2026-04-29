@@ -1,175 +1,225 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/marketplace/models/order_models.dart';
+import '../../../core/theme/app_theme.dart';
+import '../services/listing_services.dart';
+import 'ConfirmedOrder.dart';
+import 'StepTracker.dart';
+
 
 class OrderScreen extends StatefulWidget {
   @override
   State<StatefulWidget> createState() => OrderState();
 }
 
-class OrderState extends State<OrderScreen> with SingleTickerProviderStateMixin {
-
-  late TabController tabController;
-
-  List<Map<String, String>> orders = [
-    {
-      'photo'      : 'assets/images/buyer1.jpg',
-      'name'       : 'Zainab Traders',
-      'review'     : '4.8',
-      'quantity'   : '500 kg',
-      'orderNumber': 'Order #4920',
-      'cropTag'    : 'Wheat',
-      'totalPrice' : 'Rs. 45,000',
-      'stepsDone'  : '2',
-      'status'     : 'active',
-    },
-    {
-      'photo'      : 'assets/images/buyer2.jpg',
-      'name'       : 'Ali Mills Ltd.',
-      'review'     : '4.5',
-      'quantity'   : '200 Bales',
-      'orderNumber': 'Order #4918',
-      'cropTag'    : 'Cotton',
-      'totalPrice' : 'Rs. 850,000',
-      'stepsDone'  : '1',
-      'status'     : 'active',
-    },
-    {
-      'photo'      : 'assets/images/buyer3.jpg',
-      'name'       : 'Punjab Agri Co.',
-      'review'     : '4.9',
-      'quantity'   : '1000 kg',
-      'orderNumber': 'Order #4910',
-      'cropTag'    : 'Rice',
-      'totalPrice' : 'Rs. 120,000',
-      'stepsDone'  : '4',
-      'status'     : 'completed',
-    },
-    {
-      'photo'      : 'assets/images/buyer4.jpg',
-      'name'       : 'Green Harvest Ltd.',
-      'review'     : '4.7',
-      'quantity'   : '300 maunds',
-      'orderNumber': 'Order #4905',
-      'cropTag'    : 'Maize',
-      'totalPrice' : 'Rs. 60,000',
-      'stepsDone'  : '4',
-      'status'     : 'completed',
-    },
-    {
-      'photo'      : 'assets/images/buyer5.jpg',
-      'name'       : 'Sindh Traders',
-      'review'     : '3.9',
-      'quantity'   : '50 tonnes',
-      'orderNumber': 'Order #4899',
-      'cropTag'    : 'Sugarcane',
-      'totalPrice' : 'Rs. 200,000',
-      'stepsDone'  : '0',
-      'status'     : 'cancelled',
-    },
-  ];
+class OrderState extends State<OrderScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late Future<MyOrdersResponse> _ordersFuture;
 
   @override
   void initState() {
     super.initState();
-    tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
+    _ordersFuture = ListingService.getMyOrders();
   }
 
   @override
   void dispose() {
-    tabController.dispose();
+    _tabController.dispose();
     super.dispose();
   }
 
-  List<Map<String, String>> getOrders(String status) =>
-      orders.where((o) => o['status'] == status).toList();
+  void _refresh() =>
+      setState(() => _ordersFuture = ListingService.getMyOrders());
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:Colors.white,
+      backgroundColor: AppColors.matWhite,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
+        backgroundColor: AppColors.matWhite,
+        surfaceTintColor: AppColors.matTransparent,
         elevation: 0,
         toolbarHeight: 0,
         bottom: TabBar(
-          controller: tabController,
-          labelColor: const Color(0xFF1A1A1A),
-          unselectedLabelColor: Colors.grey.shade500,
-          indicatorColor: const Color(0xFF1A1A1A),
+          controller: _tabController,
+          labelColor: AppColors.almostBlack,
+          unselectedLabelColor: AppColors.matGrey500,
+          indicatorColor: AppColors.almostBlack,
           indicatorWeight: 2.5,
           tabAlignment: TabAlignment.start,
           isScrollable: true,
           padding: EdgeInsets.zero,
           labelPadding: EdgeInsets.symmetric(horizontal: 16.w),
           labelStyle: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w700),
-          unselectedLabelStyle: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500),
+          unselectedLabelStyle: TextStyle(
+            fontSize: 14.sp,
+            fontWeight: FontWeight.w500,
+          ),
           tabs: const [
-            Tab(text: 'Active'),
+            Tab(text: 'Active Bids'),
+            Tab(text: 'Confirmed'),
             Tab(text: 'Completed'),
-            Tab(text: 'Cancelled'),
           ],
         ),
       ),
-      body: TabBarView(
-        controller: tabController,
-        children: [
-          _buildList('active'),
-          _buildList('completed'),
-          _buildList('cancelled'),
-        ],
+      body: FutureBuilder<MyOrdersResponse>(
+        future: _ordersFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.forestGreen),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: EdgeInsets.all(24.w),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 48.sp,
+                      color: AppColors.matGrey400,
+                    ),
+                    SizedBox(height: 12.h),
+                    Text(
+                      snapshot.error.toString(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14.sp,
+                        color: AppColors.matGrey600,
+                      ),
+                    ),
+                    SizedBox(height: 16.h),
+                    TextButton(
+                      onPressed: _refresh,
+                      child: const Text('Try Again'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final data = snapshot.data!;
+
+          return RefreshIndicator(
+            color: AppColors.forestGreen,
+            onRefresh: () async => _refresh(),
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildActiveBidsList(data.activeBids),
+                _buildConfirmedList(data.confirmedOrders),
+                _buildConfirmedList(data.completedOrders),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildList(String status) {
-    final list = getOrders(status);
-
-    if (list.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.inbox_rounded, size: 52.sp, color: Colors.grey.shade400),
-            SizedBox(height: 12.h),
-            Text(
-              'No orders here',
-              style: TextStyle(fontSize: 15.sp, color: Colors.grey.shade500),
-            ),
-          ],
-        ),
-      );
-    }
-
+  Widget _buildActiveBidsList(List<ActiveBid> bids) {
+    if (bids.isEmpty) return _emptyState('No active bids right now.');
     return ListView.builder(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
-      itemCount: list.length,
-      itemBuilder: (context, index) {
-        return _OrderCard(data: list[index]);
-      },
+      itemCount: bids.length,
+      itemBuilder: (_, i) => ActiveBidCard(bid: bids[i]),
     );
   }
+
+  Widget _buildConfirmedList(List<ConfirmedOrder> orders) {
+    if (orders.isEmpty) return _emptyState('Nothing here yet.');
+    return ListView.builder(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+      itemCount: orders.length,
+      itemBuilder: (_, i) => ConfirmedOrderCard(order: orders[i]),
+    );
+  }
+
+  Widget _emptyState(String message) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.inbox_rounded, size: 52.sp, color: AppColors.matGrey400),
+        SizedBox(height: 12.h),
+        Text(
+          message,
+          style: TextStyle(fontSize: 15.sp, color: AppColors.matGrey500),
+        ),
+      ],
+    ),
+  );
 }
 
-class _OrderCard extends StatelessWidget {
-  final Map<String, String> data;
+class ActiveBidCard extends StatelessWidget {
+  final ActiveBid bid;
 
-  const _OrderCard({required this.data});
+  const ActiveBidCard({required this.bid});
 
-  static const List<String> stepLabels = ['Confirmed', 'Ready', 'Picked Up', 'Completed'];
+  static const _green = AppColors.forestGreen;
+
+  int get _stepsDone {
+    switch (bid.status) {
+      case 'pending':
+        return 1;
+      case 'countered':
+        return 2;
+      case 'accepted':
+        return 3;
+      case 'rejected':
+        return 3;
+      default:
+        return 1;
+    }
+  }
+
+  static const _stepLabels = ['Placed', 'Countered', 'Resolved'];
+
+  Color get _statusColor {
+    switch (bid.status) {
+      case 'accepted':
+        return AppColors.forestGreen;
+      case 'rejected':
+        return AppColors.red800;
+      case 'countered':
+        return AppColors.orange800;
+      default:
+        return AppColors.slate400;
+    }
+  }
+
+  Color get _statusBg {
+    switch (bid.status) {
+      case 'accepted':
+        return AppColors.green50;
+      case 'rejected':
+        return AppColors.red50;
+      case 'countered':
+        return AppColors.orange50;
+      default:
+        return AppColors.slate100;
+    }
+  }
+
+  String get _statusLabel =>
+      bid.status[0].toUpperCase() + bid.status.substring(1);
 
   @override
   Widget build(BuildContext context) {
-    final int stepsDone = int.tryParse(data['stepsDone'] ?? '0') ?? 0;
-
     return Container(
       margin: EdgeInsets.only(bottom: 16.h),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.matWhite,
         borderRadius: BorderRadius.circular(16.r),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: AppColors.matBlack.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -182,64 +232,48 @@ class _OrderCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 23.r,
-                  backgroundColor: const Color(0xFF1E4D2B),
-                  backgroundImage: AssetImage(data['photo']!),
-                  onBackgroundImageError: (_, __) {},
-                ),
+                LetterAvatar(letter: 'B', color: _green),
                 SizedBox(width: 12.w),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        data['name']!,
+                        'Bid Round ${bid.roundNumber}',
                         style: TextStyle(
                           fontSize: 15.sp,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF1A1A1A),
+                          color: AppColors.almostBlack,
                         ),
                       ),
                       SizedBox(height: 2.h),
-                      Row(
-                        children: [
-                          Text(
-                            data['orderNumber']!,
-                            style: TextStyle(
-                              fontSize: 11.sp,
-                              color: Colors.grey.shade500,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          SizedBox(width: 6.w),
-                          Icon(Icons.star_rounded, color: const Color(0xFFF59E0B), size: 12.sp),
-                          SizedBox(width: 2.w),
-                          Text(
-                            data['review']!,
-                            style: TextStyle(
-                              fontSize: 11.sp,
-                              color: Colors.grey.shade500,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        shortId(bid.id),
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          color: AppColors.matGrey500,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
                 ),
+                // Status badge
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 5.h,
+                  ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E0),
+                    color: _statusBg,
                     borderRadius: BorderRadius.circular(20.r),
                   ),
                   child: Text(
-                    data['cropTag']!,
+                    _statusLabel,
                     style: TextStyle(
                       fontSize: 12.sp,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFFE65100),
+                      color: _statusColor,
                     ),
                   ),
                 ),
@@ -247,123 +281,69 @@ class _OrderCard extends StatelessWidget {
             ),
             SizedBox(height: 14.h),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Column(
+                Expanded(
+                  child: _PriceCell(
+                    label: 'Your Offer',
+                    value: fmt(bid.buyerOfferPrice),
+                  ),
+                ),
+                if (bid.agentCounterPrice != null) ...[
+                  Container(
+                    width: 1,
+                    height: 36.h,
+                    color: AppColors.matGrey200,
+                  ),
+                  Expanded(
+                    child: _PriceCell(
+                      label: 'Agent Counter',
+                      value: fmt(bid.agentCounterPrice!),
+                      highlight: true,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+
+            if (bid.agentMessage != null && bid.agentMessage!.isNotEmpty) ...[
+              SizedBox(height: 10.h),
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(10.w),
+                decoration: BoxDecoration(
+                  color: AppColors.mintCream,
+                  borderRadius: BorderRadius.circular(8.r),
+                  border: Border.all(color: AppColors.lightMint),
+                ),
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Quantity', style: TextStyle(fontSize: 11.sp, color: Colors.grey.shade500)),
-                    SizedBox(height: 2.h),
-                    Text(
-                      data['quantity']!,
-                      style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF1A1A1A),
+                    Icon(Icons.smart_toy_outlined, size: 14.sp, color: _green),
+                    SizedBox(width: 6.w),
+                    Expanded(
+                      child: Text(
+                        bid.agentMessage!,
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          color: _green,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('Total Price', style: TextStyle(fontSize: 11.sp, color: Colors.grey.shade500)),
-                    SizedBox(height: 2.h),
-                    Text(
-                      data['totalPrice']!,
-                      style: TextStyle(
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF1A1A1A),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            SizedBox(height: 14.h),
-            Divider(color: Colors.grey.shade100, thickness: 1),
-            SizedBox(height: 14.h),
-            Row(
-              children: List.generate(stepLabels.length, (i) {
-                final stepNumber = i + 1;
-                final isDone = stepsDone >= stepNumber;
-                final isLast = i == stepLabels.length - 1;
-
-                return Expanded(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 26.w,
-                              height: 26.w,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isDone ? const Color(0xFF1E4D2B) : Colors.white,
-                                border: Border.all(
-                                  color: isDone ? const Color(0xFF1E4D2B) : Colors.grey.shade300,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: isDone
-                                  ? Icon(Icons.check_rounded, color: Colors.white, size: 14.sp)
-                                  : null,
-                            ),
-                            SizedBox(height: 5.h),
-                            Text(
-                              stepLabels[i],
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 9.5.sp,
-                                color: isDone ? const Color(0xFF1E4D2B) : Colors.grey.shade400,
-                                fontWeight: isDone ? FontWeight.w600 : FontWeight.w400,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!isLast)
-                        Padding(
-                          padding: EdgeInsets.only(bottom: 18.h),
-                          child: Container(
-                            width: 14.w,
-                            height: 1.5,
-                            color: stepsDone >= stepNumber + 1
-                                ? const Color(0xFF1E4D2B)
-                                : Colors.grey.shade300,
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              }),
-            ),
-            SizedBox(height: 14.h),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {},
-                icon: Icon(Icons.phone_rounded, size: 16.sp, color: Colors.white),
-                label: Text(
-                  'WhatsApp',
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF25D366),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10.r),
-                  ),
-                  padding: EdgeInsets.symmetric(vertical: 12.h),
                 ),
               ),
+            ],
+
+            SizedBox(height: 14.h),
+            Divider(color: AppColors.matGrey100, thickness: 1),
+            SizedBox(height: 14.h),
+
+            // ── Step tracker ─────────────────────────────────────────
+            StepTracker(
+              stepLabels: _stepLabels,
+              stepsDone: _stepsDone,
+              isRejected: bid.status == 'rejected',
             ),
           ],
         ),
@@ -371,3 +351,72 @@ class _OrderCard extends StatelessWidget {
     );
   }
 }
+
+class LetterAvatar extends StatelessWidget {
+  final String letter;
+  final Color color;
+
+  const LetterAvatar({required this.letter, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: 23.r,
+      backgroundColor: color,
+      child: Text(
+        letter,
+        style: TextStyle(
+          fontSize: 18.sp,
+          fontWeight: FontWeight.w700,
+          color: AppColors.matWhite,
+        ),
+      ),
+    );
+  }
+}
+
+class _PriceCell extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool highlight;
+
+  const _PriceCell({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 4.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 11.sp, color: AppColors.matGrey500),
+          ),
+          SizedBox(height: 2.h),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 15.sp,
+              fontWeight: FontWeight.w700,
+              color: highlight ? AppColors.forestGreen : AppColors.almostBlack,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String fmt(double price) {
+  final formatted = price
+      .toStringAsFixed(0)
+      .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+  return 'Rs. $formatted';
+}
+
+String shortId(String id) => 'Order #${id.substring(0, 8).toUpperCase()}';
