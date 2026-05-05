@@ -236,9 +236,6 @@ class ZaraiTextStyles {
   );
 }
 
-// ============================================================
-// Main Theme
-// ============================================================
 
 ThemeData zaraiLightTheme = ThemeData(
   useMaterial3: true,
