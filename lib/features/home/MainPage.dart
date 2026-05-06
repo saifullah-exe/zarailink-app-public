@@ -62,7 +62,7 @@ class MainState extends State<MainPage> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         backgroundColor: AppColors.backgroundColor,
-        selectedItemColor: AppColors.cropGreen,
+        selectedItemColor: AppColors.deepGreen,
         unselectedItemColor: AppColors.gray700,
         type: BottomNavigationBarType.fixed,
 

@@ -10,6 +10,7 @@ import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/providers/profile_provider.dart';
 import 'package:zarailink_app/features/auth/screens/farm_plot_registration_screen.dart';
 import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
+import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 
 // ============================================================
 // Screen 1.4 — Basic Profile Setup
@@ -135,7 +136,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
         );
       } else {
         // Buyer: onboarding complete — pop all screens back to root
-        Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => MainPageBuyer()),
+              (route) => false,
+        );
       }
     });
 
