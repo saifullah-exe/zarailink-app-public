@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 
-/// Animated pill-bar step progress indicator.
-/// [currentStep] is 0-indexed. Completed steps show full color.
 class StepProgressPills extends StatelessWidget {
   final int currentStep;
   final int totalSteps;

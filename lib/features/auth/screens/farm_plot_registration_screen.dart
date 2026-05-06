@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/providers/farm_plot_provider.dart';
 import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
+import 'package:zarailink_app/features/home/MainPage.dart';
 
 // ============================================================
 // Screen 1.6 — Farm Plot Registration (Optional / Skippable)
@@ -79,7 +80,11 @@ class _FarmPlotRegistrationScreenState
     }
   }
 
-  void _skip() => Navigator.pop(context);
+  void _skip() => Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => MainPage()),
+        (route) => false,
+      );
 
   Future<void> _registerPlot() async {
     if (!_canRegister) return;
@@ -112,7 +117,13 @@ class _FarmPlotRegistrationScreenState
         ),
       );
       Future.delayed(const Duration(milliseconds: 800), () {
-        if (mounted) Navigator.pop(context);
+        if (mounted) {
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (context) => MainPage()),
+            (route) => false,
+          );
+        }
       });
     });
 

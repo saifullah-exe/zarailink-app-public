@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
 import 'package:zarailink_app/features/home/MainPage.dart';
 import 'core/theme/app_theme.dart';
 
@@ -41,7 +42,7 @@ class MyApp extends StatelessWidget {
           home: child,
         );
       },
-      child: MainPage(),
+      child: SplashScreen(),
     );
   }
 }
