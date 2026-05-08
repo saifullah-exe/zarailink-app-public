@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/theme/app_theme.dart';
-import 'PlaceBidPage.dart';
+import '../../marketplace/models/negotiation_models.dart';
+import '../providers/marketplace_providers.dart';
+import '../screens/BuyDetails.dart';
 
-class MarketPage extends StatefulWidget {
-  State<StatefulWidget> createState() => MarketState();
+// Buyer-side market browse — wired to GET /market/listings
+
+class MarketPage extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<MarketPage> createState() => MarketState();
 }
 
-class MarketState extends State<MarketPage> {
-  // ── Color aliases ──
+class MarketState extends ConsumerState<MarketPage> {
   static const Color _bg = AppColors.floralWhite;
   static const Color _green = AppColors.pineGreen;
   static const Color _textDark = AppColors.almostBlack;
@@ -17,72 +22,7 @@ class MarketState extends State<MarketPage> {
 
   int _selectedCategory = 0;
   final TextEditingController _searchController = TextEditingController();
-
-  final List<String> _categories = [
-    'All', 'Grains', 'Fruits', 'Seeds', 'Fertilizer',
-  ];
-
-  // ── Dummy Products ──
-  final List<Map<String, dynamic>> _products = [
-    {
-      'image': 'assets/images/wheatcrop.jpg',
-      'badge': 'Premium Grade',
-      'name': 'Golden Wheat',
-      'price': '4,500',
-      'unit': '/ 40kg',
-      'location': 'Multan, Punjab',
-      'askingPrice': 4500.0,
-      'minOrder': 1000,
-      'marketMin': 4200.0,
-      'marketMax': 4800.0,
-      'category': 'Grains',
-    },
-    {
-      'image': 'assets/images/mazie.webp',
-      'badge': 'Export Quality',
-      'name': 'Chaunsa Mango',
-      'price': '3,200',
-      'unit': '/ 10kg',
-      'location': 'Rahim Yar Khan',
-      'askingPrice': 3200.0,
-      'minOrder': 500,
-      'marketMin': 3000.0,
-      'marketMax': 3500.0,
-      'category': 'Fruits',
-    },
-    {
-      'image': 'assets/images/wheatcrop.jpg',
-      'badge': 'Raw Material',
-      'name': 'Raw Cotton',
-      'price': '8,500',
-      'unit': '/ 40kg',
-      'location': 'Sukkur, Sindh',
-      'askingPrice': 8500.0,
-      'minOrder': 2000,
-      'marketMin': 8000.0,
-      'marketMax': 9000.0,
-      'category': 'Grains',
-    },
-    {
-      'image': 'assets/images/mazie.webp',
-      'badge': 'Urea 46% N',
-      'name': 'DAP Fertilizer',
-      'price': '12,000',
-      'unit': '/ Bag',
-      'location': 'Lahore, Punjab',
-      'askingPrice': 12000.0,
-      'minOrder': 10,
-      'marketMin': 11500.0,
-      'marketMax': 12500.0,
-      'category': 'Fertilizer',
-    },
-  ];
-
-  List<Map<String, dynamic>> get _filtered {
-    if (_selectedCategory == 0) return _products;
-    final cat = _categories[_selectedCategory];
-    return _products.where((p) => p['category'] == cat).toList();
-  }
+  final List<String> _categories = ['All', 'Grains', 'Fruits', 'Seeds', 'Fertilizer'];
 
   @override
   void dispose() {
@@ -90,276 +30,223 @@ class MarketState extends State<MarketPage> {
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(marketListingsProvider);
+  }
+
+  List<MarketListing> _filtered(List<MarketListing> all) {
+    var list = all;
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isNotEmpty) {
+      list = list.where((l) => l.cropType.toLowerCase().contains(query)).toList();
+    }
+    if (_selectedCategory > 0) {
+      final cat = _categories[_selectedCategory].toLowerCase();
+      list = list.where((l) => l.cropType.toLowerCase().contains(cat)).toList();
+    }
+    return list;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSearchBar(),
-                    SizedBox(height: 14.h),
-                    _buildCategoryChips(),
-                    SizedBox(height: 18.h),
-                    _buildTrendingHeader(),
-                    SizedBox(height: 12.h),
-                    _buildProductGrid(),
-                  ],
+      body: SafeArea(child: Column(children: [
+        // Header
+        Padding(
+          padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 4.h),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+            Text('Market', style: TextStyle(fontSize: 26.sp,
+                fontWeight: FontWeight.w800, color: _textDark)),
+            IconButton(icon: Icon(Icons.refresh_rounded, color: _green, size: 22.sp),
+                onPressed: _refresh),
+          ]),
+        ),
+
+        // Search
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 8.h),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Search crops...',
+              hintStyle: TextStyle(color: _textGrey, fontSize: 14.sp),
+              prefixIcon: Icon(Icons.search, color: _textGrey, size: 20.sp),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(icon: Icon(Icons.clear, size: 18.sp, color: _textGrey),
+                  onPressed: () { _searchController.clear(); setState(() {}); })
+                  : null,
+              filled: true, fillColor: AppColors.matWhite,
+              contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.r),
+                  borderSide: BorderSide(color: _border)),
+              enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12.r),
+                  borderSide: BorderSide(color: _border)),
+            ),
+          ),
+        ),
+
+        // Category chips
+        SizedBox(height: 42.h,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: 20.w),
+              itemCount: _categories.length,
+              separatorBuilder: (_, __) => SizedBox(width: 8.w),
+              itemBuilder: (_, i) {
+                final selected = _selectedCategory == i;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedCategory = i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                    decoration: BoxDecoration(
+                      color: selected ? _green : AppColors.matWhite,
+                      borderRadius: BorderRadius.circular(20.r),
+                      border: Border.all(color: selected ? _green : _border),
+                    ),
+                    child: Text(_categories[i], style: TextStyle(fontSize: 13.sp,
+                        fontWeight: FontWeight.w600,
+                        color: selected ? AppColors.matWhite : _textGrey)),
+                  ),
+                );
+              },
+            )),
+        SizedBox(height: 8.h),
+
+        // Listings
+        Expanded(
+          child: ref.watch(marketListingsProvider).when(
+            data: (data) {
+              final items = _filtered(data.items);
+              if (items.isEmpty) {
+                return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.storefront_outlined, size: 52.sp,
+                      color: AppColors.matGrey300),
+                  SizedBox(height: 12.h),
+                  Text('No listings found', style: TextStyle(fontSize: 15.sp,
+                      color: AppColors.matGrey500)),
+                ]));
+              }
+              return RefreshIndicator(
+                color: AppColors.forestGreen,
+                onRefresh: _refresh,
+                child: GridView.builder(
+                  padding: EdgeInsets.all(16.w),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2, childAspectRatio: 0.72,
+                    crossAxisSpacing: 12.w, mainAxisSpacing: 12.h),
+                  itemCount: items.length,
+                  itemBuilder: (_, i) => _ListingCard(listing: items[i]),
                 ),
+              );
+            },
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: AppColors.forestGreen),
+            ),
+            error: (err, stack) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.error_outline, size: 44.sp, color: AppColors.matGrey400),
+                  SizedBox(height: 10.h),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 32.w),
+                    child: Text(err.toString(), textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600)),
+                  ),
+                  SizedBox(height: 12.h),
+                  TextButton(onPressed: _refresh, child: const Text('Retry')),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Search Bar
-  // ─────────────────────────────────────────────
-  Widget _buildSearchBar() {
-    return Container(
-      height: 48.h,
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: _border),
-      ),
-      child: TextField(
-        controller: _searchController,
-        style: TextStyle(fontSize: 14.sp, color: _textDark),
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
-          hintText: 'Search crops, seeds, machinery...',
-          hintStyle: TextStyle(fontSize: 13.sp, color: _textGrey),
-          prefixIcon: Icon(Icons.search_rounded, color: _textGrey, size: 20.sp),
-        ),
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Category Chips
-  // ─────────────────────────────────────────────
-  Widget _buildCategoryChips() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: List.generate(_categories.length, (i) {
-          final isSelected = _selectedCategory == i;
-          return Padding(
-            padding: EdgeInsets.only(right: 8.w),
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedCategory = i),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-                decoration: BoxDecoration(
-                  color: isSelected ? _green : AppColors.matWhite,
-                  borderRadius: BorderRadius.circular(20.r),
-                  border: Border.all(
-                    color: isSelected ? _green : _border,
-                    width: 1.2,
-                  ),
-                ),
-                child: Text(
-                  _categories[i],
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? AppColors.matWhite : _textDark,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Trending Header
-  // ─────────────────────────────────────────────
-  Widget _buildTrendingHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          'Trending Now',
-          style: TextStyle(
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
           ),
         ),
-        GestureDetector(
-          onTap: () {},
-          child: Row(
-            children: [
-              Text(
-                'See all',
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.soilBrown,
-                ),
-              ),
-              Icon(Icons.chevron_right, size: 16.sp, color: AppColors.soilBrown),
-            ],
-          ),
-        ),
-      ],
+      ])),
     );
   }
+}
 
-  // ─────────────────────────────────────────────
-  // Product Grid
-  // ─────────────────────────────────────────────
-  Widget _buildProductGrid() {
-    final items = _filtered;
-    if (items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 40.h),
-          child: Text(
-            'No products found',
-            style: TextStyle(fontSize: 14.sp, color: _textGrey),
-          ),
-        ),
-      );
-    }
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12.w,
-        mainAxisSpacing: 12.h,
-        mainAxisExtent: 270.h,
-      ),
-      itemBuilder: (context, index) => _buildProductCard(items[index]),
-    );
-  }
+class _ListingCard extends StatelessWidget {
+  final MarketListing listing;
+  const _ListingCard({required this.listing});
 
-  // ─────────────────────────────────────────────
-  // Product Card
-  // ─────────────────────────────────────────────
-  Widget _buildProductCard(Map<String, dynamic> item) {
+  @override
+  Widget build(BuildContext context) {
+    final price = listing.unitPricePkr.toStringAsFixed(0)
+        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => PlaceBidPage(product: item),
-          ),
-        );
-      },
+      onTap: () => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => BuyProductDetails(item: {
+            'id': listing.id,
+            'name': listing.displayName,
+            'price': price,
+            'quantity': '${listing.quantityMaund.toStringAsFixed(0)} maund',
+            'photo': listing.imageUrl ?? '',
+            'location': listing.pickupLocation ?? '',
+            'farmer': listing.farmerName ?? '',
+            'grade': listing.qualityGrade,
+          }))),
       child: Container(
         decoration: BoxDecoration(
           color: AppColors.matWhite,
           borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: _border),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.matBlack.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          border: Border.all(color: AppColors.slate200),
+          boxShadow: [BoxShadow(color: AppColors.matBlack.withOpacity(0.05),
+              blurRadius: 8, offset: const Offset(0, 2))],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image + heart
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
-                  child: Image.asset(
-                    item['image'] as String,
-                    height: 140.h,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      height: 140.h,
-                      color: AppColors.bone,
-                      child: Center(child: Icon(Icons.image_rounded, color: _textGrey, size: 32.sp)),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 8.h,
-                  right: 8.w,
-                  child: Container(
-                    width: 30.w,
-                    height: 30.w,
-                    decoration: BoxDecoration(
-                      color: AppColors.matWhite.withOpacity(0.9),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.favorite_border, size: 16.sp, color: _textGrey),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Image
+          ClipRRect(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
+            child: listing.imageUrl?.isNotEmpty == true
+                ? Image.network(listing.imageUrl!, height: 110.h,
+                width: double.infinity, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _placeholder())
+                : _placeholder(),
+          ),
+          Expanded(child: Padding(
+            padding: EdgeInsets.all(10.w),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    item['badge'] as String,
-                    style: TextStyle(fontSize: 10.sp, color: _textGrey, fontWeight: FontWeight.w500),
-                  ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    item['name'] as String,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark,
-                    ),
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    'Rs. ${item['price']} ${item['unit']}',
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark,
-                    ),
-                  ),
-                  SizedBox(height: 4.h),
-                  Row(
-                    children: [
-                      Icon(Icons.location_on_outlined, size: 11.sp, color: _textGrey),
-                      SizedBox(width: 2.w),
-                      Expanded(
-                        child: Text(
-                          item['location'] as String,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 10.sp, color: _textGrey),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+              Text(listing.cropType, style: TextStyle(fontSize: 13.sp,
+                  fontWeight: FontWeight.w700, color: AppColors.almostBlack),
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (listing.variety != null)
+                Text(listing.variety!, style: TextStyle(fontSize: 11.sp,
+                    color: AppColors.slate500), maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              Text('Rs. $price/maund', style: TextStyle(fontSize: 13.sp,
+                  fontWeight: FontWeight.w800, color: AppColors.pineGreen)),
+              Row(children: [
+                Icon(Icons.inventory_2_outlined, size: 11.sp,
+                    color: AppColors.slate500),
+                SizedBox(width: 3.w),
+                Text('${listing.quantityMaund.toStringAsFixed(0)} maund',
+                    style: TextStyle(fontSize: 11.sp,
+                        color: AppColors.slate500)),
+              ]),
+              if (listing.agentAutoNegotiate)
+                Container(padding: EdgeInsets.symmetric(
+                    horizontal: 6.w, vertical: 2.h),
+                    decoration: BoxDecoration(color: AppColors.green50,
+                        borderRadius: BorderRadius.circular(6.r)),
+                    child: Text('🤖 Auto-Negotiate', style: TextStyle(
+                        fontSize: 9.sp, color: AppColors.forestGreen,
+                        fontWeight: FontWeight.w600))),
+            ]),
+          )),
+        ]),
       ),
     );
   }
+
+  Widget _placeholder() => Container(height: 110.h, width: double.infinity,
+      color: AppColors.bone,
+      child: Icon(Icons.eco_rounded, size: 32.sp, color: AppColors.matGrey300));
 }

@@ -3,6 +3,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/features/disease_detection/screens/dieasedetection.dart';
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
 import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
+import 'package:zarailink_app/features/marketplace/services/listing_services.dart';
 import '../../../core/theme/app_theme.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -21,6 +24,34 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color _alertText = AppColors.red800;
   static const Color _orangeLight = AppColors.orange50;
   static const Color _orangeDark = AppColors.orange800;
+
+  String _userName = '';
+  List<ListingModel> _listings = [];
+  bool _listingsLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+    // Guard against empty string — only use the value if it's non-blank
+    final rawName = prefs.getString('user_name')?.trim() ??
+                    prefs.getString('full_name')?.trim() ?? '';
+    setState(() => _userName = rawName.isNotEmpty ? rawName : 'Farmer');
+
+    try {
+      final listings = await ListingService.getMyListings();
+      if (mounted) setState(() {
+        _listings = listings;
+        _listingsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _listingsLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,27 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(height: 24.h),
                   _buildMyCropsHeader(),
                   SizedBox(height: 12.h),
-                  _buildCropCard(
-                    name: 'Wheat',
-                    stage: 'Tillering stage',
-                    imagePath: 'assets/images/wheatcrop.jpg',
-                    status: 'HEALTHY',
-                    statusColor: AppColors.matGreenaccent100,
-                    statusTextColor: AppColors.green800,
-                    progress: 0.45,
-                    progressColor: _green,
-                  ),
-                  SizedBox(height: 12.h),
-                  _buildCropCard(
-                    name: 'Cotton',
-                    stage: 'Sowing stage',
-                    imagePath: 'assets/images/mazie.webp', // fallback if no cotton image
-                    status: 'IRRIGATION NEEDED',
-                    statusColor: AppColors.orange50,
-                    statusTextColor: AppColors.orange800,
-                    progress: 0.15,
-                    progressColor: AppColors.soilBrown,
-                  ),
+                  _buildDynamicCrops(),
                   SizedBox(height: 24.h),
                   _buildMarketSnapshot(),
                   SizedBox(height: 80.h), // Spacing for FAB/BottomNav
@@ -105,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 Text(
-                  'Ahmad',
+                  _userName.isNotEmpty ? _userName : '...',
                   style: TextStyle(
                     fontSize: 18.sp,
                     color: _green,
@@ -392,6 +403,155 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     );
   }
+
+  // ─────────────────────────────────────────────
+  // Dynamic Crop Listings from API
+  // ─────────────────────────────────────────────
+  Widget _buildDynamicCrops() {
+    if (_listingsLoading) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 24.h),
+          child: CircularProgressIndicator(color: _green, strokeWidth: 2),
+        ),
+      );
+    }
+
+    if (_listings.isEmpty) {
+      return Container(
+        padding: EdgeInsets.symmetric(vertical: 24.h, horizontal: 16.w),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(color: _border),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.eco_outlined, size: 36.sp, color: _textGrey),
+            SizedBox(height: 8.h),
+            Text(
+              'No listings yet',
+              style: TextStyle(fontSize: 14.sp, color: _textGrey, fontWeight: FontWeight.w600),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              'Go to Marketplace → Sell to create your first crop listing.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.sp, color: _textGrey),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: _listings.map((l) => Padding(
+        padding: EdgeInsets.only(bottom: 12.h),
+        child: _buildListingCard(l),
+      )).toList(),
+    );
+  }
+
+  Widget _buildListingCard(ListingModel listing) {
+    final isActive = listing.status == 'active';
+    final statusLabel = listing.status.toUpperCase();
+    final statusColor = isActive ? AppColors.matGreenaccent100 : AppColors.orange50;
+    final statusTextColor = isActive ? AppColors.green800 : AppColors.orange800;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: _border),
+      ),
+      child: Row(
+        children: [
+          // Thumbnail
+          ClipRRect(
+            borderRadius: BorderRadius.horizontal(left: Radius.circular(12.r)),
+            child: listing.imageUrl != null
+                ? Image.network(
+                    listing.imageUrl!,
+                    width: 96.w,
+                    height: 96.h,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _cropFallback(),
+                  )
+                : _cropFallback(),
+          ),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.all(12.w),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          listing.variety != null
+                              ? '${listing.cropType} (${listing.variety})'
+                              : listing.cropType,
+                          style: TextStyle(
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w700,
+                            color: _textDark,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(width: 6.w),
+                      Container(
+                        padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 3.h),
+                        decoration: BoxDecoration(
+                          color: statusColor,
+                          borderRadius: BorderRadius.circular(20.r),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: TextStyle(
+                            fontSize: 8.sp,
+                            fontWeight: FontWeight.w700,
+                            color: statusTextColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 4.h),
+                  Text(
+                    'Rs. ${listing.unitPricePkr.toStringAsFixed(0)} / maund',
+                    style: TextStyle(
+                      fontSize: 13.sp,
+                      color: _green,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 2.h),
+                  Text(
+                    '${listing.quantityMaund.toStringAsFixed(0)} maunds • ${listing.qualityGrade}',
+                    style: TextStyle(fontSize: 11.sp, color: _textGrey),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _cropFallback() => Container(
+    width: 96.w,
+    height: 96.h,
+    color: AppColors.green50,
+    child: Icon(Icons.eco_rounded, color: _green, size: 32.sp),
+  );
+
+
 
   // ─────────────────────────────────────────────
   // Crop Card

@@ -1,41 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../core/services/storage_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../providers/marketplace_providers.dart';
+import '../models/negotiation_models.dart';
+import '../models/order_models.dart';
+import '../screens/BuyDetails.dart';
 
-class HomePage extends StatefulWidget {
-  State<StatefulWidget> createState() => HomeState();
+class HomePage extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<HomePage> createState() => HomeState();
 }
 
-class HomeState extends State<HomePage> {
-  // ── Color aliases (matching project style) ──
+class HomeState extends ConsumerState<HomePage> {
   static const Color _bg = AppColors.floralWhite;
   static const Color _green = AppColors.pineGreen;
   static const Color _textDark = AppColors.almostBlack;
   static const Color _textGrey = AppColors.slate500;
   static const Color _border = AppColors.slate200;
 
+  String _userName = 'there';
 
+  @override
+  void initState() {
+    super.initState();
+    _loadUser();
+  }
 
-  final List<Map<String, dynamic>> _recommended = [
-    {
-      'image': 'assets/images/wheatcrop.jpg',
-      'tag': 'WHEAT',
-      'tagColor': Color(0xFFF5A623),
-      'name': 'Premium Amber Wheat',
-      'location': 'Faisalabad, Punjab',
-      'price': '4,200',
-      'unit': '/40kg',
-    },
-    {
-      'image': 'assets/images/mazie.webp',
-      'tag': 'COTTON',
-      'tagColor': Color(0xFF6BAF92),
-      'name': 'Raw Seed Cotton',
-      'location': 'Multan, Punjab',
-      'price': '8,500',
-      'unit': '/40kg',
-    },
-  ];
+  Future<void> _loadUser() async {
+    final name = await StorageService.instance.getUserName();
+    if (mounted && name != null && name.isNotEmpty) {
+      setState(() => _userName = name.split(' ').first);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,56 +64,65 @@ class HomeState extends State<HomePage> {
   // Greeting
   // ─────────────────────────────────────────────
   Widget _buildGreeting() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Good morning,',
-          style: TextStyle(
-            fontSize: 14.sp,
-            color: _textGrey,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
-        SizedBox(height: 2.h),
-        Text(
-          'Welcome back, Alex!',
-          style: TextStyle(
-            fontSize: 24.sp,
-            color: _textDark,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    );
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12 ? 'Good morning' :
+                     hour < 17 ? 'Good afternoon' : 'Good evening';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(greeting, style: TextStyle(fontSize: 14.sp, color: _textGrey)),
+      SizedBox(height: 2.h),
+      Text('Welcome back, $_userName!', style: TextStyle(fontSize: 24.sp,
+          color: _textDark, fontWeight: FontWeight.w700)),
+    ]);
   }
 
   // ─────────────────────────────────────────────
-  // Stats Row (Active Bids + Pending Orders)
+  // Stats Row (Live from API)
   // ─────────────────────────────────────────────
   Widget _buildStatsRow() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildStatCard(
-            icon: Icons.gavel_rounded,
-            iconBg: AppColors.mintCream,
-            iconColor: _green,
-            value: '12',
-            label: 'Active Bids',
-          ),
-        ),
-        SizedBox(width: 12.w),
-        Expanded(
-          child: _buildStatCard(
-            icon: Icons.local_shipping_outlined,
-            iconBg: AppColors.orange50,
-            iconColor: AppColors.orange800,
-            value: '4',
-            label: 'Pending Orders',
-          ),
-        ),
-      ],
+    final ordersAsync = ref.watch(myOrdersProvider);
+
+    return ordersAsync.when(
+      data: (data) {
+        final activeBids = data.activeBids.length;
+        final pendingOrders = data.confirmedOrders.length;
+        return Row(
+          children: [
+            Expanded(
+              child: _buildStatCard(
+                icon: Icons.gavel_rounded,
+                iconBg: AppColors.mintCream,
+                iconColor: _green,
+                value: '$activeBids',
+                label: 'Active Bids',
+              ),
+            ),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: _buildStatCard(
+                icon: Icons.local_shipping_outlined,
+                iconBg: AppColors.orange50,
+                iconColor: AppColors.orange800,
+                value: '$pendingOrders',
+                label: 'Confirmed Orders',
+              ),
+            ),
+          ],
+        );
+      },
+      loading: () => Row(
+        children: [
+          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '...', label: 'Active Bids')),
+          SizedBox(width: 12.w),
+          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '...', label: 'Confirmed Orders')),
+        ],
+      ),
+      error: (_, __) => Row(
+        children: [
+          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '-', label: 'Active Bids')),
+          SizedBox(width: 12.w),
+          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '-', label: 'Confirmed Orders')),
+        ],
+      ),
     );
   }
 
@@ -173,9 +180,11 @@ class HomeState extends State<HomePage> {
   }
 
   // ─────────────────────────────────────────────
-  // Total Spent Card
+  // Total Spent Card (live from API)
   // ─────────────────────────────────────────────
   Widget _buildTotalSpentCard() {
+    final ordersAsync = ref.watch(myOrdersProvider);
+
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
@@ -199,219 +208,165 @@ class HomeState extends State<HomePage> {
               color: AppColors.orange50,
               borderRadius: BorderRadius.circular(10.r),
             ),
-            child: Icon(Icons.receipt_long_outlined, color: AppColors.orange800, size: 20.sp),
+            child: Icon(Icons.receipt_long_outlined,
+                color: AppColors.orange800, size: 20.sp),
           ),
           SizedBox(width: 14.w),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Rs 4.2M',
-                  style: TextStyle(
-                    fontSize: 22.sp,
-                    fontWeight: FontWeight.w700,
-                    color: _textDark,
+                ordersAsync.when(
+                  data: (data) {
+                    double total = 0;
+                    for (final o in data.completedOrders) total += o.totalPrice;
+                    for (final o in data.confirmedOrders) total += o.totalPrice;
+                    
+                    final formatted = total == 0
+                        ? 'Rs 0'
+                        : total >= 1000000
+                            ? 'Rs ${(total / 1000000).toStringAsFixed(1)}M'
+                            : total >= 1000
+                                ? 'Rs ${(total / 1000).toStringAsFixed(0)}K'
+                                : 'Rs ${total.toStringAsFixed(0)}';
+                    return Text(
+                      formatted,
+                      style: TextStyle(
+                        fontSize: 22.sp,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
+                    );
+                  },
+                  loading: () => SizedBox(
+                    height: 20.h,
+                    width: 60.w,
+                    child: const LinearProgressIndicator(color: AppColors.forestGreen),
+                  ),
+                  error: (_, __) => Text(
+                    'Rs -',
+                    style: TextStyle(
+                      fontSize: 22.sp,
+                      fontWeight: FontWeight.w700,
+                      color: _textDark,
+                    ),
                   ),
                 ),
                 Text(
-                  'Total Spent (YTD)',
+                  'Total Spent (All Time)',
                   style: TextStyle(fontSize: 12.sp, color: _textGrey),
                 ),
               ],
             ),
           ),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-            decoration: BoxDecoration(
-              color: AppColors.green50,
-              borderRadius: BorderRadius.circular(8.r),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.arrow_upward, color: AppColors.green800, size: 12.sp),
-                SizedBox(width: 2.w),
-                Text(
-                  '8%',
-                  style: TextStyle(
-                    fontSize: 12.sp,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.green800,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
-
 
   // ─────────────────────────────────────────────
   // Recommended for You
   // ─────────────────────────────────────────────
   Widget _buildRecommendedSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Recommended for You',
-              style: TextStyle(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w700,
-                color: _textDark,
-              ),
-            ),
-            Text(
-              'View All',
-              style: TextStyle(
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-                color: AppColors.soilBrown,
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 14.h),
-        SizedBox(
-          height: 220.h,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _recommended.length,
-            separatorBuilder: (_, __) => SizedBox(width: 12.w),
-            itemBuilder: (context, index) =>
-                _buildRecommendedCard(_recommended[index]),
+    final listingsAsync = ref.watch(marketListingsProvider);
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Recommended for You', style: TextStyle(fontSize: 18.sp,
+          fontWeight: FontWeight.w700, color: _textDark)),
+      SizedBox(height: 14.h),
+      listingsAsync.when(
+        data: (data) {
+          final items = data.items;
+          if (items.isEmpty) {
+            return SizedBox(height: 100.h, child: Center(
+                child: Text('No listings yet', style: TextStyle(
+                    fontSize: 13.sp, color: _textGrey))));
+          }
+          return SizedBox(height: 220.h,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: items.length,
+                separatorBuilder: (_, __) => SizedBox(width: 12.w),
+                itemBuilder: (_, i) => _LiveCard(listing: items[i]),
+              ));
+        },
+        loading: () => SizedBox(height: 180.h,
+            child: const Center(child: CircularProgressIndicator(
+                color: AppColors.forestGreen))),
+        error: (_, __) => SizedBox(height: 100.h, child: Center(
+            child: Text('Failed to load listings', style: TextStyle(
+                fontSize: 13.sp, color: AppColors.errorColor)))),
+      ),
+    ]);
+  }
+}
+
+
+// ── Live listing card for Recommended section ─────────────────
+class _LiveCard extends StatelessWidget {
+  final MarketListing listing;
+  const _LiveCard({required this.listing});
+
+  @override
+  Widget build(BuildContext context) {
+    final price = listing.unitPricePkr.toStringAsFixed(0)
+        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+
+    return GestureDetector(
+      onTap: () => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => BuyProductDetails(item: {
+            'id': listing.id,
+            'name': listing.displayName,
+            'price': price,
+            'quantity': '${listing.quantityMaund.toStringAsFixed(0)} maund',
+            'photo': listing.imageUrl ?? '',
+            'location': listing.pickupLocation ?? '',
+            'farmer': listing.farmerName ?? '',
+            'grade': listing.qualityGrade,
+          }))),
+      child: Container(
+        width: 170.w,
+        decoration: BoxDecoration(color: AppColors.matWhite,
+            borderRadius: BorderRadius.circular(14.r),
+            border: Border.all(color: AppColors.slate200),
+            boxShadow: [BoxShadow(color: AppColors.matBlack.withOpacity(0.04),
+                blurRadius: 8, offset: const Offset(0, 2))]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
+            child: listing.imageUrl?.isNotEmpty == true
+                ? Image.network(listing.imageUrl!, height: 110.h,
+                width: double.infinity, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _ph())
+                : _ph(),
           ),
-        ),
-      ],
+          Padding(padding: EdgeInsets.all(10.w),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+            Text(listing.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w600,
+                    color: AppColors.almostBlack)),
+            SizedBox(height: 4.h),
+            if (listing.pickupLocation?.isNotEmpty == true)
+              Row(children: [
+                Icon(Icons.location_on_outlined, size: 11.sp,
+                    color: AppColors.slate500),
+                SizedBox(width: 2.w),
+                Expanded(child: Text(listing.pickupLocation!, maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.sp,
+                        color: AppColors.slate500))),
+              ]),
+            SizedBox(height: 5.h),
+            Text('Rs. $price/maund', style: TextStyle(fontSize: 13.sp,
+                fontWeight: FontWeight.w700, color: AppColors.pineGreen)),
+          ])),
+        ]),
+      ),
     );
   }
 
-  Widget _buildRecommendedCard(Map<String, dynamic> item) {
-    return Container(
-      width: 170.w,
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: _border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.matBlack.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Image with tag overlay
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
-                child: Image.asset(
-                  item['image'] as String,
-                  height: 110.h,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    height: 110.h,
-                    color: AppColors.bone,
-                    child: Icon(Icons.image, color: _textGrey, size: 28.sp),
-                  ),
-                ),
-              ),
-              // Favourite button
-              Positioned(
-                top: 8.h,
-                right: 8.w,
-                child: Container(
-                  width: 28.w,
-                  height: 28.w,
-                  decoration: BoxDecoration(
-                    color: AppColors.matWhite.withOpacity(0.9),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.favorite_border, size: 15.sp, color: _textGrey),
-                ),
-              ),
-              // Crop tag
-              Positioned(
-                bottom: 8.h,
-                left: 8.w,
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-                  decoration: BoxDecoration(
-                    color: (item['tagColor'] as Color).withOpacity(0.9),
-                    borderRadius: BorderRadius.circular(6.r),
-                  ),
-                  child: Text(
-                    item['tag'] as String,
-                    style: TextStyle(
-                      fontSize: 9.sp,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.matWhite,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item['name'] as String,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: _textDark,
-                    height: 1.3,
-                  ),
-                ),
-                SizedBox(height: 4.h),
-                Row(
-                  children: [
-                    Icon(Icons.location_on_outlined, size: 11.sp, color: _textGrey),
-                    SizedBox(width: 2.w),
-                    Expanded(
-                      child: Text(
-                        item['location'] as String,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10.sp, color: _textGrey),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 5.h),
-                Text(
-                  'Asking Price',
-                  style: TextStyle(fontSize: 10.sp, color: _textGrey),
-                ),
-                Text(
-                  'Rs ${item['price']} ${item['unit']}',
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w700,
-                    color: _textDark,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _ph() => Container(height: 110.h, width: double.infinity,
+      color: AppColors.bone,
+      child: Icon(Icons.eco_rounded, size: 28.sp, color: AppColors.matGrey300));
 }

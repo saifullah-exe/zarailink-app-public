@@ -959,10 +959,12 @@ class ListingState extends ConsumerState<Listingdetails> {
         cropType: selectedCrop,
         category: selectedCategoryValue!,
         quantityMaund: _quantityInMaunds(),
+        minPartitionSizeMaund: 1.0, // default: 1 maund minimum split
         unitPricePkr: double.parse(pricepu.text),
         qualityGrade: qualityGrades[selectedGrade]['label'] as String,
         expectedHarvestDt: _toApiDate(dateController.text),
         pickupLocation: '${location.text.trim()}, $selectedProvince',
+        agentAutoNegotiate: true,
         image: images.firstWhere((f) => f != null, orElse: () => null),
       );
 
@@ -988,10 +990,12 @@ class ListingState extends ConsumerState<Listingdetails> {
         cropType: selectedCrop,
         category: selectedCategoryValue!,
         quantityMaund: _quantityInMaunds(),
+        minPartitionSizeMaund: _splitOrderAllowed ? 1.0 : _quantityInMaunds(),
         unitPricePkr: double.parse(pricepu.text),
         qualityGrade: qualityGrades[selectedGrade]['label'] as String,
         expectedHarvestDt: _toApiDate(dateController.text),
         pickupLocation: '${location.text.trim()}, $selectedProvince',
+        agentAutoNegotiate: true,
         image: images.firstWhere((f) => f != null, orElse: () => null),
       );
 

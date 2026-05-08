@@ -26,6 +26,12 @@ class UserRepository {
     await _api.patch('/api/v1/users/me', body);
   }
 
+  // ── Get Profile ─────────────────────────────────────────────
+  Future<Map<String, dynamic>> getUserProfile() async {
+    final res = await _api.get('/api/v1/users/me');
+    return res as Map<String, dynamic>;
+  }
+
   // ── Create Farm Plot ────────────────────────────────────────
   Future<FarmPlot> createFarmPlot({
     required String plotName,

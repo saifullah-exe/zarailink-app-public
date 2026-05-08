@@ -1,386 +1,322 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../marketplace/models/order_models.dart';
+import '../providers/marketplace_providers.dart';
+import '../../marketplace/screens/NegotiationThreadScreen.dart';
+import '../../marketplace/screens/StepTracker.dart';
 
-class BidsPage extends StatefulWidget {
-  State<StatefulWidget> createState() => BidsState();
+// Buyer bids/orders page — wired to GET /market/my-orders
+// Shows legacy bid history and confirmed orders.
+
+class BidsPage extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<BidsPage> createState() => BidsState();
 }
 
-class BidsState extends State<BidsPage> {
-  // ── Color aliases ──
+class BidsState extends ConsumerState<BidsPage> with SingleTickerProviderStateMixin {
   static const Color _bg = AppColors.floralWhite;
   static const Color _green = AppColors.pineGreen;
   static const Color _textDark = AppColors.almostBlack;
   static const Color _textGrey = AppColors.slate500;
-  static const Color _border = AppColors.slate200;
 
-  int _selectedTab = 0;
-  final List<String> _tabs = ['Active', 'Pending', 'Completed', 'Rejected'];
+  late TabController _tab;
+  @override
+  void initState() {
+    super.initState();
+    _tab = TabController(length: 3, vsync: this);
+  }
 
-  // ── Dummy Bids ──
-  final List<Map<String, dynamic>> _bids = [
-    {
-      'image': 'assets/images/wheatcrop.jpg',
-      'name': 'Premium Basmati Rice',
-      'farmer': 'Malik Farms',
-      'location': 'Punjab, Pakistan',
-      'offerPrice': '315',
-      'askingPrice': '320',
-      'quantity': '5,000 kg',
-      'totalValue': '1,590,750',
-      'status': 'Active',
-      'statusColor': AppColors.pineGreen,
-      'statusBg': AppColors.mintCream,
-      'date': 'Today, 09:30 AM',
-    },
-    {
-      'image': 'assets/images/mazie.webp',
-      'name': 'Golden Wheat',
-      'farmer': 'Tariq Agro',
-      'location': 'Multan, Punjab',
-      'offerPrice': '4,100',
-      'askingPrice': '4,200',
-      'quantity': '200 maunds',
-      'totalValue': '820,000',
-      'status': 'Pending',
-      'statusColor': AppColors.orange800,
-      'statusBg': AppColors.orange50,
-      'date': 'Yesterday, 02:15 PM',
-    },
-    {
-      'image': 'assets/images/wheatcrop.jpg',
-      'name': 'Raw Seed Cotton',
-      'farmer': 'Sindh Cotton Co.',
-      'location': 'Sukkur, Sindh',
-      'offerPrice': '8,200',
-      'askingPrice': '8,500',
-      'quantity': '100 maunds',
-      'totalValue': '820,000',
-      'status': 'Completed',
-      'statusColor': AppColors.blue800,
-      'statusBg': Color(0xFFE3F2FD),
-      'date': '3 days ago',
-    },
-    {
-      'image': 'assets/images/mazie.webp',
-      'name': 'DAP Fertilizer',
-      'farmer': 'Agro Supplies Ltd',
-      'location': 'Lahore, Punjab',
-      'offerPrice': '11,000',
-      'askingPrice': '12,000',
-      'quantity': '50 Bags',
-      'totalValue': '550,000',
-      'status': 'Rejected',
-      'statusColor': AppColors.red800,
-      'statusBg': AppColors.red50,
-      'date': '5 days ago',
-    },
-  ];
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
 
-  List<Map<String, dynamic>> get _filtered {
-    final tab = _tabs[_selectedTab];
-    return _bids.where((b) => b['status'] == tab).toList();
+  Future<void> _refresh() async {
+    ref.invalidate(myOrdersProvider);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bg,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(16.w, 16.h, 16.w, 0),
-              child: Text(
-                'My Bids',
-                style: TextStyle(
-                  fontSize: 22.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
-              ),
-            ),
-            SizedBox(height: 14.h),
-            _buildTabBar(),
-            SizedBox(height: 12.h),
-            Expanded(
-              child: _filtered.isEmpty
-                  ? _buildEmptyState()
-                  : ListView.separated(
-                      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 4.h),
-                      itemCount: _filtered.length,
-                      separatorBuilder: (_, __) => SizedBox(height: 12.h),
-                      itemBuilder: (_, i) => _buildBidCard(_filtered[i]),
-                    ),
-            ),
+      appBar: AppBar(
+        backgroundColor: AppColors.matWhite,
+        elevation: 0,
+        title: Text('My Bids & Orders', style: TextStyle(fontSize: 18.sp,
+            fontWeight: FontWeight.w800, color: _textDark)),
+        actions: [
+          IconButton(icon: Icon(Icons.refresh_rounded, size: 22.sp, color: _textDark),
+              onPressed: _refresh),
+        ],
+        bottom: TabBar(
+          controller: _tab,
+          labelColor: _textDark,
+          unselectedLabelColor: AppColors.matGrey500,
+          indicatorColor: AppColors.forestGreen,
+          indicatorWeight: 2.5,
+          tabs: const [
+            Tab(text: 'Active Bids'),
+            Tab(text: 'Confirmed'),
+            Tab(text: 'Completed'),
           ],
+        ),
+      ),
+      body: ref.watch(myOrdersProvider).when(
+        data: (data) {
+          return RefreshIndicator(
+            color: AppColors.forestGreen,
+            onRefresh: _refresh,
+            child: TabBarView(controller: _tab, children: [
+              _BidList(bids: data.activeBids),
+              _OrderList(orders: data.confirmedOrders, label: 'No confirmed orders yet.'),
+              _OrderList(orders: data.completedOrders, label: 'No completed orders yet.'),
+            ]),
+          );
+        },
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.forestGreen),
+        ),
+        error: (err, stack) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline, size: 44.sp, color: AppColors.matGrey400),
+              SizedBox(height: 10.h),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 32.w),
+                child: Text(err.toString(), textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600)),
+              ),
+              TextButton(onPressed: _refresh, child: const Text('Retry')),
+            ],
+          ),
         ),
       ),
     );
   }
+}
 
-  // ─────────────────────────────────────────────
-  // Tab Bar
-  // ─────────────────────────────────────────────
-  Widget _buildTabBar() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.symmetric(horizontal: 16.w),
-      child: Row(
-        children: List.generate(_tabs.length, (i) {
-          final isSelected = _selectedTab == i;
-          return Padding(
-            padding: EdgeInsets.only(right: 8.w),
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedTab = i),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-                decoration: BoxDecoration(
-                  color: isSelected ? _green : AppColors.matWhite,
-                  borderRadius: BorderRadius.circular(20.r),
-                  border: Border.all(color: isSelected ? _green : _border),
-                ),
-                child: Text(
-                  _tabs[i],
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? AppColors.matWhite : _textDark,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
+// ── Active bids list ──────────────────────────────────────────
+class _BidList extends StatelessWidget {
+  final List<ActiveBid> bids;
+  const _BidList({required this.bids});
+
+  @override
+  Widget build(BuildContext context) {
+    if (bids.isEmpty) return _empty('No active bids right now.');
+    return ListView.builder(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+      itemCount: bids.length,
+      itemBuilder: (_, i) => _BidCard(bid: bids[i]),
     );
   }
+}
 
-  // ─────────────────────────────────────────────
-  // Empty State
-  // ─────────────────────────────────────────────
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.gavel_rounded, size: 60.sp, color: AppColors.slate300),
+class _BidCard extends StatelessWidget {
+  final ActiveBid bid;
+  const _BidCard({required this.bid});
+
+  Color get _color {
+    switch (bid.status) {
+      case 'accepted': return AppColors.forestGreen;
+      case 'rejected': return AppColors.red800;
+      case 'countered': return AppColors.orange800;
+      default: return AppColors.slate400;
+    }
+  }
+
+  Color get _bg {
+    switch (bid.status) {
+      case 'accepted': return AppColors.green50;
+      case 'rejected': return AppColors.red50;
+      case 'countered': return AppColors.orange50;
+      default: return AppColors.slate100;
+    }
+  }
+
+  int get _steps {
+    switch (bid.status) {
+      case 'pending': return 1;
+      case 'countered': return 2;
+      case 'accepted':
+      case 'rejected': return 3;
+      default: return 1;
+    }
+  }
+
+  static const _stepLabels = ['Placed', 'Countered', 'Resolved'];
+
+  @override
+  Widget build(BuildContext context) {
+    final price = bid.buyerOfferPrice.toStringAsFixed(0)
+        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    final status = bid.status[0].toUpperCase() + bid.status.substring(1);
+
+    return Container(
+      margin: EdgeInsets.only(bottom: 14.h),
+      decoration: BoxDecoration(color: AppColors.matWhite,
+          borderRadius: BorderRadius.circular(16.r),
+          boxShadow: [BoxShadow(color: AppColors.matBlack.withOpacity(0.05),
+              blurRadius: 10, offset: const Offset(0, 3))]),
+      child: Padding(
+        padding: EdgeInsets.all(16.w),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(radius: 20.r, backgroundColor: AppColors.green50,
+                child: Icon(Icons.gavel_rounded, size: 18.sp,
+                    color: AppColors.forestGreen)),
+            SizedBox(width: 12.w),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+              Text('Bid Round ${bid.roundNumber}', style: TextStyle(
+                  fontSize: 15.sp, fontWeight: FontWeight.w700,
+                  color: AppColors.almostBlack)),
+              Text('#${bid.id.length > 8 ? bid.id.substring(0, 8).toUpperCase() : bid.id}',
+                  style: TextStyle(fontSize: 11.sp, color: AppColors.matGrey500)),
+            ])),
+            Container(padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                decoration: BoxDecoration(color: _bg,
+                    borderRadius: BorderRadius.circular(20.r)),
+                child: Text(status, style: TextStyle(fontSize: 12.sp,
+                    fontWeight: FontWeight.w600, color: _color))),
+          ]),
           SizedBox(height: 12.h),
-          Text(
-            'No ${_tabs[_selectedTab]} bids',
-            style: TextStyle(fontSize: 16.sp, color: _textGrey, fontWeight: FontWeight.w600),
-          ),
+          Row(children: [
+            Expanded(child: _cell('Your Offer', 'Rs. $price')),
+            if (bid.agentCounterPrice != null) ...[
+              Container(width: 1, height: 36.h, color: AppColors.matGrey200),
+              Expanded(child: _cell('Agent Counter',
+                  'Rs. ${bid.agentCounterPrice!.toStringAsFixed(0)}',
+                  highlight: true)),
+            ],
+          ]),
+          if (bid.agentMessage?.isNotEmpty == true) ...[
+            SizedBox(height: 10.h),
+            Container(width: double.infinity, padding: EdgeInsets.all(10.w),
+                decoration: BoxDecoration(color: AppColors.mintCream,
+                    borderRadius: BorderRadius.circular(8.r),
+                    border: Border.all(color: AppColors.lightMint)),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Icon(Icons.smart_toy_outlined, size: 14.sp,
+                      color: AppColors.forestGreen),
+                  SizedBox(width: 6.w),
+                  Expanded(child: Text(bid.agentMessage!, style: TextStyle(
+                      fontSize: 12.sp, color: AppColors.forestGreen, height: 1.4))),
+                ])),
+          ],
+          SizedBox(height: 14.h),
+          Divider(color: AppColors.matGrey100),
+          SizedBox(height: 10.h),
+          StepTracker(stepLabels: _stepLabels, stepsDone: _steps,
+              isRejected: bid.status == 'rejected'),
+        ]),
+      ),
+    );
+  }
+
+  Widget _cell(String label, String value, {bool highlight = false}) =>
+      Padding(padding: EdgeInsets.symmetric(horizontal: 4.w),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(fontSize: 11.sp, color: AppColors.matGrey500)),
+        SizedBox(height: 2.h),
+        Text(value, style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700,
+            color: highlight ? AppColors.forestGreen : AppColors.almostBlack)),
+      ]));
+}
+
+// ── Confirmed / Completed orders list ─────────────────────────
+class _OrderList extends StatelessWidget {
+  final List<ConfirmedOrder> orders;
+  final String label;
+  const _OrderList({required this.orders, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    if (orders.isEmpty) return _empty(label);
+    return ListView.builder(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+      itemCount: orders.length,
+      itemBuilder: (_, i) => _OrderCard(order: orders[i]),
+    );
+  }
+}
+
+class _OrderCard extends StatelessWidget {
+  final ConfirmedOrder order;
+  const _OrderCard({required this.order});
+
+  String _fmtPrice(double p) => 'Rs. ${p.toStringAsFixed(0)
+      .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}';
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        if (order.threadId?.isNotEmpty == true) {
+          Navigator.push(context, MaterialPageRoute(
+              builder: (_) =>
+                  NegotiationThreadScreen(threadId: order.threadId!)));
+        }
+      },
+      child: Container(
+        margin: EdgeInsets.only(bottom: 14.h),
+        decoration: BoxDecoration(color: AppColors.matWhite,
+            borderRadius: BorderRadius.circular(16.r),
+            border: Border.all(color: AppColors.slate200),
+            boxShadow: [BoxShadow(color: AppColors.matBlack.withOpacity(0.04),
+                blurRadius: 8, offset: const Offset(0, 2))]),
+        child: Padding(padding: EdgeInsets.all(14.w),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Expanded(child: Text(order.cropType,
+                style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700,
+                    color: AppColors.almostBlack),
+                maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Container(padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                decoration: BoxDecoration(color: AppColors.green50,
+                    borderRadius: BorderRadius.circular(20.r)),
+                child: Text('Confirmed', style: TextStyle(fontSize: 11.sp,
+                    fontWeight: FontWeight.w600, color: AppColors.forestGreen))),
+          ]),
+          SizedBox(height: 8.h),
+          if (order.farmerName.isNotEmpty)
+            Text('Farmer: ${order.farmerName}',
+                style: TextStyle(fontSize: 12.sp, color: AppColors.matGrey600)),
           SizedBox(height: 6.h),
-          Text(
-            'Your bids will appear here',
-            style: TextStyle(fontSize: 13.sp, color: _textGrey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Bid Card
-  // ─────────────────────────────────────────────
-  Widget _buildBidCard(Map<String, dynamic> bid) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: _border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.matBlack.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // Header row: image + info + status
-          Padding(
-            padding: EdgeInsets.all(12.w),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10.r),
-                  child: Image.asset(
-                    bid['image'] as String,
-                    width: 60.w,
-                    height: 60.w,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 60.w,
-                      height: 60.w,
-                      color: AppColors.bone,
-                      child: Icon(Icons.image, color: _textGrey),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              bid['name'] as String,
-                              style: TextStyle(
-                                fontSize: 14.sp,
-                                fontWeight: FontWeight.w700,
-                                color: _textDark,
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: 8.w),
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
-                            decoration: BoxDecoration(
-                              color: bid['statusBg'] as Color,
-                              borderRadius: BorderRadius.circular(20.r),
-                            ),
-                            child: Text(
-                              bid['status'] as String,
-                              style: TextStyle(
-                                fontSize: 10.sp,
-                                fontWeight: FontWeight.w700,
-                                color: bid['statusColor'] as Color,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 3.h),
-                      Row(
-                        children: [
-                          Icon(Icons.storefront_outlined, size: 11.sp, color: _textGrey),
-                          SizedBox(width: 2.w),
-                          Text(
-                            bid['farmer'] as String,
-                            style: TextStyle(fontSize: 11.sp, color: _textGrey),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 2.h),
-                      Row(
-                        children: [
-                          Icon(Icons.location_on_outlined, size: 11.sp, color: _textGrey),
-                          SizedBox(width: 2.w),
-                          Text(
-                            bid['location'] as String,
-                            style: TextStyle(fontSize: 11.sp, color: _textGrey),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: _border),
-          // Details row
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-            child: Row(
-              children: [
-                _buildBidDetail('Offer', 'Rs. ${bid['offerPrice']}'),
-                _buildDividerV(),
-                _buildBidDetail('Asking', 'Rs. ${bid['askingPrice']}'),
-                _buildDividerV(),
-                _buildBidDetail('Qty', bid['quantity'] as String),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: _border),
-          // Footer: total + date + actions
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total Value',
-                      style: TextStyle(fontSize: 10.sp, color: _textGrey),
-                    ),
-                    Text(
-                      'Rs. ${bid['totalValue']}',
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  bid['date'] as String,
-                  style: TextStyle(fontSize: 10.sp, color: _textGrey),
-                ),
-                if (bid['status'] == 'Active')
-                  Row(
-                    children: [
-                      _buildActionBtn('Cancel', AppColors.red50, AppColors.red800),
-                      SizedBox(width: 6.w),
-                      _buildActionBtn('Track', AppColors.mintCream, _green),
-                    ],
-                  ),
-                if (bid['status'] == 'Pending')
-                  _buildActionBtn('View', AppColors.orange50, AppColors.orange800),
-                if (bid['status'] == 'Completed')
-                  _buildActionBtn('Reorder', AppColors.mintCream, _green),
-                if (bid['status'] == 'Rejected')
-                  _buildActionBtn('Rebid', AppColors.slate100, _textGrey),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBidDetail(String label, String value) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(label, style: TextStyle(fontSize: 10.sp, color: _textGrey)),
-          SizedBox(height: 2.h),
-          Text(
-            value,
-            style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w700, color: _textDark),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDividerV() {
-    return Container(width: 1, height: 28.h, color: _border);
-  }
-
-  Widget _buildActionBtn(String label, Color bg, Color text) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8.r),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.w600, color: text),
+          Row(children: [
+            Icon(Icons.payments_outlined, size: 14.sp, color: AppColors.matGrey500),
+            SizedBox(width: 4.w),
+            Text(_fmtPrice(order.totalPrice),
+                style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700,
+                    color: AppColors.almostBlack)),
+            SizedBox(width: 16.w),
+            Icon(Icons.inventory_2_outlined, size: 14.sp,
+                color: AppColors.matGrey500),
+            SizedBox(width: 4.w),
+            Text('${order.agreedQuantity.toStringAsFixed(0)} maund',
+                style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600)),
+          ]),
+          if (order.threadId?.isNotEmpty == true) ...[
+            SizedBox(height: 8.h),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              Text('View Thread →', style: TextStyle(fontSize: 12.sp,
+                  color: AppColors.forestGreen, fontWeight: FontWeight.w600)),
+            ]),
+          ],
+        ])),
       ),
     );
   }
 }
+
+Widget _empty(String msg) => Center(child: Column(mainAxisSize: MainAxisSize.min,
+    children: [
+  Icon(Icons.inbox_rounded, size: 52.sp, color: AppColors.matGrey300),
+  SizedBox(height: 12.h),
+  Text(msg, style: TextStyle(fontSize: 15.sp, color: AppColors.matGrey500)),
+]));

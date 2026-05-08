@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
+import 'package:zarailink_app/features/auth/screens/buyer_login_screen.dart';
 import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 
 // ============================================================
@@ -51,10 +52,20 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
   }
 
   void _onContinue() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
-    );
+    final role = ref.read(authProvider).selectedRole;
+    if (role == 'buyer') {
+      // Buyers have their own login/signup flow with password
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const BuyerLoginScreen()),
+      );
+    } else {
+      // Farmers use OTP-only flow
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
+      );
+    }
   }
 
   @override

@@ -62,6 +62,8 @@ class FarmerBidModel {
   final int buyerReviewCount;
   final double buyerOfferPrice;
   final double? agentCounterPrice;
+  final String? threadId;
+  final String? offerId;
   final String status; // pending | countered | accepted | rejected
   final String? buyerMessage;
   final String? agentMessage;
@@ -81,6 +83,8 @@ class FarmerBidModel {
     this.agentMessage,
     required this.roundNumber,
     required this.createdAt,
+    this.threadId,
+    this.offerId,
   });
 
   factory FarmerBidModel.fromJson(Map<String, dynamic> json) => FarmerBidModel(
@@ -98,5 +102,7 @@ class FarmerBidModel {
     agentMessage:     json['agent_message'] as String?,
     roundNumber:      json['round_number'] as int,
     createdAt:        json['created_at'] as String,
+    threadId:         json['thread_id'] as String?,
+    offerId:          json['offer_id'] as String?,
   );
 }

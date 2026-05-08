@@ -46,6 +46,7 @@ class ConfirmedOrder {
   final String confirmedAt;
   final String farmerContact;
   final String farmerName;
+  final String? threadId; // negotiation thread this order came from
 
   ConfirmedOrder({
     required this.id,
@@ -57,18 +58,20 @@ class ConfirmedOrder {
     required this.confirmedAt,
     required this.farmerContact,
     required this.farmerName,
+    this.threadId,
   });
 
   factory ConfirmedOrder.fromJson(Map<String, dynamic> json) => ConfirmedOrder(
-    id: json['id'] as String,
-    listingId: json['listing_id'] as String,
-    cropType: json['crop_type'] as String,
-    agreedPrice: (json['agreed_price'] as num).toDouble(),
-    agreedQuantity: (json['agreed_quantity'] as num).toDouble(),
-    status: json['status'] as String,
-    confirmedAt: json['confirmed_at'] as String,
-    farmerContact: json['farmer_contact'] as String,
-    farmerName: json['farmer_name'] as String,
+    id:             json['id']              as String? ?? '',
+    listingId:      json['listing_id']      as String? ?? '',
+    cropType:       json['crop_type']       as String? ?? 'Order',
+    agreedPrice:    (json['agreed_price']   as num? ?? 0).toDouble(),
+    agreedQuantity: (json['agreed_quantity'] as num? ?? 0).toDouble(),
+    status:         json['status']          as String? ?? 'confirmed',
+    confirmedAt:    json['confirmed_at']    as String? ?? '',
+    farmerContact:  json['farmer_contact']  as String? ?? '',
+    farmerName:     json['farmer_name']     as String? ?? '',
+    threadId:       json['thread_id']       as String?,
   );
 
   double get totalPrice => agreedPrice * agreedQuantity;

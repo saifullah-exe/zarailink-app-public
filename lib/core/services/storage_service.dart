@@ -11,18 +11,23 @@ class StorageService {
   static const _keyAccessToken  = 'access_token';
   static const _keyRefreshToken = 'refresh_token';
   static const _keyUserId       = 'user_id';
-  static const _keyUserRole     = 'user_role';
+  // Stored as a comma-separated string, e.g. "farmer" or "farmer,buyer"
+  static const _keyUserRoles    = 'user_roles';
   static const _keyUserName     = 'user_name';
   static const _keyPhoneNumber  = 'phone_number';
 
   Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
+
+  /// Exposes the raw SharedPreferences instance for one-off writes
+  /// (e.g. token refresh in AuthRepository).
+  Future<SharedPreferences> get prefsInstance => _prefs;
 
   // ── Save all auth data after login / OTP verify ────────────
   Future<void> saveAuthData({
     required String accessToken,
     required String refreshToken,
     required String userId,
-    required String userRole,
+    required List<String> userRoles,
     required String userName,
     String? phoneNumber,
   }) async {
@@ -31,7 +36,7 @@ class StorageService {
       prefs.setString(_keyAccessToken,  accessToken),
       prefs.setString(_keyRefreshToken, refreshToken),
       prefs.setString(_keyUserId,       userId),
-      prefs.setString(_keyUserRole,     userRole),
+      prefs.setString(_keyUserRoles,    userRoles.join(',')),
       prefs.setString(_keyUserName,     userName),
       if (phoneNumber != null)
         prefs.setString(_keyPhoneNumber, phoneNumber),
@@ -44,6 +49,12 @@ class StorageService {
     await prefs.setString(_keyPhoneNumber, phone);
   }
 
+  // ── Save user name (during buyer signup) ────────────────────
+  Future<void> saveUserName(String name) async {
+    final prefs = await _prefs;
+    await prefs.setString(_keyUserName, name);
+  }
+
   // ── Getters ─────────────────────────────────────────────────
   Future<String?> getAccessToken()  async =>
       (await _prefs).getString(_keyAccessToken);
@@ -51,33 +62,39 @@ class StorageService {
       (await _prefs).getString(_keyRefreshToken);
   Future<String?> getUserId()       async =>
       (await _prefs).getString(_keyUserId);
-  Future<String?> getUserRole()     async =>
-      (await _prefs).getString(_keyUserRole);
   Future<String?> getUserName()     async =>
       (await _prefs).getString(_keyUserName);
   Future<String?> getPhoneNumber()  async =>
       (await _prefs).getString(_keyPhoneNumber);
+
+  /// Returns the persisted roles as a List, e.g. ['farmer'] or ['buyer'].
+  Future<List<String>> getUserRoles() async {
+    final raw = (await _prefs).getString(_keyUserRoles);
+    if (raw == null || raw.isEmpty) return [];
+    return raw.split(',');
+  }
+
+  /// Returns the primary (first) role, or null if none stored.
+  Future<String?> getPrimaryRole() async {
+    final roles = await getUserRoles();
+    return roles.isNotEmpty ? roles.first : null;
+  }
 
   // ── Check if logged in ──────────────────────────────────────
   Future<bool> isLoggedIn() async =>
       (await _prefs).containsKey(_keyAccessToken);
 
   // ── Role helpers ─────────────────────────────────────────────
-  /// True when the stored role is 'farmer'.
-  Future<bool> isFarmer() async => (await getUserRole()) == 'farmer';
+  /// True when the stored roles include 'farmer'.
+  Future<bool> isFarmer() async => (await getUserRoles()).contains('farmer');
 
-  /// True when the stored role is 'buyer'.
-  Future<bool> isBuyer() async => (await getUserRole()) == 'buyer';
+  /// True when the stored roles include 'buyer'.
+  Future<bool> isBuyer() async => (await getUserRoles()).contains('buyer');
 
   /// Farmers get full buyer access as well (dual-role business rule).
-  /// NOTE: The backend currently stores a single role ('farmer' | 'buyer').
-  /// This helper encapsulates the dual-role logic on the client side so all
-  /// screens can call canBuy() without knowing the underlying rule.
-  /// TODO: Ask backend team to expose a 'permissions' array in /api/v1/users/me
-  ///       once multi-role is supported server-side.
   Future<bool> canBuy() async {
-    final role = await getUserRole();
-    return role == 'buyer' || role == 'farmer';
+    final roles = await getUserRoles();
+    return roles.contains('buyer') || roles.contains('farmer');
   }
 
   // ── Clear all on logout ─────────────────────────────────────

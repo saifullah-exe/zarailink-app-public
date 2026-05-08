@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
 
 // ============================================================
@@ -49,17 +50,19 @@ class ProfileNotifier extends Notifier<ProfileState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true, isSuccess: false);
     try {
-      // ── MOCK (comment out to re-enable real API) ────────────
-      await Future.delayed(const Duration(milliseconds: 800));
-      // await UserRepository.instance.updateProfile(
-      //   fullName:          fullName,
-      //   province:          province,
-      //   district:          district,
-      //   tehsil:            tehsil,
-      //   preferredLanguage: preferredLanguage,
-      // );
-      // ────────────────────────────────────────────────────────
+      await UserRepository.instance.updateProfile(
+        fullName:          fullName,
+        province:          province,
+        district:          district,
+        tehsil:            tehsil,
+        preferredLanguage: preferredLanguage,
+      );
       state = state.copyWith(isLoading: false, isSuccess: true);
+      // Persist the name locally so the HomeScreen can show it without an API call
+      if (fullName != null && fullName.isNotEmpty) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('user_name', fullName);
+      }
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _friendlyError(e));
     }

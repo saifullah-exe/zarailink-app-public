@@ -4,26 +4,50 @@
 
 class AuthUser {
   final String id;
-  final String role;
+
+  /// The API returns `roles` as an array, e.g. ["farmer"] or ["buyer"].
+  final List<String> roles;
+
   final String fullName;
   final String? phoneNumber;
-  final String? email;
+  final String? province;
+  final String? district;
+  final String? preferredLanguage;
 
   const AuthUser({
     required this.id,
-    required this.role,
+    required this.roles,
     required this.fullName,
     this.phoneNumber,
-    this.email,
+    this.province,
+    this.district,
+    this.preferredLanguage,
   });
 
+  /// Returns the first role in the list ('farmer' | 'buyer') for UI decisions.
+  String get primaryRole => roles.isNotEmpty ? roles.first : 'buyer';
+
+  /// Convenience: does this user have the farmer role?
+  bool get isFarmer => roles.contains('farmer');
+
+  /// Convenience: does this user have the buyer role?
+  bool get isBuyer => roles.contains('buyer');
+
   factory AuthUser.fromJson(Map<String, dynamic> json) {
+    // API returns `roles` as List<dynamic>
+    final rawRoles = json['roles'];
+    final List<String> roles = rawRoles is List
+        ? rawRoles.map((e) => e.toString()).toList()
+        : (json['role'] != null ? [json['role'].toString()] : ['buyer']);
+
     return AuthUser(
-      id:          json['id'] as String,
-      role:        json['role'] as String,
-      fullName:    (json['full_name'] as String?) ?? '',
-      phoneNumber: json['phone_number'] as String?,
-      email:       json['email'] as String?,
+      id:                json['id'] as String,
+      roles:             roles,
+      fullName:          (json['full_name'] as String?) ?? '',
+      phoneNumber:       json['phone_number'] as String?,
+      province:          json['province'] as String?,
+      district:          json['district'] as String?,
+      preferredLanguage: json['preferred_language'] as String?,
     );
   }
 }
@@ -43,10 +67,12 @@ class AuthResponse {
 
   factory AuthResponse.fromJson(Map<String, dynamic> json) {
     return AuthResponse(
-      accessToken:  json['access_token']  as String,
-      refreshToken: json['refresh_token'] as String,
-      tokenType:    json['token_type']    as String,
-      user:         AuthUser.fromJson(json['user'] as Map<String, dynamic>),
+      accessToken:  ((json['access_token']  as String?) ?? '').trim(),
+      refreshToken: ((json['refresh_token'] as String?) ?? '').trim(),
+      tokenType:    ((json['token_type']    as String?) ?? 'bearer').trim(),
+      user: json['user'] is Map<String, dynamic>
+          ? AuthUser.fromJson(json['user'] as Map<String, dynamic>)
+          : AuthUser(id: '', roles: ['buyer'], fullName: ''),
     );
   }
 }

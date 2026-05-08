@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../../core/services/storage_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../auth/screens/welcome_screen.dart';
 
 class ProfilePage extends StatefulWidget {
   State<StatefulWidget> createState() => ProfileState();
@@ -14,16 +16,26 @@ class ProfileState extends State<ProfilePage> {
   static const Color _textGrey = AppColors.slate500;
   static const Color _border = AppColors.slate200;
 
-  // ── Dummy Data ──
-  final String _name = 'Alex Rehman';
-  final String _phone = '+92 300 1234567';
-  final String _email = 'alex.rehman@zarailink.pk';
-  final String _region = 'Punjab, Sargodha, Tehsil Bhalwal';
-  final String _location = 'Sargodha, Punjab';
-  final List<Map<String, dynamic>> _cropInterests = [
-    {'label': 'Wheat', 'icon': Icons.grass},
-    {'label': 'Cotton', 'icon': Icons.filter_vintage},
-  ];
+  // ── Live data from SharedPreferences ──
+  String _name = '...';
+  String _phone = '...';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    final name  = await StorageService.instance.getUserName();
+    final phone = await StorageService.instance.getPhoneNumber();
+    if (mounted) {
+      setState(() {
+        _name  = (name?.isNotEmpty == true)  ? name!  : 'User';
+        _phone = (phone?.isNotEmpty == true) ? phone! : '—';
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,10 +49,6 @@ class ProfileState extends State<ProfilePage> {
               _buildProfileHeader(),
               SizedBox(height: 20.h),
               _buildPersonalInfoCard(),
-              SizedBox(height: 12.h),
-              _buildLocationCard(),
-              SizedBox(height: 12.h),
-              _buildCropInterestsCard(),
               SizedBox(height: 12.h),
               _buildAccountSettingsCard(),
               SizedBox(height: 20.h),
@@ -74,15 +82,13 @@ class ProfileState extends State<ProfilePage> {
               ),
             ],
           ),
-          child: ClipOval(
-            child: Image.asset(
-              'assets/images/wheatcrop.jpg',
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => CircleAvatar(
-                radius: 44.r,
-                backgroundColor: AppColors.mintCream,
-                child: Icon(Icons.person, size: 40.sp, color: _green),
-              ),
+          child: CircleAvatar(
+            radius: 44.r,
+            backgroundColor: AppColors.mintCream,
+            child: Text(
+              _name.isNotEmpty ? _name[0].toUpperCase() : 'U',
+              style: TextStyle(fontSize: 32.sp, fontWeight: FontWeight.w700,
+                  color: _green),
             ),
           ),
         ),
@@ -97,42 +103,29 @@ class ProfileState extends State<ProfilePage> {
           ),
         ),
         SizedBox(height: 6.h),
-        // Premium badge
+        // Buyer badge
         Container(
           padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 5.h),
           decoration: BoxDecoration(
-            color: AppColors.orange50,
+            color: AppColors.mintCream,
             borderRadius: BorderRadius.circular(20.r),
-            border: Border.all(color: AppColors.accentLight.withOpacity(0.4)),
+            border: Border.all(color: AppColors.lightMint),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.star_rounded, color: AppColors.amber500, size: 14.sp),
+              Icon(Icons.shopping_cart_outlined, color: _green, size: 14.sp),
               SizedBox(width: 4.w),
               Text(
-                'Premium Member',
+                'Buyer',
                 style: TextStyle(
                   fontSize: 12.sp,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.orange800,
+                  color: _green,
                 ),
               ),
             ],
           ),
-        ),
-        SizedBox(height: 8.h),
-        // Location
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.location_on_outlined, size: 14.sp, color: _textGrey),
-            SizedBox(width: 3.w),
-            Text(
-              _location,
-              style: TextStyle(fontSize: 13.sp, color: _textGrey),
-            ),
-          ],
         ),
       ],
     );
@@ -145,61 +138,13 @@ class ProfileState extends State<ProfilePage> {
     return _buildCard(
       title: 'Personal Information',
       child: Column(
-        mainAxisAlignment: .start,
-        crossAxisAlignment: .start,
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildInfoRow(label: 'FULL NAME', value: _name),
           SizedBox(height: 14.h),
           _buildInfoRow(label: 'PHONE NUMBER', value: _phone),
         ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Location Details Card
-  // ─────────────────────────────────────────────
-  Widget _buildLocationCard() {
-    return _buildCard(
-      title: 'Location Details',
-      child: _buildInfoRow(label: 'REGION', value: _region),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Crop Interests Card
-  // ─────────────────────────────────────────────
-  Widget _buildCropInterestsCard() {
-    return _buildCard(
-      title: 'Primary Crop Interests',
-      child: Wrap(
-        spacing: 10.w,
-        runSpacing: 8.h,
-        children: _cropInterests.map((crop) {
-          return Container(
-            padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
-            decoration: BoxDecoration(
-              color: AppColors.orange50,
-              borderRadius: BorderRadius.circular(20.r),
-              border: Border.all(color: AppColors.accentLight.withOpacity(0.35)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(crop['icon'] as IconData, size: 15.sp, color: AppColors.orange800),
-                SizedBox(width: 6.w),
-                Text(
-                  crop['label'] as String,
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.orange800,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
       ),
     );
   }
@@ -309,7 +254,17 @@ class ProfileState extends State<ProfilePage> {
                   child: Text('Cancel', style: TextStyle(color: _textGrey)),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () async {
+                    Navigator.pop(context); // close dialog
+                    await StorageService.instance.clearAll();
+                    if (mounted) {
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+                        (route) => false,
+                      );
+                    }
+                  },
                   child: Text(
                     'Logout',
                     style: TextStyle(color: AppColors.errorColor, fontWeight: FontWeight.w700),

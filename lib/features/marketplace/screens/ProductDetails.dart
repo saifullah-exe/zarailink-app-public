@@ -1,31 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
 import 'package:zarailink_app/features/marketplace/screens/AcceptPage.dart';
 import 'package:zarailink_app/features/marketplace/screens/CounterOfferPage.dart';
+import '../providers/marketplace_providers.dart';
 import '../services/listing_services.dart';
 import '../../../core/theme/app_theme.dart';
 
-class Productdetails extends StatefulWidget {
+class Productdetails extends ConsumerStatefulWidget {
   final ListingModel listing;
   const Productdetails({required this.listing});
 
   @override
-  State<Productdetails> createState() => ProductState();
+  ConsumerState<Productdetails> createState() => ProductState();
 }
 
-class ProductState extends State<Productdetails> {
-  late Future<List<FarmerBidModel>> _bidsFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _bidsFuture = ListingService.getListingBids(widget.listing.id);
+class ProductState extends ConsumerState<Productdetails> {
+  void _refresh() {
+    ref.invalidate(listingBidsProvider(widget.listing.id));
   }
-
-  void _refresh() =>
-      setState(() => _bidsFuture = ListingService.getListingBids(widget.listing.id));
 
   // ── Accept ────────────────────────────────────────────────────────────
   Future<void> _accept(FarmerBidModel bid) async {
@@ -264,10 +259,9 @@ class ProductState extends State<Productdetails> {
               // ── Bids header ────────────────────────────────────────
               Padding(
                 padding: EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 4.h),
-                child: FutureBuilder<List<FarmerBidModel>>(
-                  future: _bidsFuture,
-                  builder: (context, snapshot) {
-                    final count = snapshot.data?.length ?? 0;
+                child: ref.watch(listingBidsProvider(widget.listing.id)).when(
+                  data: (bids) {
+                    final count = bids.length;
                     return Row(children: [
                       Text(
                         'Bids Received',
@@ -275,76 +269,43 @@ class ProductState extends State<Productdetails> {
                             fontSize: 22.sp, fontWeight: FontWeight.w700),
                       ),
                       SizedBox(width: 8.w),
-                      if (snapshot.hasData)
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 10.w, vertical: 3.h),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1B4332),
-                            borderRadius: BorderRadius.circular(20.r),
-                          ),
-                          child: Text(
-                            '$count',
-                            style: TextStyle(
-                                fontSize: 13.sp,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white),
-                          ),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 10.w, vertical: 3.h),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1B4332),
+                          borderRadius: BorderRadius.circular(20.r),
                         ),
+                        child: Text(
+                          '$count',
+                          style: TextStyle(
+                              fontSize: 13.sp,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white),
+                        ),
+                      ),
                     ]);
                   },
+                  loading: () => Text(
+                    'Bids Received',
+                    style: TextStyle(fontSize: 22.sp, fontWeight: FontWeight.w700),
+                  ),
+                  error: (_, __) => Text(
+                    'Bids Received',
+                    style: TextStyle(fontSize: 22.sp, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
               Divider(color: AppColors.matGrey300, thickness: 2),
 
               // ── Bids list ──────────────────────────────────────────
-              FutureBuilder<List<FarmerBidModel>>(
-                future: _bidsFuture,
-                builder: (context, snapshot) {
-                  // Loading
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40.h),
-                      child: const Center(
-                        child: CircularProgressIndicator(
-                            color: Color(0xFF1B4332)),
-                      ),
-                    );
-                  }
-
-                  // Error
-                  if (snapshot.hasError) {
-                    return Padding(
-                      padding: EdgeInsets.all(24.w),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            Icon(Icons.error_outline,
-                                size: 40.sp, color: Colors.grey.shade400),
-                            SizedBox(height: 8.h),
-                            Text(snapshot.error.toString(),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    fontSize: 13.sp,
-                                    color: Colors.grey.shade600)),
-                            SizedBox(height: 12.h),
-                            TextButton(
-                                onPressed: _refresh,
-                                child: const Text('Retry')),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  final bids = snapshot.data ?? [];
-
-                  // Empty
-                  if (bids.isEmpty) {
-                    return Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40.h),
-                      child: Center(
-                        child: Column(
+              ref.watch(listingBidsProvider(widget.listing.id)).when(
+                  data: (bids) {
+                    if (bids.isEmpty) {
+                      return Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40.h),
+                        child: Center(
+                          child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.gavel_rounded,
@@ -384,6 +345,34 @@ class ProductState extends State<Productdetails> {
                     },
                   );
                 },
+                loading: () => Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40.h),
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                        color: Color(0xFF1B4332)),
+                  ),
+                ),
+                error: (err, stack) => Padding(
+                  padding: EdgeInsets.all(24.w),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(Icons.error_outline,
+                            size: 40.sp, color: Colors.grey.shade400),
+                        SizedBox(height: 8.h),
+                        Text(err.toString(),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 13.sp,
+                                color: Colors.grey.shade600)),
+                        SizedBox(height: 12.h),
+                        TextButton(
+                            onPressed: _refresh,
+                            child: const Text('Retry')),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

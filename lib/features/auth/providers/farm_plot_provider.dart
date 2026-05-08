@@ -56,26 +56,13 @@ class FarmPlotNotifier extends Notifier<FarmPlotState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true, isSuccess: false);
     try {
-      // ── MOCK (comment out to re-enable real API) ────────────
-      await Future.delayed(const Duration(milliseconds: 800));
-      final plot = FarmPlot(
-        id: 'mock-${state.plots.length + 1}',
-        farmerId: 'mock-farmer',
-        plotName: plotName,
+      final plot = await UserRepository.instance.createFarmPlot(
+        plotName:  plotName,
         areaAcres: areaAcres,
-        soilType: soilType,
-        gpsLat: gpsLat,
-        gpsLng: gpsLng,
-        createdAt: DateTime.now().toIso8601String(),
+        soilType:  soilType,
+        gpsLat:    gpsLat,
+        gpsLng:    gpsLng,
       );
-      // final plot = await UserRepository.instance.createFarmPlot(
-      //   plotName:  plotName,
-      //   areaAcres: areaAcres,
-      //   soilType:  soilType,
-      //   gpsLat:    gpsLat,
-      //   gpsLng:    gpsLng,
-      // );
-      // ────────────────────────────────────────────────────────
       state = state.copyWith(
         isLoading: false,
         isSuccess: true,

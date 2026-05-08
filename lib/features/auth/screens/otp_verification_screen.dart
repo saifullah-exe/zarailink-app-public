@@ -8,6 +8,7 @@ import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/screens/profile_setup_screen.dart';
 import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
+import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 
 // ============================================================
 // Screen 1.3 — OTP Verification
@@ -129,14 +130,24 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
     final authState = ref.watch(authProvider);
     final phoneNumber = authState.phoneNumber ?? '+92 300 0000000';
 
-    // ── Navigate to Profile screen on OTP success
+    // ── Navigate after OTP success: buyers → MainPageBuyer, farmers → ProfileSetup
     ref.listen<AuthState>(authProvider, (prev, next) {
       if (!next.isVerified) return;
       ref.read(authProvider.notifier).resetVerified();
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
-      );
+      final role = next.selectedRole;
+      if (role == 'buyer') {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => MainPageBuyer()),
+          (r) => false,
+        );
+      } else {
+        // farmer (or any other role) → profile setup
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
+        );
+      }
     });
 
     // ── Show error SnackBar + clear boxes

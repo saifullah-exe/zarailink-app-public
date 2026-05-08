@@ -1,30 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
 import 'package:zarailink_app/features/marketplace/screens/ListingDetails.dart';
+import 'package:zarailink_app/features/marketplace/screens/ProductDetails.dart';
 import '../../../core/theme/app_theme.dart';
-import '../services/listing_services.dart';
+import '../providers/marketplace_providers.dart';
 import 'InfoChip.dart';
 
-
-class Sellscreen extends StatefulWidget {
+class Sellscreen extends ConsumerStatefulWidget {
   @override
-  State<StatefulWidget> createState() => SellState();
+  ConsumerState<Sellscreen> createState() => SellState();
 }
 
-class SellState extends State<Sellscreen> {
-  late Future<List<ListingModel>> _listingsFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    _listingsFuture = ListingService.getMyListings();
-  }
-
-  void _refresh() {
-    setState(() {
-      _listingsFuture = ListingService.getMyListings();
-    });
+class SellState extends ConsumerState<Sellscreen> {
+  Future<void> _refresh() async {
+    ref.invalidate(myListingsProvider);
   }
 
   @override
@@ -100,53 +91,8 @@ class SellState extends State<Sellscreen> {
 
             // ── Listings List ────────────────────────────────────────
             Expanded(
-              child: FutureBuilder<List<ListingModel>>(
-                future: _listingsFuture,
-                builder: (context, snapshot) {
-                  // Loading state
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.forestGreen,
-                      ),
-                    );
-                  }
-
-                  // Error state
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24.w),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.error_outline,
-                              size: 48.sp,
-                              color: AppColors.matGrey400,
-                            ),
-                            SizedBox(height: 12.h),
-                            Text(
-                              snapshot.error.toString(),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14.sp,
-                                color: AppColors.matGrey600,
-                              ),
-                            ),
-                            SizedBox(height: 16.h),
-                            TextButton(
-                              onPressed: _refresh,
-                              child: const Text('Try Again'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  final listings = snapshot.data ?? [];
-
+              child: ref.watch(myListingsProvider).when(
+                data: (listings) {
                   // Empty state
                   if (listings.isEmpty) {
                     return Center(
@@ -186,7 +132,7 @@ class SellState extends State<Sellscreen> {
                   // Data state
                   return RefreshIndicator(
                     color: AppColors.forestGreen,
-                    onRefresh: () async => _refresh(),
+                    onRefresh: _refresh,
                     child: ListView.builder(
                       padding: EdgeInsets.symmetric(horizontal: 20.w),
                       itemCount: listings.length,
@@ -196,6 +142,40 @@ class SellState extends State<Sellscreen> {
                     ),
                   );
                 },
+                loading: () => const Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.forestGreen,
+                  ),
+                ),
+                error: (err, stack) => Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24.w),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 48.sp,
+                          color: AppColors.matGrey400,
+                        ),
+                        SizedBox(height: 12.h),
+                        Text(
+                          err.toString(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14.sp,
+                            color: AppColors.matGrey600,
+                          ),
+                        ),
+                        SizedBox(height: 16.h),
+                        TextButton(
+                          onPressed: _refresh,
+                          child: const Text('Try Again'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -244,12 +224,12 @@ class _ListingCard extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        // Navigator.push(
-        //   context,
-        //   MaterialPageRoute(
-        //     builder: (context) => Productdetails(listing: listing),
-        //   ),
-        // );
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => Productdetails(listing: listing),
+          ),
+        );
       },
       child: Container(
         margin: EdgeInsets.only(bottom: 16.h),

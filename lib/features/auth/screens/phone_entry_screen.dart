@@ -9,7 +9,8 @@ import 'package:zarailink_app/features/auth/screens/otp_verification_screen.dart
 import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
 
 // ============================================================
-// Screen 1.2 — Phone Number Entry
+// Screen 1.2 — Phone Number Entry (Farmer OTP flow only)
+// Buyers have their own BuyerLoginScreen / BuyerSignupScreen.
 // Layout: Back + Progress bar | Title | Phone row | CTA pinned
 // ============================================================
 
@@ -112,7 +113,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                 // ── Top bar: Back + Progress
                 _TopBar(
                   onBack: () => Navigator.pop(context),
-                  totalSteps: authState.selectedRole == 'farmer' ? 4 : 3,
+                  totalSteps: 4, // farmer always has 4 steps
                 ),
 
                 // ── Scrollable content
@@ -122,9 +123,8 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Title
                         Text(
-                          'Welcome!',
+                          'Welcome, Farmer!',
                           style: GoogleFonts.inter(
                             fontSize: 28.sp,
                             fontWeight: FontWeight.w700,
@@ -136,9 +136,8 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
 
                         SizedBox(height: 10.h),
 
-                        // Subtitle
                         Text(
-                          'Enter your phone number to get started.',
+                          'Enter your phone number to receive a verification code.',
                           style: GoogleFonts.inter(
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w400,
@@ -150,7 +149,6 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
 
                         SizedBox(height: 32.h),
 
-                        // Label
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
@@ -165,7 +163,6 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
 
                         SizedBox(height: 8.h),
 
-                        // Country code + Phone input row
                         _PhoneInputRow(
                           controller: _phoneController,
                           focusNode: _phoneFocus,
@@ -192,7 +189,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
 }
 
 // ============================================================
-// Top Bar — Back button + 3-step progress pills
+// Top Bar — Back button + progress pills
 // ============================================================
 
 class _TopBar extends StatelessWidget {
