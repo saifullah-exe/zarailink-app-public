@@ -10,7 +10,8 @@ class Validators {
   static String? phone(String? value) {
     if (value == null || value.isEmpty) return 'Phone number is required';
     final phoneRegex = RegExp(r'^03\d{9}$');
-    if (!phoneRegex.hasMatch(value)) return 'Enter a valid Pakistani phone number';
+    if (!phoneRegex.hasMatch(value))
+      return 'Enter a valid Pakistani phone number';
     return null;
   }
 
