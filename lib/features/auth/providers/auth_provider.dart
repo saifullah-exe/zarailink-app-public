@@ -29,6 +29,9 @@ class AuthState {
   /// → triggers navigation directly to main app.
   final bool isLoggedInViaPassword;
 
+  /// True if the user was just registered during this session.
+  final bool isNewUser;
+
   /// Populated after a successful OTP verification.
   final AuthUser? user;
 
@@ -40,6 +43,7 @@ class AuthState {
     this.isOtpSent = false,
     this.isVerified = false,
     this.isLoggedInViaPassword = false,
+    this.isNewUser = false,
     this.user,
   });
 
@@ -52,6 +56,7 @@ class AuthState {
     bool? isOtpSent,
     bool? isVerified,
     bool? isLoggedInViaPassword,
+    bool? isNewUser,
     AuthUser? user,
   }) {
     return AuthState(
@@ -62,6 +67,7 @@ class AuthState {
       isOtpSent:             isOtpSent             ?? this.isOtpSent,
       isVerified:            isVerified            ?? this.isVerified,
       isLoggedInViaPassword: isLoggedInViaPassword ?? this.isLoggedInViaPassword,
+      isNewUser:             isNewUser             ?? this.isNewUser,
       user:                  user                  ?? this.user,
     );
   }
@@ -92,13 +98,14 @@ class AuthNotifier extends Notifier<AuthState> {
       isLoading: true,
       clearError: true,
       isOtpSent: false,
+      isNewUser: false,
       phoneNumber: phoneNumber,
     );
     try {
       // Try login first (covers returning users)
       await AuthRepository.instance.login(phoneNumber: phoneNumber);
       // login() always returns false here (no password → OTP sent)
-      state = state.copyWith(isLoading: false, isOtpSent: true);
+      state = state.copyWith(isLoading: false, isOtpSent: true, isNewUser: false);
     } on ApiException catch (e) {
       if (e.statusCode == 404) {
         // New user — register them
@@ -112,7 +119,7 @@ class AuthNotifier extends Notifier<AuthState> {
             fullName:    'New User', // Updated later in ProfileSetupScreen
             roles:       rolesToAssign,
           );
-          state = state.copyWith(isLoading: false, isOtpSent: true);
+          state = state.copyWith(isLoading: false, isOtpSent: true, isNewUser: true);
         } catch (regErr) {
           state = state.copyWith(
             isLoading: false,
@@ -197,30 +204,8 @@ class AuthNotifier extends Notifier<AuthState> {
         roles: ['buyer'],
         password: password,
       );
-      // Save the name locally so profile pages can show it after OTP
       await StorageService.instance.saveUserName(fullName);
-      state = state.copyWith(isLoading: false, isOtpSent: true);
-    } on ApiException catch (e) {
-      if (e.statusCode == 409) {
-        // Account already exists — just try login with the given password
-        try {
-          final gotTokens = await AuthRepository.instance.login(
-            phoneNumber: phoneNumber,
-            password: password,
-          );
-          if (gotTokens) {
-            state = state.copyWith(
-                isLoading: false, isLoggedInViaPassword: true);
-          } else {
-            state = state.copyWith(isLoading: false, isOtpSent: true);
-          }
-        } catch (loginErr) {
-          state = state.copyWith(
-              isLoading: false, error: _friendlyError(loginErr));
-        }
-      } else {
-        state = state.copyWith(isLoading: false, error: _friendlyError(e));
-      }
+      state = state.copyWith(isLoading: false, isOtpSent: true, isNewUser: true);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _friendlyError(e));
     }

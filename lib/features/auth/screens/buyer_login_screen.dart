@@ -10,12 +10,6 @@ import 'package:zarailink_app/features/auth/screens/otp_verification_screen.dart
 import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 import 'buyer_signup_screen.dart';
 
-// ============================================================
-// Buyer Login Screen
-// Phone + Password → instant login (skip OTP) if correct.
-// "Don't have an account?" → BuyerSignupScreen
-// ============================================================
-
 class BuyerLoginScreen extends ConsumerStatefulWidget {
   const BuyerLoginScreen({super.key});
 

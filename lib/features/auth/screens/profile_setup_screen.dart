@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/providers/profile_provider.dart';
@@ -105,8 +107,111 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
 
   Future<void> _detectLocation() async {
     setState(() => _isDetecting = true);
-    await Future.delayed(const Duration(seconds: 2)); // TODO: geolocator
-    if (mounted) setState(() => _isDetecting = false);
+    try {
+      bool serviceEnabled;
+      LocationPermission permission;
+
+      serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception('Location services are disabled.');
+      }
+
+      permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          throw Exception('Location permissions are denied');
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        throw Exception('Location permissions are permanently denied.');
+      }
+
+      Position position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high);
+
+      List<Placemark> placemarks = await placemarkFromCoordinates(
+          position.latitude, position.longitude);
+
+      if (placemarks.isNotEmpty) {
+        Placemark place = placemarks.first;
+        String detectedProvince = place.administrativeArea ?? '';
+        String detectedDistrict = place.subAdministrativeArea ?? '';
+        String detectedTehsil = place.locality ?? '';
+        
+        String? matchedProvince;
+        for (var p in _pkData.keys) {
+          if (detectedProvince.toLowerCase().contains(p.toLowerCase()) || 
+              p.toLowerCase().contains(detectedProvince.toLowerCase())) {
+            matchedProvince = p;
+            break;
+          }
+        }
+        
+        String? matchedDistrict;
+        if (matchedProvince != null) {
+          for (var d in _pkData[matchedProvince]!.keys) {
+            if (detectedDistrict.toLowerCase().contains(d.toLowerCase()) || 
+                d.toLowerCase().contains(detectedDistrict.toLowerCase()) ||
+                detectedTehsil.toLowerCase().contains(d.toLowerCase()) || 
+                d.toLowerCase().contains(detectedTehsil.toLowerCase())) {
+              matchedDistrict = d;
+              break;
+            }
+          }
+        }
+        
+        String? matchedTehsil;
+        if (matchedProvince != null && matchedDistrict != null) {
+          for (var t in _pkData[matchedProvince]![matchedDistrict]!) {
+            if (detectedTehsil.toLowerCase().contains(t.toLowerCase()) || 
+                t.toLowerCase().contains(detectedTehsil.toLowerCase()) ||
+                place.subLocality?.toLowerCase().contains(t.toLowerCase()) == true ||
+                detectedDistrict.toLowerCase().contains(t.toLowerCase()) || 
+                t.toLowerCase().contains(detectedDistrict.toLowerCase())) {
+              matchedTehsil = t;
+              break;
+            }
+          }
+        }
+
+        if (matchedProvince != null) {
+          setState(() {
+            _province = matchedProvince;
+            _district = matchedDistrict;
+            _tehsil = matchedTehsil;
+          });
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Location detected successfully!'),
+                backgroundColor: Colors.green.shade600,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        } else {
+          throw Exception('Could not match detected location with our records. Please select manually.');
+        }
+      } else {
+        throw Exception('No address found for this location.');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red.shade800,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDetecting = false);
+      }
+    }
   }
 
   Future<void> _onNext() async {

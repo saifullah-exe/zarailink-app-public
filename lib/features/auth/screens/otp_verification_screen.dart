@@ -9,6 +9,7 @@ import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/screens/profile_setup_screen.dart';
 import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
+import 'package:zarailink_app/features/home/MainPage.dart';
 
 // ============================================================
 // Screen 1.3 — OTP Verification
@@ -25,7 +26,7 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
 class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
     with SingleTickerProviderStateMixin {
   static const int _otpLength = 6;
-  static const int _timerSeconds = 60;
+  static const int _timerSeconds = 90;
 
   final List<TextEditingController> _controllers =
       List.generate(_otpLength, (_) => TextEditingController());
@@ -130,7 +131,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
     final authState = ref.watch(authProvider);
     final phoneNumber = authState.phoneNumber ?? '+92 300 0000000';
 
-    // ── Navigate after OTP success: buyers → MainPageBuyer, farmers → ProfileSetup
+    // ── Navigate after OTP success: buyers → MainPageBuyer, farmers → ProfileSetup or MainPage
     ref.listen<AuthState>(authProvider, (prev, next) {
       if (!next.isVerified) return;
       ref.read(authProvider.notifier).resetVerified();
@@ -142,11 +143,21 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
           (r) => false,
         );
       } else {
-        // farmer (or any other role) → profile setup
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
-        );
+        // farmer (or any other role)
+        // If it's a new user or they haven't set their name, go to profile setup
+        if (next.isNewUser || next.user?.fullName == 'New User' || (next.user?.fullName.isEmpty ?? true)) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
+          );
+        } else {
+          // Returning user with a complete profile, go straight to main page
+          Navigator.pushAndRemoveUntil(
+            context,
+            MaterialPageRoute(builder: (_) => MainPage()),
+            (r) => false,
+          );
+        }
       }
     });
 

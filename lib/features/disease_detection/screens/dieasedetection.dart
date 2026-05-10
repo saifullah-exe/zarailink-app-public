@@ -41,7 +41,8 @@ class DiseaseState extends State<DiseaseDetection> {
               ),
               SizedBox(height: 24.h),
 
-
+              _buildDropDown(),
+              SizedBox(height: 24.h),
               _buildScanNowCard(),
               SizedBox(height: 28.h),
 
@@ -374,6 +375,46 @@ class DiseaseState extends State<DiseaseDetection> {
           ),
         ],
       ),
+    );
+  }
+  Widget _buildDropDown() {
+    List<String> cropTypes = [
+      "Corn",
+      "Rice",
+      "Wheat",
+      "Potato",
+      "Tomato"
+    ];
+
+    String? selectedCrop;
+
+    return StatefulBuilder(
+      builder: (context, setState) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: DropdownButton<String>(
+            value: selectedCrop,
+            hint: const Text("Select Crop"),
+            isExpanded: true,
+            underline: const SizedBox(),
+            items: cropTypes.map((String crop) {
+              return DropdownMenuItem<String>(
+                value: crop,
+                child: Text(crop),
+              );
+            }).toList(),
+            onChanged: (String? newValue) {
+              setState(() {
+                selectedCrop = newValue;
+              });
+            },
+          ),
+        );
+      },
     );
   }
 }

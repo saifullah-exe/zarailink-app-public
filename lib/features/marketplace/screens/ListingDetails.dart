@@ -28,7 +28,7 @@ class ListingState extends ConsumerState<Listingdetails> {
     {'label': 'Wheat', 'icon': Icons.grass},
     {'label': 'Rice', 'icon': Icons.eco},
     {'label': 'Corn', 'icon': Icons.energy_savings_leaf},
-    {'label': 'Maize', 'icon': Icons.spa},
+    {'label': 'Potato', 'icon': Icons.spa},
   ];
 
   // Values match API: 'grains' | 'fruits' | 'vegetables' | 'livestock'
