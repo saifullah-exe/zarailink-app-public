@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/core/constants/api_constants.dart';
 import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
@@ -150,14 +152,46 @@ class ListingService {
       request.fields['pickup_location'] = pickupLocation;
 
     if (image != null) {
-      request.files.add(await http.MultipartFile.fromPath('image', image.path));
+      // Determine the correct MIME type from the file extension.
+      // Camera-captured images often have temp paths without extensions,
+      // so we fall back to image/jpeg if we can't determine the type.
+      final ext = image.path.split('.').last.toLowerCase();
+      final mimeSubtype = ({'jpg': 'jpeg', 'jpeg': 'jpeg', 'png': 'png', 'webp': 'webp'}[ext]) ?? 'jpeg';
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'image',
+          image.path,
+          contentType: MediaType('image', mimeSubtype),
+        ),
+      );
     }
 
     final streamed = await request.send();
-    final body = jsonDecode(await streamed.stream.bytesToString());
+    final rawBody = await streamed.stream.bytesToString();
 
-    if (streamed.statusCode >= 200 && streamed.statusCode < 300) return ListingModel.fromJson(body);
-    throw Exception(body['detail'] ?? 'Failed to create listing.');
+    // Log full response for debugging
+    debugPrint('[ListingService] createListing status: ${streamed.statusCode}');
+    debugPrint('[ListingService] createListing body: $rawBody');
+
+    // Guard: try to parse JSON; surface a clean error if the server returned
+    // a non-JSON response (e.g. an HTML 500 page).
+    Map<String, dynamic>? body;
+    try {
+      body = jsonDecode(rawBody) as Map<String, dynamic>;
+    } catch (_) {
+      body = null;
+    }
+
+    if (streamed.statusCode >= 200 && streamed.statusCode < 300) {
+      if (body == null) throw Exception('Unexpected non-JSON response from server.');
+      return ListingModel.fromJson(body);
+    }
+
+    // Error path: prefer the API's detail field, fall back to status + raw body.
+    throw Exception(
+      body?['detail'] ??
+          'Server error ${streamed.statusCode}: ${rawBody.length > 200 ? rawBody.substring(0, 200) : rawBody}',
+    );
   }
 
   // ── PATCH /api/v1/listings/{id}/partition-size ────────────────────────
@@ -547,8 +581,11 @@ class ListingService {
     } catch (_) {
       body = null;
     }
+    final rawSnippet = response.body.length > 200
+        ? response.body.substring(0, 200)
+        : response.body;
     throw Exception(
-      body?['detail'] ?? 'Request failed (${response.statusCode})',
+      body?['detail'] ?? 'Server error ${response.statusCode}: $rawSnippet',
     );
   }
 }

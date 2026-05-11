@@ -24,20 +24,43 @@ class ListingState extends ConsumerState<Listingdetails> {
   static const Color _inputBorder = AppColors.slate300;
 
   // ── Form options ─────────────────────────────────────────────────────
-  final List<Map<String, dynamic>> cropOptions = [
-    {'label': 'Wheat', 'icon': Icons.grass},
-    {'label': 'Rice', 'icon': Icons.eco},
-    {'label': 'Corn', 'icon': Icons.energy_savings_leaf},
-    {'label': 'Maize', 'icon': Icons.spa},
+
+  // Values match API: 'grains' | 'fruits' | 'vegetables'
+  final List<Map<String, String>> categories = [
+    {'label': 'Grains',     'value': 'grains'},
+    {'label': 'Vegetables', 'value': 'vegetables'},
+    {'label': 'Fruits',     'value': 'fruits'},
   ];
 
-  // Values match API: 'grains' | 'fruits' | 'vegetables' | 'livestock'
-  final List<Map<String, String>> categories = [
-    {'label': 'Grains', 'value': 'grains'},
-    {'label': 'Vegetables', 'value': 'vegetables'},
-    {'label': 'Fruits', 'value': 'fruits'},
-    {'label': 'Livestock', 'value': 'livestock'},
-  ];
+  // Per-category crop lists — 'image' holds the asset path
+  static final Map<String, List<Map<String, dynamic>>> _cropsByCategory = {
+    'grains': [
+      {'label': 'Wheat',  'image': null, 'icon': Icons.grass},
+      {'label': 'Rice',   'image': null, 'icon': Icons.eco},
+      {'label': 'Corn',   'image': null, 'icon': Icons.energy_savings_leaf},
+      {'label': 'Maize',  'image': null, 'icon': Icons.spa},
+      {'label': 'Barley', 'image': null, 'icon': Icons.filter_vintage},
+    ],
+    'fruits': [
+      {'label': 'Mango',  'image': 'assets/images/mango.png'},
+      {'label': 'Apple',  'image': 'assets/images/apple.png'},
+      {'label': 'Orange', 'image': 'assets/images/orange.png'},
+      {'label': 'Banana', 'image': 'assets/images/banana.png'},
+      {'label': 'Grapes', 'image': 'assets/images/grapes.png'},
+    ],
+    'vegetables': [
+      {'label': 'Tomato',  'image': 'assets/images/tomato.png'},
+      {'label': 'Potato',  'image': 'assets/images/potato.png'},
+      {'label': 'Onion',   'image': 'assets/images/onion.png'},
+      {'label': 'Carrot',  'image': 'assets/images/carrot.png'},
+    ],
+  };
+
+  /// Returns the crop list for the currently selected category (empty if none).
+  List<Map<String, dynamic>> get _currentCropOptions =>
+      selectedCategoryValue != null
+          ? (_cropsByCategory[selectedCategoryValue!] ?? [])
+          : [];
 
   // Values match API: 'Premium' | 'Standard' | 'Economy'
   final List<Map<String, dynamic>> qualityGrades = [
@@ -72,7 +95,7 @@ class ListingState extends ConsumerState<Listingdetails> {
 
   // ── State ────────────────────────────────────────────────────────────
   String? selectedCategoryValue;
-  String selectedCrop = 'Wheat';
+  String selectedCrop = '';
   String selectedUnit = 'Maund';
   String selectedProvince = 'Punjab';
   int selectedGrade = 0;
@@ -313,60 +336,111 @@ class ListingState extends ConsumerState<Listingdetails> {
                 ),
               )
               .toList(),
-          onChanged: (v) => setState(() => selectedCategoryValue = v),
+          onChanged: (v) {
+            setState(() {
+              selectedCategoryValue = v;
+              // Reset crop selection to the first item of the new category
+              selectedCropIdx = 0;
+              final crops = _cropsByCategory[v] ?? [];
+              selectedCrop = crops.isNotEmpty ? crops[0]['label'] as String : '';
+            });
+          },
         ),
         SizedBox(height: 16.h),
 
-        _fieldLabel('Select Crop'),
-        SizedBox(
-          height: 90.h,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: cropOptions.length,
-            separatorBuilder: (_, __) => SizedBox(width: 10.w),
-            itemBuilder: (context, i) {
-              final crop = cropOptions[i];
-              final selected = selectedCropIdx == i;
-              return GestureDetector(
-                onTap: () => setState(() {
-                  selectedCropIdx = i;
-                  selectedCrop = crop['label'];
-                }),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 80.w,
-                  decoration: BoxDecoration(
-                    color: selected ? AppColors.mintCream : AppColors.matWhite,
-                    borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(
-                      color: selected ? _darkGreen : _inputBorder,
-                      width: selected ? 1.8 : 1,
+        // Only show crop picker once a category is selected
+        if (selectedCategoryValue == null)
+          Container(
+            padding: EdgeInsets.all(14.w),
+            decoration: BoxDecoration(
+              color: AppColors.slate50,
+              borderRadius: BorderRadius.circular(10.r),
+              border: Border.all(color: _inputBorder),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, size: 16.sp, color: _label),
+                SizedBox(width: 8.w),
+                Text(
+                  'Select a category to see crop options',
+                  style: TextStyle(fontSize: 13.sp, color: _label),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          _fieldLabel('Select Crop'),
+          SizedBox(
+            height: 90.h,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _currentCropOptions.length,
+              separatorBuilder: (_, __) => SizedBox(width: 10.w),
+              itemBuilder: (context, i) {
+                final crop = _currentCropOptions[i];
+                final selected = selectedCropIdx == i;
+                final String? imagePath = crop['image'] as String?;
+                final IconData fallbackIcon =
+                    (crop['icon'] as IconData?) ?? Icons.grass;
+
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    selectedCropIdx = i;
+                    selectedCrop = crop['label'] as String;
+                  }),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: 80.w,
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.mintCream : AppColors.matWhite,
+                      borderRadius: BorderRadius.circular(12.r),
+                      border: Border.all(
+                        color: selected ? _darkGreen : _inputBorder,
+                        width: selected ? 1.8 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Image if available, otherwise Icon
+                        if (imagePath != null)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8.r),
+                            child: Image.asset(
+                              imagePath,
+                              width: 38.w,
+                              height: 38.h,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                fallbackIcon,
+                                color: selected ? _darkGreen : _label,
+                                size: 28.sp,
+                              ),
+                            ),
+                          )
+                        else
+                          Icon(
+                            fallbackIcon,
+                            color: selected ? _darkGreen : _label,
+                            size: 28.sp,
+                          ),
+                        SizedBox(height: 6.h),
+                        Text(
+                          crop['label'] as String,
+                          style: TextStyle(
+                            fontSize: 11.sp,
+                            fontWeight: FontWeight.w500,
+                            color: selected ? _darkGreen : _label,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        crop['icon'] as IconData,
-                        color: selected ? _darkGreen : _label,
-                        size: 28.sp,
-                      ),
-                      SizedBox(height: 6.h),
-                      Text(
-                        crop['label'] as String,
-                        style: TextStyle(
-                          fontSize: 12.sp,
-                          fontWeight: FontWeight.w500,
-                          color: selected ? _darkGreen : _label,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ],
     ),
   );
@@ -916,6 +990,10 @@ class ListingState extends ConsumerState<Listingdetails> {
   bool _validateBasicFields() {
     if (selectedCategoryValue == null) {
       _showSnack('Please select a category');
+      return false;
+    }
+    if (selectedCrop.isEmpty) {
+      _showSnack('Please select a crop');
       return false;
     }
     if (quantity.text.trim().isEmpty) {
