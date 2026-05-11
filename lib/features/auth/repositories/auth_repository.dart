@@ -171,6 +171,11 @@ class AuthRepository {
     }
   }
 
+  // ── Get real full name from storage (set by _persistAuth) ──
+  /// Returns the full_name saved after the last successful auth.
+  /// This reflects the value fetched from /users/me, not the OTP response.
+  Future<String?> getRealFullName() => _storage.getUserName();
+
   // ── Logout ──────────────────────────────────────────────────
   Future<void> logout() async {
     await _storage.clearAll();
@@ -178,7 +183,7 @@ class AuthRepository {
 
   // ── Private: persist tokens + user info ────────────────────
   Future<void> _persistAuth(AuthResponse authRes) async {
-    // 1. Save tokens first so API client can use them
+    // 1. Save tokens first so API client can use them immediately
     await _storage.saveAuthData(
       accessToken:  authRes.accessToken,
       refreshToken: authRes.refreshToken,
@@ -188,22 +193,31 @@ class AuthRepository {
       phoneNumber:  authRes.user.phoneNumber,
     );
 
-    // 2. Fetch real profile from backend to get correct roles
+    // 2. Fetch real profile from backend to get correct role + real name
     try {
       final profile = await _api.get('/api/v1/users/me');
-      if (profile is Map<String, dynamic> && profile.containsKey('role')) {
-        final String realRole = profile['role'];
-        // Overwrite storage with the real role
+      if (profile is Map<String, dynamic>) {
+        final String realFullName = (profile['full_name'] as String?)?.trim() ?? authRes.user.fullName;
+        
+        // Properly parse roles: check 'roles' array, then 'role' string, fallback to authRes
+        List<String> realRoles = authRes.user.roles;
+        if (profile['roles'] is List) {
+          realRoles = (profile['roles'] as List).map((e) => e.toString()).toList();
+        } else if (profile['role'] != null) {
+          realRoles = [profile['role'].toString()];
+        }
+
         await _storage.saveAuthData(
           accessToken:  authRes.accessToken,
           refreshToken: authRes.refreshToken,
           userId:       authRes.user.id,
-          userRoles:    [realRole],
-          userName:     profile['full_name'] ?? authRes.user.fullName,
+          userRoles:    realRoles,
+          userName:     realFullName,
           phoneNumber:  authRes.user.phoneNumber,
         );
       }
     } catch (e) {
+      // /users/me failed — tokens are still saved; name may be placeholder
       print('[ZaraiLink] Failed to fetch real profile during login: $e');
     }
   }

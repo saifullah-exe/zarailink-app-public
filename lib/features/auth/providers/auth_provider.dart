@@ -35,6 +35,10 @@ class AuthState {
   /// Populated after a successful OTP verification.
   final AuthUser? user;
 
+  /// True if the user's profile is complete (has a real name, not 'New User').
+  /// Used by OtpVerificationScreen to decide: ProfileSetup vs MainPage.
+  final bool profileComplete;
+
   const AuthState({
     this.isLoading = false,
     this.error,
@@ -44,6 +48,7 @@ class AuthState {
     this.isVerified = false,
     this.isLoggedInViaPassword = false,
     this.isNewUser = false,
+    this.profileComplete = false,
     this.user,
   });
 
@@ -57,6 +62,7 @@ class AuthState {
     bool? isVerified,
     bool? isLoggedInViaPassword,
     bool? isNewUser,
+    bool? profileComplete,
     AuthUser? user,
   }) {
     return AuthState(
@@ -68,6 +74,7 @@ class AuthState {
       isVerified:            isVerified            ?? this.isVerified,
       isLoggedInViaPassword: isLoggedInViaPassword ?? this.isLoggedInViaPassword,
       isNewUser:             isNewUser             ?? this.isNewUser,
+      profileComplete:       profileComplete       ?? this.profileComplete,
       user:                  user                  ?? this.user,
     );
   }
@@ -224,9 +231,17 @@ class AuthNotifier extends Notifier<AuthState> {
         state.phoneNumber!,
         otp,
       );
+      // _persistAuth inside verifyOtp fetches /users/me and returns the real name.
+      // We use that to decide if the profile is complete (not a placeholder).
+      final realName = await AuthRepository.instance.getRealFullName();
+      final hasProfile = realName != null &&
+          realName.isNotEmpty &&
+          realName != 'New User';
+
       state = state.copyWith(
         isLoading: false,
         isVerified: true,
+        profileComplete: hasProfile,
         user: res.user,
       );
     } catch (e) {

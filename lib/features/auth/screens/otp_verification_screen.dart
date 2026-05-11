@@ -143,19 +143,20 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
           (r) => false,
         );
       } else {
-        // farmer (or any other role)
-        // If it's a new user or they haven't set their name, go to profile setup
-        if (next.isNewUser || next.user?.fullName == 'New User' || (next.user?.fullName.isEmpty ?? true)) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
-          );
-        } else {
-          // Returning user with a complete profile, go straight to main page
+        // Farmer: go to ProfileSetup only if the profile is NOT complete.
+        // profileComplete is set by verifyOtp() using the real name from /users/me.
+        if (next.profileComplete) {
+          // Returning farmer with a complete profile → straight to dashboard
           Navigator.pushAndRemoveUntil(
             context,
             MaterialPageRoute(builder: (_) => MainPage()),
             (r) => false,
+          );
+        } else {
+          // New farmer (or placeholder name) → needs to set up profile
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
           );
         }
       }

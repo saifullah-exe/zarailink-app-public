@@ -56,7 +56,6 @@ class ListingState extends ConsumerState<Listingdetails> {
     ],
   };
 
-  /// Returns the crop list for the currently selected category (empty if none).
   List<Map<String, dynamic>> get _currentCropOptions =>
       selectedCategoryValue != null
           ? (_cropsByCategory[selectedCategoryValue!] ?? [])
