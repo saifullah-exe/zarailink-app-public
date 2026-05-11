@@ -78,7 +78,10 @@ class ListingState extends ConsumerState<Listingdetails> {
   int selectedGrade = 0;
   int selectedCropIdx = 0;
 
-  // Mandate settings (Section 6)
+  // Negotiation mode: false = Manual, true = ZaraiAgent
+  bool _zaraiAgentEnabled = false;
+
+  // Mandate settings (only shown when ZaraiAgent is ON)
   bool _autoAcceptEnabled = true;
   bool _splitOrderAllowed = false;
 
@@ -670,86 +673,124 @@ class ListingState extends ConsumerState<Listingdetails> {
     ),
   );
 
-  // ── Section 6: ZaraiAgent Mandate Settings ────────────────────────────
+  // ── Section 6: Negotiation Mode ────────────────────────────────────
   Widget _buildMandateSettings() => _sectionCard(
     number: '6',
-    title: 'ZaraiAgent Settings',
+    title: 'Negotiation Mode',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Info banner
-        Container(
-          padding: EdgeInsets.all(12.w),
-          decoration: BoxDecoration(
-            color: AppColors.mintCream,
-            borderRadius: BorderRadius.circular(10.r),
-            border: Border.all(color: AppColors.lightMint),
+        // ── Mode selector ──────────────────────────────────────────
+        Row(
+          children: [
+            Expanded(
+              child: _ModeCard(
+                title: 'Manual',
+                subtitle: 'You review and respond to every bid yourself.',
+                icon: Icons.person_outline_rounded,
+                selected: !_zaraiAgentEnabled,
+                onTap: () => setState(() => _zaraiAgentEnabled = false),
+              ),
+            ),
+            SizedBox(width: 10.w),
+            Expanded(
+              child: _ModeCard(
+                title: 'ZaraiAgent',
+                subtitle: 'AI agent negotiates automatically on your behalf.',
+                icon: Icons.smart_toy_rounded,
+                selected: _zaraiAgentEnabled,
+                onTap: () => setState(() => _zaraiAgentEnabled = true),
+              ),
+            ),
+          ],
+        ),
+
+        // ── ZaraiAgent-only settings (only visible when agent is ON) ────
+        if (_zaraiAgentEnabled) ...[
+          SizedBox(height: 16.h),
+          // Info banner
+          Container(
+            padding: EdgeInsets.all(12.w),
+            decoration: BoxDecoration(
+              color: AppColors.mintCream,
+              borderRadius: BorderRadius.circular(10.r),
+              border: Border.all(color: AppColors.lightMint),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, color: _darkGreen, size: 18.sp),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: Text(
+                    'ZaraiAgent negotiates on your behalf. Set the minimum '
+                    'price you will accept — bids below it are auto-rejected. '
+                    'Bids at or above your asking price are auto-accepted.',
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: _darkGreen,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, color: _darkGreen, size: 18.sp),
-              SizedBox(width: 8.w),
-              Expanded(
+          SizedBox(height: 16.h),
+
+          // Minimum (reservation) price
+          _fieldLabel('Minimum Acceptable Price (per maund)'),
+          TextField(
+            controller: reservationPrice,
+            keyboardType: TextInputType.number,
+            decoration: _inputDeco(hint: '0.00').copyWith(
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 14.w, right: 8.w),
                 child: Text(
-                  'ZaraiAgent negotiates on your behalf. Set the minimum '
-                  'price you will accept — bids below it are auto-rejected. '
-                  'Bids at or above your asking price are auto-accepted.',
+                  'Rs',
                   style: TextStyle(
-                    fontSize: 12.sp,
-                    color: _darkGreen,
-                    height: 1.5,
+                    fontSize: 14.sp,
+                    color: AppColors.matBlack87,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-        SizedBox(height: 16.h),
-
-        // Minimum (reservation) price
-        _fieldLabel('Minimum Acceptable Price (per maund)'),
-        TextField(
-          controller: reservationPrice,
-          keyboardType: TextInputType.number,
-          decoration: _inputDeco(hint: '0.00').copyWith(
-            prefixIcon: Padding(
-              padding: EdgeInsets.only(left: 14.w, right: 8.w),
-              child: Text(
-                'Rs',
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  color: AppColors.matBlack87,
-                  fontWeight: FontWeight.w600,
-                ),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 0,
+                minHeight: 0,
               ),
+              helperText: 'Must be ≤ asking price. Bids below this are rejected.',
+              helperStyle: TextStyle(fontSize: 11.sp, color: _label),
             ),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 0,
-              minHeight: 0,
-            ),
-            helperText: 'Must be ≤ asking price. Bids below this are rejected.',
-            helperStyle: TextStyle(fontSize: 11.sp, color: _label),
           ),
-        ),
-        SizedBox(height: 16.h),
+          SizedBox(height: 16.h),
 
-        // Auto-accept toggle
-        _toggleRow(
-          label: 'Auto-accept at asking price',
-          subtitle: 'ZaraiAgent instantly accepts bids ≥ your asking price.',
-          value: _autoAcceptEnabled,
-          onChanged: (v) => setState(() => _autoAcceptEnabled = v),
-        ),
-        SizedBox(height: 12.h),
+          // Auto-accept toggle
+          _toggleRow(
+            label: 'Auto-accept at asking price',
+            subtitle: 'ZaraiAgent instantly accepts bids ≥ your asking price.',
+            value: _autoAcceptEnabled,
+            onChanged: (v) => setState(() => _autoAcceptEnabled = v),
+          ),
+          SizedBox(height: 12.h),
 
-        // Split order toggle
-        _toggleRow(
-          label: 'Allow split orders',
-          subtitle: 'Buyers can purchase part of the total quantity.',
-          value: _splitOrderAllowed,
-          onChanged: (v) => setState(() => _splitOrderAllowed = v),
-        ),
+          // Split order toggle
+          _toggleRow(
+            label: 'Allow split orders',
+            subtitle: 'Buyers can purchase part of the total quantity.',
+            value: _splitOrderAllowed,
+            onChanged: (v) => setState(() => _splitOrderAllowed = v),
+          ),
+        ] else ...[
+          SizedBox(height: 12.h),
+          // Split order toggle is also relevant for manual mode
+          _toggleRow(
+            label: 'Allow split orders',
+            subtitle: 'Buyers can purchase part of the total quantity.',
+            value: _splitOrderAllowed,
+            onChanged: (v) => setState(() => _splitOrderAllowed = v),
+          ),
+        ],
       ],
     ),
   );
@@ -897,6 +938,9 @@ class ListingState extends ConsumerState<Listingdetails> {
   }
 
   bool _validateMandateFields() {
+    // Only required when ZaraiAgent is enabled
+    if (!_zaraiAgentEnabled) return true;
+
     if (reservationPrice.text.trim().isEmpty) {
       _showSnack('Please enter a minimum acceptable price');
       return false;
@@ -964,7 +1008,7 @@ class ListingState extends ConsumerState<Listingdetails> {
         qualityGrade: qualityGrades[selectedGrade]['label'] as String,
         expectedHarvestDt: _toApiDate(dateController.text),
         pickupLocation: '${location.text.trim()}, $selectedProvince',
-        agentAutoNegotiate: true,
+        agentAutoNegotiate: _zaraiAgentEnabled,
         image: images.firstWhere((f) => f != null, orElse: () => null),
       );
 
@@ -995,19 +1039,21 @@ class ListingState extends ConsumerState<Listingdetails> {
         qualityGrade: qualityGrades[selectedGrade]['label'] as String,
         expectedHarvestDt: _toApiDate(dateController.text),
         pickupLocation: '${location.text.trim()}, $selectedProvince',
-        agentAutoNegotiate: true,
+        agentAutoNegotiate: _zaraiAgentEnabled,
         image: images.firstWhere((f) => f != null, orElse: () => null),
       );
 
-      // Step 2 — Set mandate
-      await ListingService.setMandate(
-        listingId: listing.id,
-        reservationPrice: double.parse(reservationPrice.text),
-        preferredPrice: double.parse(pricepu.text),
-        deadline: _toDeadlineDateTime(dateController.text),
-        autoAcceptEnabled: _autoAcceptEnabled,
-        splitOrderAllowed: _splitOrderAllowed,
-      );
+      // Step 2 — Set mandate (only when ZaraiAgent mode is on)
+      if (_zaraiAgentEnabled) {
+        await ListingService.setMandate(
+          listingId: listing.id,
+          reservationPrice: double.parse(reservationPrice.text),
+          preferredPrice: double.parse(pricepu.text),
+          deadline: _toDeadlineDateTime(dateController.text),
+          autoAcceptEnabled: _autoAcceptEnabled,
+          splitOrderAllowed: _splitOrderAllowed,
+        );
+      }
 
       // Step 3 — Activate
       await ListingService.activateListing(listing.id);
@@ -1024,4 +1070,90 @@ class ListingState extends ConsumerState<Listingdetails> {
 
   void _showSnack(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Mode Card — Manual / ZaraiAgent selector tile
+// ─────────────────────────────────────────────────────────────────────────────
+class _ModeCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const green = AppColors.deepGreen;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.all(12.w),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.mintCream : AppColors.matWhite,
+          borderRadius: BorderRadius.circular(12.r),
+          border: Border.all(
+            color: selected ? green : AppColors.slate300,
+            width: selected ? 2.0 : 1.0,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: green.withOpacity(0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : [],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon,
+                    color: selected ? green : AppColors.slate500,
+                    size: 20.sp),
+                const Spacer(),
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: selected ? green : AppColors.slate300,
+                  size: 18.sp,
+                ),
+              ],
+            ),
+            SizedBox(height: 8.h),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w700,
+                color: selected ? green : AppColors.almostBlack,
+              ),
+            ),
+            SizedBox(height: 4.h),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: 11.sp,
+                color: AppColors.slate500,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

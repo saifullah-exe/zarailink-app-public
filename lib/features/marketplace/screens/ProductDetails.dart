@@ -62,10 +62,12 @@ class ProductState extends ConsumerState<Productdetails> {
     if (confirmed != true) return;
 
     try {
-      await ListingService.respondToBid(
-        bidId:  bid.id,
-        action: 'reject',
-      );
+      // Use the negotiation offer ID if available, otherwise fall back to legacy
+      if (bid.offerId != null) {
+        await ListingService.rejectOffer(bid.offerId!);
+      } else {
+        await ListingService.respondToBid(bidId: bid.id, action: 'reject');
+      }
       _showSnack('Bid rejected.');
       _refresh();
     } catch (e) {
@@ -81,6 +83,7 @@ class ProductState extends ConsumerState<Productdetails> {
         builder: (_) => CounterOffer(
           bid:         bid,
           listedPrice: widget.listing.unitPricePkr,
+          threadId:    bid.threadId,
         ),
       ),
     );

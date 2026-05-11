@@ -32,9 +32,9 @@ final incomingBidsProvider = FutureProvider.autoDispose<List<FarmerBidModel>>((r
   return allBids;
 });
 
-// Provider for specific listing bids
+// Provider for specific listing bids (via negotiation threads)
 final listingBidsProvider = FutureProvider.autoDispose.family<List<FarmerBidModel>, String>((ref, listingId) async {
-  return await ListingService.getListingBids(listingId);
+  return await ListingService.getListingBidsFromThreads(listingId);
 });
 
 // Provider for farmer's confirmed sales
