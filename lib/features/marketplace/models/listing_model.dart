@@ -48,7 +48,7 @@ class ListingModel {
       expectedHarvestDt: json['expected_harvest_dt'] as String?,
       pickupLocation: json['pickup_location'] as String?,
       status: json['status'] as String,
-      zaraiAgentActive: json['zarai_agent_active'] as bool,
+      zaraiAgentActive: json['zarai_agent_active'] as bool? ?? false,
       createdAt: json['created_at'] as String,
     );
   }
