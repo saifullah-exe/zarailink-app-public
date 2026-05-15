@@ -41,10 +41,12 @@ class AuthUser {
         : (json['role'] != null ? [json['role'].toString()] : ['buyer']);
 
     return AuthUser(
-      id:                json['id'] as String,
+      // id may be absent in some responses — default to empty string
+      id:                (json['id'] as String?) ?? (json['user_id'] as String?) ?? '',
       roles:             roles,
-      fullName:          (json['full_name'] as String?) ?? '',
-      phoneNumber:       json['phone_number'] as String?,
+      fullName:          (json['full_name'] as String?) ?? (json['name'] as String?) ?? '',
+      // server sends 'phone' not 'phone_number' in the user object
+      phoneNumber:       (json['phone_number'] as String?) ?? (json['phone'] as String?),
       province:          json['province'] as String?,
       district:          json['district'] as String?,
       preferredLanguage: json['preferred_language'] as String?,

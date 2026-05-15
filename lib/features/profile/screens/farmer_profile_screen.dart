@@ -3,6 +3,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/core/services/storage_service.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
+import 'package:zarailink_app/features/auth/repositories/auth_repository.dart';
+import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 
 class FarmerProfileScreen extends StatefulWidget {
   const FarmerProfileScreen({Key? key}) : super(key: key);
@@ -15,6 +17,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
   String _name     = '';
   String _phone    = '';
   String _role     = '';
+  List<String> _roles = [];
   bool   _loading  = true;
 
   @override
@@ -37,6 +40,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
         _name    = name;
         _phone   = phone;
         _role    = role;
+        _roles   = roles;
         _loading = false;
       });
     }
@@ -225,34 +229,40 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
                           ),
                         ),
 
-                        SizedBox(height: 32.h),
+                        SizedBox(height: 24.h),
+
+                        // ── Role actions ──────────────────────────────────
+                        if (_roles.contains('buyer'))
+                          _buildActionButton(
+                            icon: Icons.swap_horiz_rounded,
+                            label: 'Switch to Buyer Dashboard',
+                            color: AppColors.deepGreen,
+                            onTap: () {
+                              Navigator.pushAndRemoveUntil(
+                                context,
+                                MaterialPageRoute(builder: (_) => MainPageBuyer()),
+                                (route) => false,
+                              );
+                            },
+                          )
+                        else
+                          _buildActionButton(
+                            icon: Icons.shopping_cart_outlined,
+                            label: 'Upgrade to Buyer Account',
+                            color: AppColors.deepGreen,
+                            onTap: _upgradeToBuyer,
+                          ),
+
+                        SizedBox(height: 12.h),
 
                         // ── Logout button ──────────────────────────────────
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54.h,
-                          child: ElevatedButton.icon(
-                            onPressed: _logout,
-                            icon: Icon(Icons.logout_rounded,
-                                size: 20.sp, color: Colors.white),
-                            label: Text(
-                              'Logout',
-                              style: TextStyle(
-                                fontSize: 15.sp,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.errorColor,
-                              foregroundColor: Colors.white,
-                              minimumSize: Size.zero,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14.r)),
-                              elevation: 0,
-                            ),
-                          ),
+                        _buildActionButton(
+                          icon: Icons.logout_rounded,
+                          label: 'Logout',
+                          color: AppColors.errorColor,
+                          onTap: _logout,
                         ),
+
                         SizedBox(height: 8.h),
                         Center(
                           child: Text(
@@ -269,6 +279,125 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
               ],
             ),
     );
+  }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 54.h,
+      child: ElevatedButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, size: 20.sp, color: Colors.white),
+        label: Text(
+          label,
+          style: TextStyle(
+            fontSize: 15.sp,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: Colors.white,
+          minimumSize: Size.zero,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14.r)),
+          elevation: 0,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _upgradeToBuyer() async {
+    final passCtrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
+        title: Text('Upgrade to Buyer', style: TextStyle(fontSize: 18.sp)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Set a password to secure your Buyer account (min 6 chars).',
+              style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600),
+            ),
+            SizedBox(height: 16.h),
+            TextField(
+              controller: passCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                hintText: 'Password',
+                filled: true,
+                fillColor: AppColors.matGrey100,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10.r),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Cancel', style: TextStyle(color: AppColors.matGrey600)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.deepGreen,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.r)),
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Upgrade', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    
+    final password = passCtrl.text.trim();
+    if (password.length < 6) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password must be at least 6 characters')),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      await AuthRepository.instance.upgradeToBuyer(password: password);
+      await AuthRepository.instance.refreshToken();
+      
+      if (mounted) {
+        Navigator.pop(context); // close loader
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Successfully upgraded to Buyer!')),
+        );
+        _load(); // reload profile
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context); // close loader
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upgrade failed: $e')),
+        );
+      }
+    }
   }
 }
 

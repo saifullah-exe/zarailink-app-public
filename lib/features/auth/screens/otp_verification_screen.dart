@@ -26,12 +26,16 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
 class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
     with SingleTickerProviderStateMixin {
   static const int _otpLength = 6;
-  static const int _timerSeconds = 90;
+  static const int _timerSeconds = 300;
 
-  final List<TextEditingController> _controllers =
-      List.generate(_otpLength, (_) => TextEditingController());
-  final List<FocusNode> _focusNodes =
-      List.generate(_otpLength, (_) => FocusNode());
+  final List<TextEditingController> _controllers = List.generate(
+    _otpLength,
+    (_) => TextEditingController(),
+  );
+  final List<FocusNode> _focusNodes = List.generate(
+    _otpLength,
+    (_) => FocusNode(),
+  );
 
   int _secondsLeft = _timerSeconds;
   Timer? _timer;
@@ -46,14 +50,17 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
   @override
   void initState() {
     super.initState();
-    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-    ));
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+      ),
+    );
     _animController = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
-    _cardFade =
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _cardFade = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
     _cardSlide = Tween<Offset>(
       begin: const Offset(0, 0.08),
       end: Offset.zero,
@@ -69,20 +76,23 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
     _timer?.cancel();
     _secondsLeft = _timerSeconds;
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) { t.cancel(); return; }
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
       setState(() {
-        if (_secondsLeft > 0) { _secondsLeft--; } else { t.cancel(); }
+        if (_secondsLeft > 0) {
+          _secondsLeft--;
+        } else {
+          t.cancel();
+        }
       });
     });
   }
 
   Future<void> _resendOtp() async {
     if (_secondsLeft > 0) return;
-    // Trigger re-request with the already stored phone number
-    final phone = ref.read(authProvider).phoneNumber;
-    if (phone != null) {
-      await ref.read(authProvider.notifier).requestOtp(phone);
-    }
+    await ref.read(authProvider.notifier).resendOtp();
     _startTimer();
   }
 
@@ -95,10 +105,14 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
       return;
     }
     final digit = value.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digit.isEmpty) { _controllers[index].clear(); return; }
+    if (digit.isEmpty) {
+      _controllers[index].clear();
+      return;
+    }
     _controllers[index].text = digit[0];
-    _controllers[index].selection =
-        TextSelection.fromPosition(TextPosition(offset: 1));
+    _controllers[index].selection = TextSelection.fromPosition(
+      TextPosition(offset: 1),
+    );
     if (index < _otpLength - 1) {
       _focusNodes[index + 1].requestFocus();
     } else {
@@ -120,8 +134,12 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
   @override
   void dispose() {
     _timer?.cancel();
-    for (final c in _controllers) { c.dispose(); }
-    for (final f in _focusNodes)  { f.dispose(); }
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    for (final f in _focusNodes) {
+      f.dispose();
+    }
     _animController.dispose();
     super.dispose();
   }
@@ -131,34 +149,32 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
     final authState = ref.watch(authProvider);
     final phoneNumber = authState.phoneNumber ?? '+92 300 0000000';
 
-    // ── Navigate after OTP success: buyers → MainPageBuyer, farmers → ProfileSetup or MainPage
+    // ── Navigate after OTP success:
+    //   Farmer (isNewUser=false) → MainPage (farmer dashboard)
+    //   Farmer (isNewUser=true)  → ProfileSetupScreen
+    //   Buyer  (OTP fallback)    → MainPageBuyer
     ref.listen<AuthState>(authProvider, (prev, next) {
       if (!next.isVerified) return;
       ref.read(authProvider.notifier).resetVerified();
-      final role = next.selectedRole;
-      if (role == 'buyer') {
+      if (next.selectedRole == 'buyer') {
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => MainPageBuyer()),
           (r) => false,
         );
+      } else if (!next.isNewUser) {
+        // Returning farmer → straight to dashboard
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => MainPage()),
+          (r) => false,
+        );
       } else {
-        // Farmer: go to ProfileSetup only if the profile is NOT complete.
-        // profileComplete is set by verifyOtp() using the real name from /users/me.
-        if (next.profileComplete) {
-          // Returning farmer with a complete profile → straight to dashboard
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (_) => MainPage()),
-            (r) => false,
-          );
-        } else {
-          // New farmer (or placeholder name) → needs to set up profile
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
-          );
-        }
+        // New farmer → needs to set up profile
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ProfileSetupScreen()),
+        );
       }
     });
 
@@ -172,7 +188,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
           behavior: SnackBarBehavior.floating,
         ),
       );
-      for (final c in _controllers) c.clear();
+      for (final c in _controllers) {
+        c.clear();
+      }
       _focusNodes.first.requestFocus();
       ref.read(authProvider.notifier).clearError();
     });
@@ -216,7 +234,8 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
         decoration: BoxDecoration(
           color: AppColors.backgroundColor,
           border: Border(
-              bottom: BorderSide(color: AppColors.dividerColor, width: 0.8)),
+            bottom: BorderSide(color: AppColors.dividerColor, width: 0.8),
+          ),
         ),
         child: SafeArea(
           child: Padding(
@@ -224,8 +243,11 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen>
             child: Row(
               children: [
                 IconButton(
-                  icon: Icon(Icons.arrow_back_rounded,
-                      size: 22.sp, color: AppColors.textPrimary),
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    size: 22.sp,
+                    color: AppColors.textPrimary,
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
                 const Spacer(),
@@ -283,9 +305,10 @@ class _OtpCard extends StatelessWidget {
         border: Border.all(color: AppColors.dividerColor, width: 1),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, 4)),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
       child: Column(
@@ -296,44 +319,60 @@ class _OtpCard extends StatelessWidget {
             width: 64.w,
             height: 64.w,
             decoration: BoxDecoration(
-                color: AppColors.green50, shape: BoxShape.circle),
-            child: Icon(Icons.lock_rounded,
-                size: 30.sp, color: AppColors.primaryDark),
+              color: AppColors.green50,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.lock_rounded,
+              size: 30.sp,
+              color: AppColors.primaryDark,
+            ),
           ),
 
           SizedBox(height: 18.h),
 
-          Text('Verify Phone Number',
-              style: GoogleFonts.inter(
-                  fontSize: 20.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                  height: 1.2),
-              textAlign: TextAlign.center),
+          Text(
+            'Verify Phone Number',
+            style: GoogleFonts.inter(
+              fontSize: 20.sp,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              height: 1.2,
+            ),
+            textAlign: TextAlign.center,
+          ),
 
           SizedBox(height: 8.h),
 
-          Text('We sent a 6-digit code to',
-              style: GoogleFonts.inter(
-                  fontSize: 13.sp, color: AppColors.textSecondary),
-              textAlign: TextAlign.center),
+          Text(
+            'We sent a 6-digit code to',
+            style: GoogleFonts.inter(
+              fontSize: 13.sp,
+              color: AppColors.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
 
           SizedBox(height: 4.h),
 
-          Text(phoneNumber,
-              style: GoogleFonts.inter(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary),
-              textAlign: TextAlign.center),
+          Text(
+            phoneNumber,
+            style: GoogleFonts.inter(
+              fontSize: 14.sp,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+            textAlign: TextAlign.center,
+          ),
 
           SizedBox(height: 24.h),
 
           // 6 OTP boxes
           _OtpBoxRow(
-              controllers: controllers,
-              focusNodes: focusNodes,
-              onKeyInput: onKeyInput),
+            controllers: controllers,
+            focusNodes: focusNodes,
+            onKeyInput: onKeyInput,
+          ),
 
           SizedBox(height: 20.h),
 
@@ -353,7 +392,8 @@ class _OtpCard extends StatelessWidget {
                   disabledForegroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.r)),
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
                   padding: EdgeInsets.zero,
                 ),
                 child: isLoading
@@ -361,19 +401,27 @@ class _OtpCard extends StatelessWidget {
                         width: 24.sp,
                         height: 24.sp,
                         child: const CircularProgressIndicator(
-                            color: Colors.white, strokeWidth: 2.5),
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
                       )
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('Verify',
-                              style: GoogleFonts.inter(
-                                  fontSize: 15.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white)),
+                          Text(
+                            'Verify',
+                            style: GoogleFonts.inter(
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
                           SizedBox(width: 8.w),
-                          Icon(Icons.check_circle_rounded,
-                              size: 18.sp, color: Colors.white),
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 18.sp,
+                            color: Colors.white,
+                          ),
                         ],
                       ),
               ),
@@ -388,12 +436,19 @@ class _OtpCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.timer_outlined,
-                    size: 15.sp, color: AppColors.textSecondary),
+                Icon(
+                  Icons.timer_outlined,
+                  size: 15.sp,
+                  color: AppColors.textSecondary,
+                ),
                 SizedBox(width: 5.w),
-                Text('Resend code in ',
-                    style: GoogleFonts.inter(
-                        fontSize: 13.sp, color: AppColors.textSecondary)),
+                Text(
+                  'Resend code in ',
+                  style: GoogleFonts.inter(
+                    fontSize: 13.sp,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 Text(
                   timerLabel,
                   style: GoogleFonts.inter(
@@ -448,11 +503,14 @@ class _OtpBoxRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: List.generate(6, (i) => _OtpBox(
-            controller: controllers[i],
-            focusNode: focusNodes[i],
-            onChanged: (val) => onKeyInput(i, val),
-          )),
+      children: List.generate(
+        6,
+        (i) => _OtpBox(
+          controller: controllers[i],
+          focusNode: focusNodes[i],
+          onChanged: (val) => onKeyInput(i, val),
+        ),
+      ),
     );
   }
 }
@@ -483,30 +541,30 @@ class _OtpBox extends StatelessWidget {
         onChanged: onChanged,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         style: GoogleFonts.inter(
-            fontSize: 20.sp,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary),
+          fontSize: 20.sp,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
         decoration: InputDecoration(
           counterText: '',
           filled: true,
-          fillColor:
-              isFilled ? AppColors.slate50 : AppColors.surfaceColor,
+          fillColor: isFilled ? AppColors.slate50 : AppColors.surfaceColor,
           contentPadding: EdgeInsets.zero,
           border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide:
-                  BorderSide(color: AppColors.dividerColor, width: 1)),
+            borderRadius: BorderRadius.circular(10.r),
+            borderSide: BorderSide(color: AppColors.dividerColor, width: 1),
+          ),
           enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide: BorderSide(
-                  color: isFilled
-                      ? AppColors.primaryDark
-                      : AppColors.dividerColor,
-                  width: isFilled ? 1.5 : 1.0)),
+            borderRadius: BorderRadius.circular(10.r),
+            borderSide: BorderSide(
+              color: isFilled ? AppColors.primaryDark : AppColors.dividerColor,
+              width: isFilled ? 1.5 : 1.0,
+            ),
+          ),
           focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10.r),
-              borderSide:
-                  BorderSide(color: AppColors.primaryDark, width: 1.8)),
+            borderRadius: BorderRadius.circular(10.r),
+            borderSide: BorderSide(color: AppColors.primaryDark, width: 1.8),
+          ),
         ),
       ),
     );

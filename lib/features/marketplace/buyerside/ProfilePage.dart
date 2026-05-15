@@ -3,6 +3,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../auth/screens/welcome_screen.dart';
+import '../../auth/repositories/auth_repository.dart';
 
 class ProfilePage extends StatefulWidget {
   State<StatefulWidget> createState() => ProfileState();
@@ -19,6 +20,7 @@ class ProfileState extends State<ProfilePage> {
   // ── Live data from SharedPreferences ──
   String _name = '...';
   String _phone = '...';
+  List<String> _roles = ['buyer'];
 
   @override
   void initState() {
@@ -29,10 +31,12 @@ class ProfileState extends State<ProfilePage> {
   Future<void> _loadProfile() async {
     final name  = await StorageService.instance.getUserName();
     final phone = await StorageService.instance.getPhoneNumber();
+    final roles = await StorageService.instance.getUserRoles();
     if (mounted) {
       setState(() {
         _name  = (name?.isNotEmpty == true)  ? name!  : 'User';
         _phone = (phone?.isNotEmpty == true) ? phone! : '—';
+        _roles = roles.isNotEmpty ? roles : ['buyer'];
       });
     }
   }
@@ -177,9 +181,65 @@ class ProfileState extends State<ProfilePage> {
             subtitle: null,
             onTap: () {},
           ),
+          Divider(height: 1, color: _border),
+          if (_roles.contains('farmer'))
+            _buildSettingsTile(
+              icon: Icons.swap_horiz_rounded,
+              label: 'Switch to Farmer Dashboard',
+              subtitle: 'Access your farm management tools',
+              onTap: () {
+                Navigator.pushReplacementNamed(context, '/farmer_dashboard');
+              },
+            )
+          else
+            _buildSettingsTile(
+              icon: Icons.agriculture_rounded,
+              label: 'Upgrade to Farmer Account',
+              subtitle: 'Start selling your produce',
+              onTap: _upgradeToFarmer,
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _upgradeToFarmer() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppColors.matWhite,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
+        title: Text('Upgrading...', style: TextStyle(fontSize: 16.sp, color: _textDark)),
+        content: const Row(
+          children: [
+            CircularProgressIndicator(color: AppColors.forestGreen),
+            SizedBox(width: 16),
+            Text('Please wait')
+          ],
+        ),
+      ),
+    );
+
+    try {
+      await AuthRepository.instance.upgradeToFarmer();
+      await AuthRepository.instance.refreshToken();
+      
+      if (mounted) {
+        Navigator.pop(context); // close dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Successfully upgraded to Farmer!')),
+        );
+        _loadProfile(); // reload roles
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context); // close dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Upgrade failed: $e')),
+        );
+      }
+    }
   }
 
   Widget _buildSettingsTile({

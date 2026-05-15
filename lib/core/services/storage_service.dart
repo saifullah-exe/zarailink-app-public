@@ -30,6 +30,7 @@ class StorageService {
     required List<String> userRoles,
     required String userName,
     String? phoneNumber,
+    String? activeRole,
   }) async {
     final prefs = await _prefs;
     await Future.wait([
@@ -40,6 +41,8 @@ class StorageService {
       prefs.setString(_keyUserName,     userName),
       if (phoneNumber != null)
         prefs.setString(_keyPhoneNumber, phoneNumber),
+      if (activeRole != null)
+        prefs.setString('active_role', activeRole),
     ]);
   }
 
@@ -78,6 +81,13 @@ class StorageService {
   Future<String?> getPrimaryRole() async {
     final roles = await getUserRoles();
     return roles.isNotEmpty ? roles.first : null;
+  }
+
+  /// Returns the active role that the user logged in as, defaulting to primary role.
+  Future<String?> getActiveRole() async {
+    final activeRole = (await _prefs).getString('active_role');
+    if (activeRole != null && activeRole.isNotEmpty) return activeRole;
+    return getPrimaryRole();
   }
 
   // ── Check if logged in ──────────────────────────────────────

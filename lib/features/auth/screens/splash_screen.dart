@@ -130,14 +130,13 @@ class _SplashScreenState extends State<SplashScreen>
       }
 
       // Determine role-specific dashboard
-      final isBuyer = await storage.isBuyer();
-      final isFarmer = await storage.isFarmer();
+      final activeRole = await storage.getActiveRole();
       if (!mounted) return;
 
       Widget destination;
-      if (isFarmer) {
+      if (activeRole == 'farmer') {
         destination = MainPage();          // farmer dashboard
-      } else if (isBuyer) {
+      } else if (activeRole == 'buyer') {
         destination = MainPageBuyer();    // buyer dashboard
       } else {
         destination = const WelcomeScreen(); // unknown role — re-auth

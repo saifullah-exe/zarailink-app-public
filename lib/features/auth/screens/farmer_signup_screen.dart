@@ -6,22 +6,21 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/screens/otp_verification_screen.dart';
+import 'package:zarailink_app/features/auth/screens/farmer_login_screen.dart';
 import 'package:zarailink_app/features/auth/widgets/step_progress_pills.dart';
 
 // ============================================================
-// Screen 1.2 — Phone Number Entry (Farmer OTP flow only)
-// Buyers have their own BuyerLoginScreen / BuyerSignupScreen.
-// Layout: Back + Progress bar | Title | Phone row | CTA pinned
+// Screen 1.2b — Farmer Signup Screen
 // ============================================================
 
-class PhoneEntryScreen extends ConsumerStatefulWidget {
-  const PhoneEntryScreen({super.key});
+class FarmerSignupScreen extends ConsumerStatefulWidget {
+  const FarmerSignupScreen({super.key});
 
   @override
-  ConsumerState<PhoneEntryScreen> createState() => _PhoneEntryScreenState();
+  ConsumerState<FarmerSignupScreen> createState() => _FarmerSignupScreenState();
 }
 
-class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
+class _FarmerSignupScreenState extends ConsumerState<FarmerSignupScreen>
     with SingleTickerProviderStateMixin {
   final TextEditingController _phoneController = TextEditingController();
   final FocusNode _phoneFocus = FocusNode();
@@ -67,8 +66,15 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
 
   Future<void> _onSendOtp() async {
     if (!_canProceed) return;
-    final phone = '+92${_phoneController.text.trim().replaceAll(' ', '')}';
-    await ref.read(authProvider.notifier).requestOtp(phone);
+    String digits = _phoneController.text.trim().replaceAll(' ', '');
+    if (digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    final phone = '+92$digits';
+    await ref.read(authProvider.notifier).requestFarmerSignupOtp(
+      phoneNumber: phone,
+      fullName: 'New User',
+    );
   }
 
   @override
@@ -124,9 +130,9 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
-                          'Welcome, Farmer!',
+                          'Create Farmer Account',
                           style: GoogleFonts.inter(
-                            fontSize: 28.sp,
+                            fontSize: 26.sp,
                             fontWeight: FontWeight.w700,
                             color: AppColors.primaryDark,
                             height: 1.2,
@@ -137,7 +143,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                         SizedBox(height: 10.h),
 
                         Text(
-                          'Enter your phone number to receive a verification code.',
+                          'Join ZaraiLink to sell your produce directly and manage your farm.',
                           style: GoogleFonts.inter(
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w400,
@@ -167,6 +173,41 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                           controller: _phoneController,
                           focusNode: _phoneFocus,
                         ),
+
+                        SizedBox(height: 28.h),
+
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Already have an account? ',
+                              style: GoogleFonts.inter(
+                                fontSize: 13.sp,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const FarmerLoginScreen(),
+                                ),
+                              ),
+                              child: Text(
+                                'Login',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: AppColors.primaryDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        
+                        SizedBox(height: 20.h),
                       ],
                     ),
                   ),

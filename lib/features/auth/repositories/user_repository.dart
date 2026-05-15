@@ -42,10 +42,10 @@ class UserRepository {
   }) async {
     final body = <String, dynamic>{
       'plot_name': plotName,
-      if (areaAcres != null) 'area_acres': areaAcres,
+      'area_acres': areaAcres ?? 1.0,
       if (soilType != null) 'soil_type': soilType,
-      if (gpsLat != null) 'gps_lat': gpsLat,
-      if (gpsLng != null) 'gps_lng': gpsLng,
+      'gps_lat': gpsLat ?? 31.5204,
+      'gps_lng': gpsLng ?? 74.3587,
     };
 
     final res = await _api.post('/api/v1/users/me/farm-plots', body);

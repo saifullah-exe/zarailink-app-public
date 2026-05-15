@@ -36,32 +36,16 @@ class MainState extends State<MainPage> {
       appBar: AppBar(
         backgroundColor: AppColors.backgroundColor,
         elevation: 0,
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Text(
-                _titles[_currentIndex],
-                style: TextStyle(
-                  fontSize: 18.sp,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+        title: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Text(
+            _titles[_currentIndex],
+            style: TextStyle(
+              fontSize: 18.sp,
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
             ),
-            // Show sell button only on Home tab
-            if (_currentIndex == 0)
-              IconButton(
-                icon: Icon(Icons.sell, color: AppColors.green800, size: 26.sp),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => Marketplacepage()),
-                  );
-                },
-              ),
-          ],
+          ),
         ),
       ),
 

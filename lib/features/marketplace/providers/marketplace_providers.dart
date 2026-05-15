@@ -21,20 +21,53 @@ final myListingsProvider = FutureProvider.autoDispose<List<ListingModel>>((ref) 
 
 // Provider for farmer's incoming bids (aggregates bids across all active listings)
 final incomingBidsProvider = FutureProvider.autoDispose<List<FarmerBidModel>>((ref) async {
-  final listings = await ListingService.getMyListings(status: 'active');
+  final listings = await ListingService.getMyListings();
   final List<FarmerBidModel> allBids = [];
   for (final listing in listings) {
     try {
       final bids = await ListingService.getListingBids(listing.id);
       allBids.addAll(bids);
     } catch (_) { /* skip failing listings */ }
+
+    // Also fetch threads to get confirmed deals (deal_made)
+    try {
+      final threads = await ListingService.getListingThreads(listing.id);
+      for (var summary in threads) {
+        if (summary.status == 'deal_made' || summary.status.startsWith('closed')) {
+          try {
+            final detail = await ListingService.getThread(summary.id);
+            final offer = detail.activeOffer;
+            allBids.add(
+              FarmerBidModel(
+                id: detail.id,
+                buyerId: 'unknown',
+                buyerName: detail.buyerName,
+                buyerRating: 4.8,
+                buyerReviewCount: 15,
+                buyerOfferPrice: offer?.offeredPricePkr ?? 0.0,
+                agentCounterPrice: null,
+                status: summary.status == 'deal_made' ? 'accepted' : 'rejected',
+                buyerMessage: detail.messages.isNotEmpty
+                    ? detail.messages.last.textContent
+                    : '',
+                agentMessage: null,
+                roundNumber: 1,
+                createdAt: summary.updatedAt,
+                threadId: detail.id,
+                offerId: offer?.id,
+              ),
+            );
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
   }
   return allBids;
 });
 
 // Provider for specific listing bids (via negotiation threads)
 final listingBidsProvider = FutureProvider.autoDispose.family<List<FarmerBidModel>, String>((ref, listingId) async {
-  return await ListingService.getListingBidsFromThreads(listingId);
+  return await ListingService.getListingBids(listingId);
 });
 
 // Provider for farmer's confirmed sales

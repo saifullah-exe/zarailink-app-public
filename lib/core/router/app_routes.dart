@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
-import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
+import 'package:zarailink_app/features/auth/screens/farmer_login_screen.dart';
 import 'package:zarailink_app/features/auth/screens/otp_verification_screen.dart';
 
 // ============================================================
@@ -14,7 +14,7 @@ class ZaraiRoutes {
   // ── Route name constants ─────────────────────────────────
   static const String splash        = '/';
   static const String welcome       = '/welcome';
-  static const String phoneEntry    = '/phone-entry';
+  static const String farmerLogin    = '/farmer-login';
   static const String otpVerify     = '/otp-verify';
   static const String profileSetup  = '/profile-setup';
 
@@ -22,7 +22,7 @@ class ZaraiRoutes {
   static final Map<String, WidgetBuilder> routes = {
     splash:       (_) => const SplashScreen(),
     welcome:      (_) => const WelcomeScreen(),
-    phoneEntry:   (_) => const PhoneEntryScreen(),
+    farmerLogin:  (_) => const FarmerLoginScreen(),
     otpVerify:    (_) => const OtpVerificationScreen(),
     // profileSetup registered when ProfileSetupScreen is built
   };
@@ -31,8 +31,8 @@ class ZaraiRoutes {
   static void toWelcome(BuildContext context) =>
       Navigator.pushReplacementNamed(context, welcome);
 
-  static void toPhoneEntry(BuildContext context) =>
-      Navigator.pushNamed(context, phoneEntry);
+  static void toFarmerLogin(BuildContext context) =>
+      Navigator.pushNamed(context, farmerLogin);
 
   static void toOtpVerification(BuildContext context, {String? phone}) =>
       Navigator.pushNamed(context, otpVerify, arguments: phone);

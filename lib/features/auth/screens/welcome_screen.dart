@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
-import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 import 'package:zarailink_app/features/auth/screens/role_selection_screen.dart';
 
 // ============================================================
@@ -360,7 +359,7 @@ class _AlreadyHaveAccountButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
+          MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryDark,

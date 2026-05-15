@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as dev;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'storage_service.dart';
@@ -55,10 +56,21 @@ class ApiClient {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return body.isNotEmpty ? jsonDecode(body) : null;
     }
+    // Log full raw error body to help debug server-side issues
+    dev.log(
+      '[ApiClient] HTTP ${response.statusCode} ${response.request?.url}\n$body',
+      name: 'ApiClient',
+    );
     String message = 'Something went wrong (${response.statusCode})';
     try {
       final json = jsonDecode(body) as Map<String, dynamic>;
-      message = (json['detail'] ?? message).toString();
+      // Try common error message field names in order of preference
+      message = (json['detail'] ??
+              json['error'] ??
+              json['message'] ??
+              json['msg'] ??
+              message)
+          .toString();
     } catch (_) {}
     throw ApiException(response.statusCode, message);
   }

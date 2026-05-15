@@ -52,17 +52,6 @@ class MarketState extends ConsumerState<MarketPage> {
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(child: Column(children: [
-        // Header
-        Padding(
-          padding: EdgeInsets.fromLTRB(20.w, 20.h, 20.w, 4.h),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-            Text('Market', style: TextStyle(fontSize: 26.sp,
-                fontWeight: FontWeight.w800, color: _textDark)),
-            IconButton(icon: Icon(Icons.refresh_rounded, color: _green, size: 22.sp),
-                onPressed: _refresh),
-          ]),
-        ),
 
         // Search
         Padding(

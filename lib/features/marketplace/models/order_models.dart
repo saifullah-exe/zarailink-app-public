@@ -90,14 +90,17 @@ class MyOrdersResponse {
 
   factory MyOrdersResponse.fromJson(Map<String, dynamic> json) =>
       MyOrdersResponse(
-        activeBids: (json['active_bids'] as List)
-            .map((b) => ActiveBid.fromJson(b))
-            .toList(),
-        confirmedOrders: (json['confirmed_orders'] as List)
-            .map((o) => ConfirmedOrder.fromJson(o))
-            .toList(),
-        completedOrders: (json['completed_orders'] as List)
-            .map((o) => ConfirmedOrder.fromJson(o))
-            .toList(),
+        activeBids: (json['active_bids'] as List?)
+                ?.map((b) => ActiveBid.fromJson(b))
+                .toList() ??
+            [],
+        confirmedOrders: (json['confirmed_orders'] as List?)
+                ?.map((o) => ConfirmedOrder.fromJson(o))
+                .toList() ??
+            [],
+        completedOrders: (json['completed_orders'] as List?)
+                ?.map((o) => ConfirmedOrder.fromJson(o))
+                .toList() ??
+            [],
       );
 }

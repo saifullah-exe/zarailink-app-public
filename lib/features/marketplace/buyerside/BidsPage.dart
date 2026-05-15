@@ -44,19 +44,12 @@ class BidsState extends ConsumerState<BidsPage> with SingleTickerProviderStateMi
       backgroundColor: _bg,
       appBar: AppBar(
         backgroundColor: AppColors.matWhite,
-        elevation: 0,
-        title: Text('My Bids & Orders', style: TextStyle(fontSize: 18.sp,
-            fontWeight: FontWeight.w800, color: _textDark)),
-        actions: [
-          IconButton(icon: Icon(Icons.refresh_rounded, size: 22.sp, color: _textDark),
-              onPressed: _refresh),
-        ],
+        toolbarHeight: 0,
         bottom: TabBar(
           controller: _tab,
           labelColor: _textDark,
           unselectedLabelColor: AppColors.matGrey500,
           indicatorColor: AppColors.forestGreen,
-          indicatorWeight: 2.5,
           tabs: const [
             Tab(text: 'Active Bids'),
             Tab(text: 'Confirmed'),
