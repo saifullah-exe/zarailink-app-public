@@ -337,32 +337,30 @@ class ListingService {
       }
       try {
         final detail = await getThread(threadSummary.id);
-        if (detail.activeOffer != null &&
-            detail.activeOffer!.status == 'pending') {
-          final offer = detail.activeOffer!;
-          bids.add(
-            FarmerBidModel(
-              id: detail.id, // Legacy ID fallback
-              buyerId: 'unknown',
-              buyerName: detail.buyerName,
-              buyerRating: 4.8,
-              buyerReviewCount: 15,
-              buyerOfferPrice: offer.offeredPricePkr,
-              agentCounterPrice: null,
-              status: offer.status,
-              buyerMessage: detail.messages.isNotEmpty
-                  ? detail.messages.last.textContent
-                  : '',
-              agentMessage: null,
-              roundNumber: 1,
-              createdAt: detail.messages.isNotEmpty
-                  ? detail.messages.last.createdAt
-                  : '',
-              threadId: detail.id,
-              offerId: offer.id,
-            ),
-          );
-        }
+        final offer = detail.activeOffer;
+        
+        bids.add(
+          FarmerBidModel(
+            id: detail.id, // Legacy ID fallback
+            buyerId: 'unknown',
+            buyerName: detail.buyerName,
+            buyerRating: 4.8,
+            buyerReviewCount: 15,
+            buyerOfferPrice: offer?.offeredPricePkr ?? 0.0,
+            agentCounterPrice: null,
+            status: offer?.status ?? 'pending',
+            buyerMessage: detail.messages.isNotEmpty
+                ? detail.messages.last.textContent
+                : '',
+            agentMessage: null,
+            roundNumber: 1,
+            createdAt: detail.messages.isNotEmpty
+                ? detail.messages.last.createdAt
+                : threadSummary.updatedAt,
+            threadId: detail.id,
+            offerId: offer?.id,
+          ),
+        );
       } catch (e) {
         // Skip thread if error
       }

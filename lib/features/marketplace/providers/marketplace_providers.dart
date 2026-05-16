@@ -29,8 +29,11 @@ final incomingBidsProvider = FutureProvider.autoDispose<List<FarmerBidModel>>((r
       allBids.addAll(bids);
     } catch (_) { /* skip failing listings */ }
 
-    // Also fetch threads to get confirmed deals (deal_made)
+    // Also fetch threads to get confirmed deals (deal_made) AND active offers
     try {
+      final threadBids = await ListingService.getListingBidsFromThreads(listing.id);
+      allBids.addAll(threadBids);
+
       final threads = await ListingService.getListingThreads(listing.id);
       for (var summary in threads) {
         if (summary.status == 'deal_made' || summary.status.startsWith('closed')) {
@@ -62,12 +65,26 @@ final incomingBidsProvider = FutureProvider.autoDispose<List<FarmerBidModel>>((r
       }
     } catch (_) {}
   }
+  
+  allBids.sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return allBids;
 });
 
 // Provider for specific listing bids (via negotiation threads)
 final listingBidsProvider = FutureProvider.autoDispose.family<List<FarmerBidModel>, String>((ref, listingId) async {
-  return await ListingService.getListingBids(listingId);
+  final List<FarmerBidModel> allBids = [];
+  try {
+    final legacyBids = await ListingService.getListingBids(listingId);
+    allBids.addAll(legacyBids);
+  } catch (_) {}
+
+  try {
+    final threadBids = await ListingService.getListingBidsFromThreads(listingId);
+    allBids.addAll(threadBids);
+  } catch (_) {}
+
+  allBids.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  return allBids;
 });
 
 // Provider for farmer's confirmed sales
