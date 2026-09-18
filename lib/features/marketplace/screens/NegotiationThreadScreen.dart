@@ -7,10 +7,6 @@ import '../models/negotiation_models.dart';
 import '../services/listing_services.dart';
 import 'ConfirmDealScreen.dart';
 
-// ============================================================
-// NegotiationThreadScreen — Buyer-side chat screen
-// Polls GET /negotiations/{thread_id} every 10 seconds.
-// ============================================================
 
 class NegotiationThreadScreen extends StatefulWidget {
   final String threadId;

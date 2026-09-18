@@ -1,6 +1,3 @@
-// ============================================================
-// Farm Plot Model — matches POST/GET /api/v1/users/me/farm-plots
-// ============================================================
 
 class FarmPlot {
   final String id;

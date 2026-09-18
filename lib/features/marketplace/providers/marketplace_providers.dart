@@ -4,12 +4,10 @@ import '../models/negotiation_models.dart';
 import '../models/order_models.dart';
 import '../services/listing_services.dart';
 
-// Provider for browsing market listings
 final marketListingsProvider = FutureProvider.autoDispose<MarketBrowseResponse>((ref) async {
   return await ListingService.browseListings();
 });
 
-// Provider for buyer's active bids and confirmed orders
 final myOrdersProvider = FutureProvider.autoDispose<MyOrdersResponse>((ref) async {
   return await ListingService.getMyOrders();
 });

@@ -6,13 +6,6 @@ import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
 import 'FarmerChatScreen.dart';
 
-// ============================================================
-// FarmerOrdersScreen
-// Lists all negotiation threads for the logged-in farmer via
-// GET /api/v1/negotiations/mine/
-// Each thread card has a "Chat" button → FarmerChatScreen
-// ============================================================
-
 class FarmerOrdersScreen extends ConsumerStatefulWidget {
   const FarmerOrdersScreen({Key? key}) : super(key: key);
 
