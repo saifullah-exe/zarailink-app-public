@@ -1,11 +1,8 @@
 import 'dart:convert';
+import 'dart:developer' as dev;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'storage_service.dart';
-
-// ============================================================
-// API Exception — carries HTTP status + server message
-// ============================================================
 
 class ApiException implements Exception {
   final int statusCode;
@@ -16,10 +13,7 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode): $message';
 }
 
-// ============================================================
-// API Client — base HTTP layer for all ZaraiLink API calls
-// Includes automatic token refresh on 401 Unauthorized.
-// ============================================================
+
 
 class ApiClient {
   ApiClient._();
@@ -30,7 +24,6 @@ class ApiClient {
 
   bool _isRefreshing = false;
 
-  // ── Build headers, optionally injecting Bearer token ───────
   Future<Map<String, String>> _headers({
     bool auth = true,
     String? overrideToken,
@@ -49,23 +42,30 @@ class ApiClient {
     return headers;
   }
 
-  // ── Parse response — throws ApiException on non-2xx ───────
+
   dynamic _parse(http.Response response) {
     final body = utf8.decode(response.bodyBytes);
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return body.isNotEmpty ? jsonDecode(body) : null;
     }
+
+    dev.log(
+      '[ApiClient] HTTP ${response.statusCode} ${response.request?.url}\n$body',
+      name: 'ApiClient',
+    );
     String message = 'Something went wrong (${response.statusCode})';
     try {
       final json = jsonDecode(body) as Map<String, dynamic>;
-      message = (json['detail'] ?? message).toString();
+      message = (json['detail'] ??
+              json['error'] ??
+              json['message'] ??
+              json['msg'] ??
+              message)
+          .toString();
     } catch (_) {}
     throw ApiException(response.statusCode, message);
   }
 
-  // ── Try refreshing the access token silently ───────────────
-  // Returns the new access token on success, null on failure.
-  // On failure, clears local storage (forces re-login).
   Future<String?> _tryRefresh() async {
     if (_isRefreshing) return null;
     _isRefreshing = true;
@@ -98,7 +98,7 @@ class ApiClient {
           return newToken;
         }
       }
-      // Refresh token itself is expired — force re-login
+
       await StorageService.instance.clearAll();
       return null;
     } catch (_) {
@@ -109,7 +109,6 @@ class ApiClient {
     }
   }
 
-  // ── Execute request with auto-retry on 401 ─────────────────
   Future<dynamic> _executeWithRetry(
     Future<http.Response> Function(Map<String, String> headers) request, {
     bool auth = true,
@@ -128,7 +127,7 @@ class ApiClient {
     return _parse(response);
   }
 
-  // ── GET ─────────────────────────────────────────────────────
+
   Future<dynamic> get(String path, {bool auth = true}) async {
     return _executeWithRetry(
       (h) => http.get(Uri.parse('$_base$path'), headers: h),
@@ -136,7 +135,7 @@ class ApiClient {
     );
   }
 
-  // ── POST (JSON) ─────────────────────────────────────────────
+
   Future<dynamic> post(
     String path,
     Map<String, dynamic> body, {
@@ -149,7 +148,7 @@ class ApiClient {
     );
   }
 
-  // ── PATCH (JSON) ────────────────────────────────────────────
+
   Future<dynamic> patch(
     String path,
     Map<String, dynamic> body, {
@@ -162,7 +161,6 @@ class ApiClient {
     );
   }
 
-  // ── POST multipart (file uploads) ───────────────────────────
   Future<dynamic> postMultipart(
     String path, {
     required Map<String, String> fields,

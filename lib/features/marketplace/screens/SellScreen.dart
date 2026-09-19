@@ -95,36 +95,48 @@ class SellState extends ConsumerState<Sellscreen> {
                 data: (listings) {
                   // Empty state
                   if (listings.isEmpty) {
-                    return Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24.w),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.storefront_outlined,
-                              size: 56.sp,
-                              color: AppColors.matGrey300,
-                            ),
-                            SizedBox(height: 12.h),
-                            Text(
-                              "No listings yet",
-                              style: TextStyle(
-                                fontSize: 18.sp,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.matGrey500,
+                    return RefreshIndicator(
+                      color: AppColors.forestGreen,
+                      onRefresh: _refresh,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(24.w),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.storefront_outlined,
+                                      size: 56.sp,
+                                      color: AppColors.matGrey300,
+                                    ),
+                                    SizedBox(height: 12.h),
+                                    Text(
+                                      "No listings yet",
+                                      style: TextStyle(
+                                        fontSize: 18.sp,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.matGrey500,
+                                      ),
+                                    ),
+                                    SizedBox(height: 4.h),
+                                    Text(
+                                      "Tap Create New Listing to get started.",
+                                      style: TextStyle(
+                                        fontSize: 13.sp,
+                                        color: AppColors.matGrey400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            SizedBox(height: 4.h),
-                            Text(
-                              "Tap Create New Listing to get started.",
-                              style: TextStyle(
-                                fontSize: 13.sp,
-                                color: AppColors.matGrey400,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     );
                   }
@@ -134,6 +146,7 @@ class SellState extends ConsumerState<Sellscreen> {
                     color: AppColors.forestGreen,
                     onRefresh: _refresh,
                     child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.symmetric(horizontal: 20.w),
                       itemCount: listings.length,
                       itemBuilder: (context, index) {

@@ -81,10 +81,10 @@ class OrderState extends ConsumerState<OrderScreen>
   Widget _buildFarmerView() {
     return ref.watch(incomingBidsProvider).when(
       data: (allFarmerBids) {
-        final pending   = allFarmerBids.where((b) => b.status == 'pending').toList();
+        final pending   = allFarmerBids.where((b) => b.status == 'pending' || b.status == 'countered').toList();
         final accepted  = allFarmerBids.where((b) => b.status == 'accepted').toList();
         final rest      = allFarmerBids.where((b) =>
-            b.status != 'pending' && b.status != 'accepted').toList();
+            b.status != 'pending' && b.status != 'countered' && b.status != 'accepted').toList();
 
         return RefreshIndicator(
           color: AppColors.forestGreen,

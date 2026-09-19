@@ -1,11 +1,6 @@
-// ============================================================
-// Auth Response Models
-// ============================================================
-
 class AuthUser {
   final String id;
 
-  /// The API returns `roles` as an array, e.g. ["farmer"] or ["buyer"].
   final List<String> roles;
 
   final String fullName;
@@ -24,27 +19,29 @@ class AuthUser {
     this.preferredLanguage,
   });
 
-  /// Returns the first role in the list ('farmer' | 'buyer') for UI decisions.
+
   String get primaryRole => roles.isNotEmpty ? roles.first : 'buyer';
 
-  /// Convenience: does this user have the farmer role?
+
   bool get isFarmer => roles.contains('farmer');
 
-  /// Convenience: does this user have the buyer role?
+
   bool get isBuyer => roles.contains('buyer');
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
-    // API returns `roles` as List<dynamic>
+
     final rawRoles = json['roles'];
     final List<String> roles = rawRoles is List
         ? rawRoles.map((e) => e.toString()).toList()
         : (json['role'] != null ? [json['role'].toString()] : ['buyer']);
 
     return AuthUser(
-      id:                json['id'] as String,
+
+      id:                (json['id'] as String?) ?? (json['user_id'] as String?) ?? '',
       roles:             roles,
-      fullName:          (json['full_name'] as String?) ?? '',
-      phoneNumber:       json['phone_number'] as String?,
+      fullName:          (json['full_name'] as String?) ?? (json['name'] as String?) ?? '',
+
+      phoneNumber:       (json['phone_number'] as String?) ?? (json['phone'] as String?),
       province:          json['province'] as String?,
       district:          json['district'] as String?,
       preferredLanguage: json['preferred_language'] as String?,

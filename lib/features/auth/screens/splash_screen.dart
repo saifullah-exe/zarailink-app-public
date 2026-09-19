@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:zarailink_app/core/services/storage_service.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
+import 'package:zarailink_app/features/home/MainPage.dart';
+import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 
 // ============================================================
 // Screen 1.1a — Splash Screen
@@ -111,14 +114,38 @@ class _SplashScreenState extends State<SplashScreen>
     // Start intro
     _introController.forward();
 
-    // Navigate to Welcome after 3s
-    Future.delayed(const Duration(milliseconds: 3000), () {
-      if (mounted) {
+    // Navigate after 3s — skip auth if already logged in
+    Future.delayed(const Duration(milliseconds: 3000), () async {
+      if (!mounted) return;
+      final storage     = StorageService.instance;
+      final isLoggedIn  = await storage.isLoggedIn();
+      if (!mounted) return;
+
+      if (!isLoggedIn) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const WelcomeScreen()),
         );
+        return;
       }
+
+      // Determine role-specific dashboard
+      final activeRole = await storage.getActiveRole();
+      if (!mounted) return;
+
+      Widget destination;
+      if (activeRole == 'farmer') {
+        destination = MainPage();          // farmer dashboard
+      } else if (activeRole == 'buyer') {
+        destination = MainPageBuyer();    // buyer dashboard
+      } else {
+        destination = const WelcomeScreen(); // unknown role — re-auth
+      }
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => destination),
+      );
     });
   }
 

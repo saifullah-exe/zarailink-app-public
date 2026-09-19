@@ -9,11 +9,13 @@ import '../services/listing_services.dart';
 class CounterOffer extends StatefulWidget {
   final FarmerBidModel bid;
   final double listedPrice;
+  final String? threadId; // negotiation thread ID — used for sendOffer API
 
   const CounterOffer({
     Key? key,
     required this.bid,
     required this.listedPrice,
+    this.threadId,
   }) : super(key: key);
 
   @override
@@ -46,12 +48,10 @@ class CounterState extends State<CounterOffer> {
     super.dispose();
   }
 
-  // ── Send Counter ──────────────────────────────────────────────────────
-  // NOTE: The API only supports 'accept' | 'reject' for the respond
-  // endpoint. A counter-offer is expressed as a 'reject' — the farmer
-  // rejects the buyer's current bid, signalling the buyer to submit a new
-  // bid closer to the listing price. The counter-price shown here is only
-  // for the farmer's reference and the on-screen message.
+  // ── Send Counter via Negotiation API ─────────────────────────────────
+  // If a threadId is available (from negotiation-based bids), calls
+  // POST /negotiations/{thread_id}/offers to place a formal counter-offer.
+  // Otherwise falls back to legacy rejectOffer / respondToBid.
   Future<void> _sendCounter() async {
     final raw          = _priceController.text.trim().replaceAll(',', '');
     final counterPrice = double.tryParse(raw);
@@ -71,14 +71,31 @@ class CounterState extends State<CounterOffer> {
 
     setState(() => _isSubmitting = true);
     try {
-      await ListingService.respondToBid(
-        bidId:  widget.bid.id,
-        action: 'reject',
-      );
+      final threadId = widget.threadId ?? widget.bid.threadId;
+
+      if (threadId != null) {
+        // ── Primary: send a formal counter-offer on the negotiation thread
+        await ListingService.sendOffer(
+          threadId:              threadId,
+          offeredPricePkr:       counterPrice,
+          offeredQuantityMaund:  widget.bid.buyerOfferPrice, // quantity context
+          messageToOtherParty:   _messageController.text.trim().isNotEmpty
+              ? _messageController.text.trim()
+              : null,
+        );
+      } else if (widget.bid.offerId != null) {
+        // ── Fallback: reject existing offer (signals buyer to re-bid)
+        await ListingService.rejectOffer(widget.bid.offerId!);
+      } else {
+        // ── Legacy fallback
+        await ListingService.respondToBid(
+          bidId:  widget.bid.id,
+          action: 'reject',
+        );
+      }
 
       if (!mounted) return;
       _showSnack('Counter offer sent ✓');
-      // Return true so ProductDetails knows to refresh
       Navigator.pop(context, true);
     } catch (e) {
       _showSnack('Error: $e');

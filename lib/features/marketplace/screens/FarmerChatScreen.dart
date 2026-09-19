@@ -7,16 +7,6 @@ import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
 import '../services/listing_services.dart';
 
-// ============================================================
-// FarmerChatScreen
-// Opened when farmer taps "Chat" on FarmerOrdersScreen.
-// Uses: GET  /negotiations/{thread_id}         → load thread
-//       POST /negotiations/{thread_id}/messages/text → send text
-//       POST /negotiations/{thread_id}/offers        → counter-offer
-//       POST /negotiations/offers/{offer_id}/accept  → accept
-//       POST /negotiations/offers/{offer_id}/reject  → reject
-//       POST /negotiations/{thread_id}/close         → close thread
-// ============================================================
 
 class FarmerChatScreen extends ConsumerStatefulWidget {
   final String threadId;
@@ -300,7 +290,7 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
               if (thread.activeOffer != null &&
                   thread.activeOffer!.status == 'pending' &&
                   thread.activeOffer!.proposedBy == 'buyer' &&
-                  !widget.readOnly)
+                  !widget.readOnly && thread.listingStatus != 'sold')
                 _ActiveOfferBanner(
                   offer: thread.activeOffer!,
                   onAccept: () => _acceptOffer(thread.activeOffer!.id),
@@ -324,8 +314,10 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
               ),
 
               // ── Input bar (hidden in readOnly) ────────────────────
-              if (!widget.readOnly)
+              if (!widget.readOnly && thread.listingStatus != 'sold')
                 _buildInputBar(thread.activeOffer),
+              if (widget.readOnly || thread.listingStatus == 'sold')
+                _lockedBar(thread),
             ],
           );
         },
@@ -581,6 +573,29 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _lockedBar(ThreadDetail thread) {
+    String label;
+    IconData icon;
+    if (thread.listingStatus == 'sold') {
+      label = '🔒 This crop has been sold. Chat is closed.'; icon = Icons.lock_outline;
+    } else if (thread.status == 'deal_made') {
+      label = '🤝 Deal confirmed'; icon = Icons.check_circle_outline;
+    } else {
+      label = '🔒 This negotiation is closed'; icon = Icons.lock_outline;
+    }
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+      decoration: BoxDecoration(color: AppColors.slate50,
+          border: Border(top: BorderSide(color: _border))),
+      child: SafeArea(child: Row(
+          mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, size: 16.sp, color: _textGrey),
+        SizedBox(width: 8.w),
+        Text(label, style: TextStyle(fontSize: 13.sp, color: _textGrey)),
+      ])),
     );
   }
 

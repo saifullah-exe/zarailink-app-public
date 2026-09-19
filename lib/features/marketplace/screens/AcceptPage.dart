@@ -53,14 +53,20 @@ class AcceptState extends State<Acceptpage>
     super.dispose();
   }
 
-  // ── POST /api/v1/listings/bids/{id}/respond  action=accept ────────────
+  // ── Accept via negotiation offer API, with legacy fallback ───────────
   Future<void> _accept() async {
     setState(() => _isAccepting = true);
     try {
-      await ListingService.respondToBid(
-        bidId:  widget.bid.id,
-        action: 'accept',
-      );
+      if (widget.bid.offerId != null) {
+        // Primary: use negotiation offer endpoint
+        await ListingService.acceptOffer(widget.bid.offerId!);
+      } else {
+        // Fallback: legacy bid respond endpoint
+        await ListingService.respondToBid(
+          bidId:  widget.bid.id,
+          action: 'accept',
+        );
+      }
       if (!mounted) return;
       setState(() {
         _isAccepting = false;
@@ -69,7 +75,6 @@ class AcceptState extends State<Acceptpage>
     } catch (e) {
       if (!mounted) return;
       setState(() => _isAccepting = false);
-      // Show error and let farmer go back
       await showDialog(
         context: context,
         builder: (_) => AlertDialog(
@@ -78,15 +83,15 @@ class AcceptState extends State<Acceptpage>
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(context);      // close dialog
-                Navigator.pop(context, false); // back to product details
+                Navigator.pop(context);
+                Navigator.pop(context, false);
               },
               child: const Text('Go Back'),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
-                _accept(); // retry
+                _accept();
               },
               child: const Text('Retry'),
             ),

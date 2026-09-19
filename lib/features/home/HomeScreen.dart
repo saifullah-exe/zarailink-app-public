@@ -6,6 +6,7 @@ import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
 import 'package:zarailink_app/features/marketplace/services/listing_services.dart';
+import 'package:zarailink_app/features/marketplace/screens/MarketPlacePage.dart';
 import '../../../core/theme/app_theme.dart';
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -98,34 +99,58 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Row(
           children: [
-            CircleAvatar(
-              radius: 20.r,
-              backgroundColor: _border,
-              child: Icon(Icons.person, color: _textGrey),
+            Container(
+              padding: EdgeInsets.all(2.w),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: _green.withOpacity(0.3), width: 2),
+              ),
+              child: CircleAvatar(
+                radius: 22.r,
+                backgroundColor: AppColors.matGreenaccent100 ?? Colors.green.shade50,
+                child: Icon(Icons.person, color: _green, size: 24.sp),
+              ),
             ),
             SizedBox(width: 12.w),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Assalam o Alaikum,',
+                  'Welcome back,',
                   style: TextStyle(
-                    fontSize: 12.sp,
+                    fontSize: 13.sp,
                     color: _textGrey,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 Text(
-                  _userName.isNotEmpty ? _userName : '...',
+                  _userName.isNotEmpty ? _userName : 'Farmer',
                   style: TextStyle(
-                    fontSize: 18.sp,
-                    color: _green,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 20.sp,
+                    color: _textDark,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
                   ),
                 ),
               ],
             ),
           ],
+        ),
+        Container(
+          padding: EdgeInsets.all(10.w),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+            border: Border.all(color: _border.withOpacity(0.5)),
+          ),
+          child: Icon(Icons.notifications_none_rounded, color: _textDark, size: 22.sp),
         ),
       ],
     );
@@ -138,8 +163,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
-        color: _green,
+        gradient: LinearGradient(
+          colors: [AppColors.pineGreen, AppColors.forestGreen],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(16.r),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.pineGreen.withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,10 +287,11 @@ class _HomeScreenState extends State<HomeScreen> {
   // ─────────────────────────────────────────────
   Widget _buildAlertBanner() {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
       decoration: BoxDecoration(
         color: _alertBg,
-        borderRadius: BorderRadius.circular(8.r),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: _alertText.withOpacity(0.2), width: 1),
       ),
       child: Row(
         children: [
@@ -331,6 +368,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+            _buildActionItem(
+              'Market',
+              Icons.storefront_outlined,
+              AppColors.platinum,
+              _textDark,
+                  () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => Marketplacepage()),
+                );
+              },
+            ),
 
           ],
         ),
@@ -351,22 +400,31 @@ class _HomeScreenState extends State<HomeScreen> {
         width: 72.w,
         child: Column(
           children: [
-            Container(
-              height: 60.w,
-              width: 60.w,
-              decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(color: _border),
+              Container(
+                height: 60.w,
+                width: 60.w,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16.r),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.matBlack.withOpacity(0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                  border: Border.all(color: _border.withOpacity(0.5)),
+                ),
+                child: Center(
+                  child: Icon(icon, color: iconColor, size: 28.sp),
+                ),
               ),
-              child: Icon(icon, color: iconColor, size: 28.sp),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11.sp,
+              SizedBox(height: 8.h),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.sp,
                 color: _textDark,
                 fontWeight: FontWeight.w500,
                 height: 1.2,
@@ -668,97 +726,162 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ─────────────────────────────────────────────
-  // Market Snapshot
+  // Market Insights
   // ─────────────────────────────────────────────
   Widget _buildMarketSnapshot() {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppColors.ivory,
-        borderRadius: BorderRadius.circular(16.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.trending_up, color: _textDark, size: 20.sp),
-              SizedBox(width: 8.w),
-              Text(
-                'Market Snapshot',
-                style: TextStyle(
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(8.w),
+                  decoration: BoxDecoration(
+                    color: AppColors.green50,
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Icon(Icons.insights_rounded, color: _green, size: 20.sp),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: 16.h),
-          Row(
-            children: [
-              Expanded(
-                child: _buildMarketCard('Wheat (100kg)', 'Rs. 4,200', true, '2%'),
-              ),
-              SizedBox(width: 12.w),
-              Expanded(
-                child: _buildMarketCard('Rice (100kg)', 'Rs. 8,500', false, null),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMarketCard(String title, String price, bool isUp, String? percentage) {
-    return Container(
-      padding: EdgeInsets.all(12.w),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12.sp,
-              color: _textGrey,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: 8.h),
-          Row(
-            children: [
-              Text(
-                price,
-                style: TextStyle(
-                  fontSize: 16.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
-              ),
-              SizedBox(width: 4.w),
-              if (isUp)
-                Icon(Icons.arrow_upward, color: AppColors.successColor, size: 14.sp)
-              else
-                Icon(Icons.arrow_downward, color: AppColors.errorColor, size: 14.sp),
-              if (percentage != null)
+                SizedBox(width: 12.w),
                 Text(
-                  percentage,
+                  'Market Insights',
                   style: TextStyle(
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.successColor,
+                    fontSize: 18.sp,
+                    fontWeight: FontWeight.w700,
+                    color: _textDark,
                   ),
                 ),
+              ],
+            ),
+            Text(
+              'See All',
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+                color: _green,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 16.h),
+        SizedBox(
+          height: 140.h,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            children: [
+              _buildEnhancedMarketCard('Wheat', 'Rs. 4,200', '+2.5%', true, 'maund', Icons.grass),
+              SizedBox(width: 16.w),
+              _buildEnhancedMarketCard('Rice (Basmati)', 'Rs. 8,500', '-1.2%', false, 'maund', Icons.eco),
+              SizedBox(width: 16.w),
+              _buildEnhancedMarketCard('Cotton', 'Rs. 9,000', '+5.0%', true, 'maund', Icons.cloud),
+              SizedBox(width: 16.w),
+              _buildEnhancedMarketCard('Sugarcane', 'Rs. 450', '+0.5%', true, '40kg', Icons.spa),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEnhancedMarketCard(String title, String price, String trend, bool isUp, String unit, IconData icon) {
+    return Container(
+      width: 160.w,
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16.r),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+        border: Border.all(color: _border, width: 0.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: EdgeInsets.all(8.w),
+                decoration: BoxDecoration(
+                  color: AppColors.floralWhite,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: AppColors.soilBrown, size: 16.sp),
+              ),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
+                decoration: BoxDecoration(
+                  color: isUp ? AppColors.matGreenaccent100.withValues(alpha: 0.3) : AppColors.red50,
+                  borderRadius: BorderRadius.circular(20.r),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      isUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                      color: isUp ? AppColors.green800 : AppColors.red800,
+                      size: 12.sp,
+                    ),
+                    SizedBox(width: 2.w),
+                    Text(
+                      trend,
+                      style: TextStyle(
+                        fontSize: 10.sp,
+                        fontWeight: FontWeight.w700,
+                        color: isUp ? AppColors.green800 : AppColors.red800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  color: _textGrey,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              SizedBox(height: 4.h),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    price,
+                    style: TextStyle(
+                      fontSize: 18.sp,
+                      fontWeight: FontWeight.w700,
+                      color: _textDark,
+                    ),
+                  ),
+                  Text(
+                    ' / $unit',
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.w500,
+                      color: _textGrey,
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ],
       ),
     );
   }
-
 }

@@ -3,24 +3,24 @@ class ApiConstants {
   static const String baseUrl = 'http://localhost:8000';
   static const String apiV1 = '$baseUrl/api/v1';
 
-  // Auth
+
   static const String login = '$apiV1/auth/login';
   static const String register = '$apiV1/auth/register';
   static const String verifyOtp = '$apiV1/auth/verify-otp';
   static const String refresh = '$apiV1/auth/refresh';
 
-  // User Profile
+
   static const String usersMe = '$apiV1/users/me';
   static const String farmPlots = '$apiV1/users/me/farm-plots';
 
-  // Disease Detection
+
   static const String diseaseDetect = '$apiV1/disease/detect';
   static const String diseaseHistory = '$apiV1/disease/history';
 
-  // Farms (stub)
+
   static const String farms = '$apiV1/farms';
 
-  // Crops (stub)
+  // Crop
   static const String crops = '$apiV1/crops';
 
   // Listings

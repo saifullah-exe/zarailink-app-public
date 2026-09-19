@@ -6,15 +6,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
-import 'package:zarailink_app/features/auth/screens/otp_verification_screen.dart';
+
 import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 import 'buyer_signup_screen.dart';
-
-// ============================================================
-// Buyer Login Screen
-// Phone + Password → instant login (skip OTP) if correct.
-// "Don't have an account?" → BuyerSignupScreen
-// ============================================================
 
 class BuyerLoginScreen extends ConsumerStatefulWidget {
   const BuyerLoginScreen({super.key});
@@ -26,9 +20,9 @@ class BuyerLoginScreen extends ConsumerStatefulWidget {
 class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
     with SingleTickerProviderStateMixin {
   final _phoneCtrl = TextEditingController();
-  final _passCtrl  = TextEditingController();
+  final _passCtrl = TextEditingController();
   final _phoneFocus = FocusNode();
-  final _passFocus  = FocusNode();
+  final _passFocus = FocusNode();
 
   late AnimationController _anim;
   late Animation<double> _fade;
@@ -42,15 +36,21 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
   @override
   void initState() {
     super.initState();
-    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-    ));
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+      ),
+    );
     _anim = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 450));
-    _fade  = CurvedAnimation(parent: _anim, curve: Curves.easeOut);
-    _slide = Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _anim, curve: Curves.easeOut));
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+    _fade = CurvedAnimation(parent: _anim, curve: Curves.easeOut);
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.06),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _anim, curve: Curves.easeOut));
     _anim.forward();
     _phoneCtrl.addListener(() => setState(() {}));
     _passCtrl.addListener(() => setState(() {}));
@@ -68,7 +68,11 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
 
   Future<void> _onLogin() async {
     if (!_canLogin) return;
-    final phone = '+92${_phoneCtrl.text.trim().replaceAll(' ', '')}';
+    String digits = _phoneCtrl.text.trim().replaceAll(' ', '');
+    if (digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    final phone = '0$digits';
     await ref
         .read(authProvider.notifier)
         .loginWithPassword(phone, _passCtrl.text.trim());
@@ -76,9 +80,9 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final authState  = ref.watch(authProvider);
+    final authState = ref.watch(authProvider);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final safePad    = MediaQuery.of(context).padding.bottom;
+    final safePad = MediaQuery.of(context).padding.bottom;
 
     // ── Password correct → go straight to buyer dashboard
     ref.listen<AuthState>(authProvider, (prev, next) {
@@ -91,22 +95,16 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
       );
     });
 
-    // ── OTP sent (wrong/no password fall-back) → OTP screen
-    ref.listen<AuthState>(authProvider, (prev, next) {
-      if (!next.isOtpSent) return;
-      ref.read(authProvider.notifier).resetOtpSent();
-      Navigator.push(
-          context, MaterialPageRoute(builder: (_) => const OtpVerificationScreen()));
-    });
-
     // ── Error snackbar
     ref.listen<AuthState>(authProvider, (prev, next) {
       if (next.error == null || next.error == prev?.error) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(next.error!),
-        backgroundColor: Colors.red.shade800,
-        behavior: SnackBarBehavior.floating,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(next.error!),
+          backgroundColor: Colors.red.shade800,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       ref.read(authProvider.notifier).clearError();
     });
 
@@ -126,21 +124,33 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                   child: Row(
                     children: [
                       IconButton(
-                        icon: Icon(Icons.arrow_back_rounded,
-                            size: 22.sp, color: AppColors.textPrimary),
+                        icon: Icon(
+                          Icons.arrow_back_rounded,
+                          size: 22.sp,
+                          color: AppColors.textPrimary,
+                        ),
                         onPressed: () => Navigator.pop(context),
                       ),
                       const Spacer(),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.eco_rounded,
-                            size: 18.sp, color: AppColors.deepGreen),
-                        SizedBox(width: 4.w),
-                        Text('ZaraiLink',
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.eco_rounded,
+                            size: 18.sp,
+                            color: AppColors.deepGreen,
+                          ),
+                          SizedBox(width: 4.w),
+                          Text(
+                            'ZaraiLink',
                             style: GoogleFonts.inter(
-                                fontSize: 15.sp,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.deepGreen)),
-                      ]),
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.deepGreen,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -154,27 +164,38 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                       children: [
                         // Icon
                         Container(
-                          width: 72.w, height: 72.w,
+                          width: 72.w,
+                          height: 72.w,
                           decoration: BoxDecoration(
-                              color: AppColors.mintCream,
-                              shape: BoxShape.circle),
-                          child: Icon(Icons.shopping_cart_outlined,
-                              size: 34.sp, color: AppColors.pineGreen),
+                            color: AppColors.mintCream,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.shopping_cart_outlined,
+                            size: 34.sp,
+                            color: AppColors.pineGreen,
+                          ),
                         ),
                         SizedBox(height: 20.h),
 
-                        Text('Buyer Login',
-                            style: GoogleFonts.inter(
-                                fontSize: 26.sp,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primaryDark)),
+                        Text(
+                          'Buyer Login',
+                          style: GoogleFonts.inter(
+                            fontSize: 26.sp,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
                         SizedBox(height: 8.h),
-                        Text('Sign in to browse and purchase fresh produce',
-                            style: GoogleFonts.inter(
-                                fontSize: 13.sp,
-                                color: AppColors.textSecondary,
-                                height: 1.5),
-                            textAlign: TextAlign.center),
+                        Text(
+                          'Sign in to browse and purchase fresh produce',
+                          style: GoogleFonts.inter(
+                            fontSize: 13.sp,
+                            color: AppColors.textSecondary,
+                            height: 1.5,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
 
                         SizedBox(height: 32.h),
 
@@ -195,7 +216,9 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                             focusNode: _passFocus,
                             obscureText: _obscure,
                             style: GoogleFonts.inter(
-                                fontSize: 15.sp, color: AppColors.textPrimary),
+                              fontSize: 15.sp,
+                              color: AppColors.textPrimary,
+                            ),
                             decoration: _inputDeco(
                               hint: 'Enter your password',
                               prefix: Icons.lock_outline_rounded,
@@ -234,25 +257,37 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                                 disabledForegroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10.r)),
+                                  borderRadius: BorderRadius.circular(10.r),
+                                ),
                                 padding: EdgeInsets.zero,
                               ),
                               child: authState.isLoading
                                   ? SizedBox(
-                                      width: 24.sp, height: 24.sp,
+                                      width: 24.sp,
+                                      height: 24.sp,
                                       child: const CircularProgressIndicator(
-                                          color: Colors.white, strokeWidth: 2.5))
+                                        color: Colors.white,
+                                        strokeWidth: 2.5,
+                                      ),
+                                    )
                                   : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        Text('Login',
-                                            style: GoogleFonts.inter(
-                                                fontSize: 15.sp,
-                                                fontWeight: FontWeight.w600,
-                                                color: Colors.white)),
+                                        Text(
+                                          'Login',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 15.sp,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white,
+                                          ),
+                                        ),
                                         SizedBox(width: 8.w),
-                                        Icon(Icons.arrow_forward_rounded,
-                                            size: 18.sp, color: Colors.white),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 18.sp,
+                                          color: Colors.white,
+                                        ),
                                       ],
                                     ),
                             ),
@@ -262,27 +297,36 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                         SizedBox(height: 20.h),
 
                         // ── Sign up link
-                        Row(mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                          Text("Don't have an account? ",
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              "Don't have an account? ",
                               style: GoogleFonts.inter(
-                                  fontSize: 13.sp,
-                                  color: AppColors.textSecondary)),
-                          GestureDetector(
-                            onTap: () => Navigator.pushReplacement(
+                                fontSize: 13.sp,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                    builder: (_) =>
-                                        const BuyerSignupScreen())),
-                            child: Text('Create Account',
+                                  builder: (_) => const BuyerSignupScreen(),
+                                ),
+                              ),
+                              child: Text(
+                                'Create Account',
                                 style: GoogleFonts.inter(
-                                    fontSize: 13.sp,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryDark,
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: AppColors.primaryDark)),
-                          ),
-                        ]),
+                                  fontSize: 13.sp,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryDark,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: AppColors.primaryDark,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -301,96 +345,108 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
   // ── Helpers ────────────────────────────────────────────────
 
   Widget _fieldLabel(String text) => Align(
-        alignment: Alignment.centerLeft,
-        child: Text(text,
-            style: GoogleFonts.inter(
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary)),
-      );
+    alignment: Alignment.centerLeft,
+    child: Text(
+      text,
+      style: GoogleFonts.inter(
+        fontSize: 14.sp,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textPrimary,
+      ),
+    ),
+  );
 
   Widget _phoneRow() {
-    return Row(children: [
-      // Country code
-      Container(
-        height: 52.h,
-        padding: EdgeInsets.symmetric(horizontal: 12.w),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceColor,
-          borderRadius: BorderRadius.circular(10.r),
-          border: Border.all(color: AppColors.dividerColor),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('🇵🇰', style: TextStyle(fontSize: 20.sp)),
-          SizedBox(width: 6.w),
-          Text('+92',
-              style: GoogleFonts.inter(
+    return Row(
+      children: [
+        // Country code
+        Container(
+          height: 52.h,
+          padding: EdgeInsets.symmetric(horizontal: 12.w),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceColor,
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(color: AppColors.dividerColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('🇵🇰', style: TextStyle(fontSize: 20.sp)),
+              SizedBox(width: 6.w),
+              Text(
+                '+92',
+                style: GoogleFonts.inter(
                   fontSize: 15.sp,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary)),
-          SizedBox(width: 4.w),
-          Icon(Icons.keyboard_arrow_down_rounded,
-              size: 18.sp, color: AppColors.textSecondary),
-        ]),
-      ),
-      SizedBox(width: 10.w),
-      Expanded(
-        child: SizedBox(
-          height: 52.h,
-          child: TextField(
-            controller: _phoneCtrl,
-            focusNode: _phoneFocus,
-            keyboardType: TextInputType.phone,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              _PhoneFmt(),
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              SizedBox(width: 4.w),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18.sp,
+                color: AppColors.textSecondary,
+              ),
             ],
-            style: GoogleFonts.inter(
-                fontSize: 15.sp,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textPrimary),
-            decoration: _inputDeco(hint: '300 1234567'),
           ),
         ),
-      ),
-    ]);
+        SizedBox(width: 10.w),
+        Expanded(
+          child: SizedBox(
+            height: 52.h,
+            child: TextField(
+              controller: _phoneCtrl,
+              focusNode: _phoneFocus,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                _PhoneFmt(),
+              ],
+              style: GoogleFonts.inter(
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+              decoration: _inputDeco(hint: '300 1234567'),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   InputDecoration _inputDeco({
     required String hint,
     IconData? prefix,
     Widget? suffix,
-  }) =>
-      InputDecoration(
-        hintText: hint,
-        hintStyle:
-            GoogleFonts.inter(fontSize: 14.sp, color: AppColors.textHint),
-        prefixIcon: prefix != null
-            ? Icon(prefix, size: 18.sp, color: AppColors.textSecondary)
-            : null,
-        suffixIcon: suffix,
-        filled: true,
-        fillColor: AppColors.surfaceColor,
-        contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 0),
-        border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10.r),
-            borderSide:
-                const BorderSide(color: AppColors.dividerColor, width: 1)),
-        enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10.r),
-            borderSide:
-                const BorderSide(color: AppColors.dividerColor, width: 1)),
-        focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10.r),
-            borderSide:
-                const BorderSide(color: AppColors.primaryDark, width: 1.5)),
-      );
+  }) => InputDecoration(
+    hintText: hint,
+    hintStyle: GoogleFonts.inter(fontSize: 14.sp, color: AppColors.textHint),
+    prefixIcon: prefix != null
+        ? Icon(prefix, size: 18.sp, color: AppColors.textSecondary)
+        : null,
+    suffixIcon: suffix,
+    filled: true,
+    fillColor: AppColors.surfaceColor,
+    contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 0),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10.r),
+      borderSide: const BorderSide(color: AppColors.dividerColor, width: 1),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10.r),
+      borderSide: const BorderSide(color: AppColors.dividerColor, width: 1),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10.r),
+      borderSide: const BorderSide(color: AppColors.primaryDark, width: 1.5),
+    ),
+  );
 }
 
 class _PhoneFmt extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(
-      TextEditingValue o, TextEditingValue n) {
+  TextEditingValue formatEditUpdate(TextEditingValue o, TextEditingValue n) {
     final d = n.text.replaceAll(' ', '');
     if (d.isEmpty) return n.copyWith(text: '');
     final buf = StringBuffer();
@@ -400,6 +456,8 @@ class _PhoneFmt extends TextInputFormatter {
     }
     final f = buf.toString();
     return n.copyWith(
-        text: f, selection: TextSelection.collapsed(offset: f.length));
+      text: f,
+      selection: TextSelection.collapsed(offset: f.length),
+    );
   }
 }

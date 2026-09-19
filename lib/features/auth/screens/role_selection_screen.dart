@@ -6,7 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/providers/auth_provider.dart';
 import 'package:zarailink_app/features/auth/screens/buyer_login_screen.dart';
-import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
+import 'package:zarailink_app/features/auth/screens/farmer_login_screen.dart';
 
 // ============================================================
 // Screen 1.1c — Role Selection (Farmer or Buyer)
@@ -60,10 +60,10 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
         MaterialPageRoute(builder: (_) => const BuyerLoginScreen()),
       );
     } else {
-      // Farmers use OTP-only flow
+      // Farmers use OTP-only flow, start at Login screen
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
+        MaterialPageRoute(builder: (_) => const FarmerLoginScreen()),
       );
     }
   }

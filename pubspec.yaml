@@ -51,12 +51,16 @@ dependencies:
 
   # Location
   geolocator: ^12.0.0
+  geocoding: ^3.0.0
+  tflite_flutter: ^0.12.1
+  image: ^4.9.1
 
   # Cloudinary
   cloudinary_flutter: ^1.1.0
 
   # HTTP
   http: ^1.2.1
+  http_parser: ^4.0.0
 
   # Environment variables
   flutter_dotenv: ^5.1.0
@@ -91,6 +95,7 @@ flutter:
   assets:
     - assets/images/
     - assets/fonts/
+    - assets/models/
     - .env
 
   # An image asset can refer to one or more resolution-specific "variants", see
