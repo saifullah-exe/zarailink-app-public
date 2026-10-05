@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZaraiLink voice recording</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 680px; margin: 20px auto; padding: 0 16px; background: #f6f7f2; color: #1e3a2b; }
+  h1 { font-size: 20px; } label { font-size: 14px; display: block; margin: 8px 0 4px; }
+  input, select { font-size: 16px; padding: 8px; width: 100%; box-sizing: border-box; border: 1px solid #c9d8cc; border-radius: 8px; }
+  .row { display: flex; gap: 12px; } .row > div { flex: 1; }
+  .phrase { direction: rtl; font-size: 30px; line-height: 1.8; background: #fff; border-radius: 12px; padding: 20px; margin: 16px 0 8px; min-height: 60px; text-align: center; }
+  .meta { color: #5a665e; font-size: 13px; }
+  button { font-size: 17px; padding: 12px 18px; border: 0; border-radius: 10px; background: #2f6b3a; color: #fff; cursor: pointer; }
+  button.rec { background: #b3261e; } button.alt { background: #e9efe4; color: #1e3a2b; } button:disabled { opacity: .45; }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  .note { background: #fff8e6; border: 1px solid #e8b54a; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+  audio { width: 100%; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Record the ZaraiLink voice test set</h1>
+<p class="note">Ask each person for consent first and tell them what the recordings are for (testing and improving ZaraiLink's speech recognition). Use a speaker code, not a name. Recordings stay on this computer in <code>voice_eval/recordings/</code>.</p>
+
+<div class="row">
+  <div><label for="speaker">Speaker code (e.g. spk01)</label><input id="speaker" value="spk01" pattern="[A-Za-z0-9-]{1,32}"></div>
+  <div><label for="condition">Where</label>
+    <select id="condition"><option value="quiet">quiet room</option><option value="field">outside / noisy</option></select></div>
+</div>
+<p class="meta">Read each sentence naturally, the way you would speak to the app. Punjabi rows (pa): say them in Punjabi.</p>
+
+<div class="phrase" id="phrase">…</div>
+<p class="meta" id="meta"></p>
+
+<div class="bar">
+  <button id="rec">🎤 Record</button>
+  <button id="save" disabled>✓ Save &amp; next</button>
+  <button id="skip" class="alt">Skip</button>
+</div>
+<audio id="play" controls hidden></audio>
+<p class="meta" id="status"></p>
+
+<script>
+const $ = id => document.getElementById(id);
+let phrases = [], index = 0, recorder, chunks = [], blob = null, timer;
+
+async function load() {
+  const q = new URLSearchParams({ speaker: $('speaker').value, condition: $('condition').value });
+  const r = await fetch('/api/v1/eval/phrases?' + q);
+  if (!r.ok) { $('phrase').textContent = 'Could not load phrases: ' + (await r.json()).detail; return; }
+  phrases = await r.json();
+  index = phrases.findIndex(p => !p.done);
+  show();
+}
+
+function show() {
+  blob = null; $('save').disabled = true; $('play').hidden = true;
+  const done = phrases.filter(p => p.done).length;
+  if (index < 0 || index >= phrases.length) {
+    $('phrase').textContent = done === phrases.length ? '✓ All phrases recorded for this speaker and place. Thank you!' : 'End of list — skipped phrases are still open.';
+    $('meta').textContent = `${done} / ${phrases.length} recorded`;
+    return;
+  }
+  const p = phrases[index];
+  $('phrase').textContent = p.text;
+  $('meta').textContent = `${p.id} · ${p.lang === 'pa' ? 'Punjabi' : 'Urdu'} · ${done} / ${phrases.length} recorded`;
+}
+
+$('rec').onclick = async () => {
+  if (recorder && recorder.state === 'recording') return recorder.stop();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { $('status').textContent = 'Microphone blocked: ' + e.message; return; }
+  chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    clearTimeout(timer);
+    stream.getTracks().forEach(t => t.stop());
+    blob = new Blob(chunks, { type: recorder.mimeType });
+    $('play').src = URL.createObjectURL(blob); $('play').hidden = false;
+    $('rec').textContent = '🎤 Record again'; $('rec').className = '';
+    $('save').disabled = false;
+  };
+  recorder.start();
+  $('rec').textContent = '⏹ Stop'; $('rec').className = 'rec';
+  timer = setTimeout(() => recorder.state === 'recording' && recorder.stop(), 12000);
+};
+
+$('save').onclick = async () => {
+  if (!blob) return;
+  $('save').disabled = true; $('status').textContent = 'Saving…';
+  const fd = new FormData();
+  fd.append('audio', blob, 'clip.webm');
+  fd.append('id', phrases[index].id);
+  fd.append('speaker', $('speaker').value.trim());
+  fd.append('condition', $('condition').value);
+  const r = await fetch('/api/v1/eval/recording', { method: 'POST', body: fd });
+  const j = await r.json();
+  if (!r.ok) { $('status').textContent = 'Not saved: ' + j.detail; $('save').disabled = false; return; }
+  $('status').textContent = `Saved ${j.saved} (${j.seconds} s)`;
+  phrases[index].done = true;
+  next();
+};
+
+function next() {
+  const after = phrases.findIndex((p, i) => i > index && !p.done);
+  index = after >= 0 ? after : phrases.findIndex(p => !p.done);
+  $('rec').textContent = '🎤 Record';
+  show();
+}
+
+$('skip').onclick = () => { index = phrases.findIndex((p, i) => i > index && !p.done); show(); };
+$('speaker').onchange = load;
+$('condition').onchange = load;
+load();
+</script>
+</body>
+</html>

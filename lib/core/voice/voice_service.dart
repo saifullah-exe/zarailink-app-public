@@ -32,7 +32,7 @@ class MockVoiceService implements VoiceService {
   Future<File?> speak(String text, {String lang = 'ur'}) async => null;
 }
 
-/// Talks to voice_server (see D:/FYP/voice_server/README.md).
+/// Talks to voice_server (see voice_server/README.md in this repo).
 class HttpVoiceService implements VoiceService {
   static const _timeout = Duration(seconds: 15);
   final String baseUrl;

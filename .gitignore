@@ -82,3 +82,9 @@ app.*.map.json
 voice_eval/synthetic/
 # real speaker recordings: personal data, keep out of git
 voice_eval/recordings/
+# voice server: environments, downloaded models and logs stay local
+voice_server/.venv/
+voice_server/.venv-parler/
+voice_server/models/
+voice_server/*.log
+voice_server/__pycache__/
