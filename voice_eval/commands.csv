@@ -1,0 +1,58 @@
+id,lang,category,expected_intent,text
+n01,ur,nav,soil,مٹی کا تجزیہ کھولو
+n02,ur,nav,soil,زمین کی جانچ کرنی ہے
+n03,ur,nav,disease,بیماری کی پہچان کھولو
+n04,ur,nav,disease,میری گندم کے پتوں پر بھورے دھبے ہیں
+n05,ur,nav,disease,گندم کو پیلی کنگی لگ گئی ہے
+n06,ur,nav,marketplace,منڈی کھولو
+n07,ur,nav,marketplace,مجھے بازار دکھاؤ
+n08,ur,nav,marketplace,اپنی فصل بیچنے کے لیے منڈی میں جانا ہے
+n09,ur,nav,crop,میری فصلوں کا صفحہ کھولو
+n10,ur,nav,insights,آج گندم کا ریٹ کیا ہے
+n11,ur,nav,insights,آلو کی قیمتیں دکھاؤ
+n12,ur,nav,insights,چاول کا بھاؤ بتاؤ
+n13,ur,nav,home,ہوم پر جاؤ
+n14,ur,nav,profile,میری پروفائل کھولو
+n15,ur,nav,aiHelp,مجھے مدد چاہیے
+n16,ur,nav,aiHelp,اے آئی سے سوال پوچھنا ہے
+n17,ur,nav,none,پیچھے جاؤ
+n18,ur,nav,none,السلام علیکم
+p01,pa,nav,soil,مٹی دی جانچ کرو
+p02,pa,nav,soil,زمین دا حال دسو
+p03,pa,nav,disease,بیماری دی پہچان کھولو
+p04,pa,nav,disease,میری کنک نوں پیلی کنگی لگ گئی اے
+p05,pa,nav,marketplace,منڈی کھول دیو
+p06,pa,nav,marketplace,مینوں بازار ویکھݨا اے
+p07,pa,nav,crop,میریاں فصلاں ویکھاؤ
+p08,pa,nav,insights,اج کنک دا ریٹ کی اے
+p09,pa,nav,insights,آلواں دا بھاء دسو
+p10,pa,nav,home,ہوم تے جاؤ
+p11,pa,nav,profile,میرا پروفائل کھولو
+p12,pa,nav,aiHelp,مینوں مدد چاہیدی اے
+p13,pa,nav,none,واپس جاؤ
+m01,ur,mandate,na,میری کم از کم قیمت تین ہزار روپے فی من ہے
+m02,ur,mandate,na,گندم کی پچاس من فروخت کرنی ہے
+m03,ur,mandate,na,ترجیحی قیمت تین ہزار دو سو روپے رکھو
+m04,ur,mandate,na,ڈیڈ لائن پانچ دن ہے
+m05,ur,mandate,na,بیس من سے کم کا آرڈر قبول نہیں
+m06,ur,mandate,na,خریدار کا سکور کم از کم چار ہو
+m07,ur,mandate,na,آفر قبول کرو
+m08,ur,mandate,na,یہ آفر مسترد کر دو
+m09,ur,mandate,na,کاؤنٹر آفر پچیس سو روپے فی من
+m10,ur,mandate,na,دو ایکڑ کی مکئی کاشت ہوئی ہے
+m11,pa,mandate,na,میری گھٹ توں گھٹ قیمت تِن ہزار روپئے فی من اے
+m12,pa,mandate,na,پنجاہ من کنک ویچݨی اے
+m13,pa,mandate,na,ترجیحی قیمت تِن ہزار دو سو رکھو
+m14,pa,mandate,na,آخری تاریخ پنج دن اے
+m15,pa,mandate,na,ویہہ من توں گھٹ دا آرڈر منظور نہیں
+m16,pa,mandate,na,ایہہ آفر منظور کرو
+m17,pa,mandate,na,ایہہ آفر نہ منو
+m18,pa,mandate,na,کاؤنٹر آفر پچیہاں سو روپئے فی من
+a01,ur,advice,na,گندم کو پانی کب لگانا چاہیے
+a02,ur,advice,na,کھاد کتنی ڈالنی ہے
+a03,ur,advice,na,کپاس پر سنڈی کا حملہ ہو گیا ہے
+a04,ur,advice,na,اس ہفتے بارش ہو گی کیا
+a05,pa,advice,na,کنک نوں پانی کدوں لانا چاہیدا اے
+a06,pa,advice,na,کھاد کِنی پاؤݨی اے
+a07,pa,advice,na,کپاہ تے سنڈی دا حملہ ہو گیا اے
+a08,pa,advice,na,ایس ہفتے مینہ پوݨا اے کی

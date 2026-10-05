@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,7 +72,7 @@ class MarketPage extends State<Marketplacepage> {
         debugPrint('[ZaraiLink] Auto-role sync failed: $e');
         if (mounted) {
            ScaffoldMessenger.of(context).showSnackBar(
-             SnackBar(content: Text('Profile Sync Error: $e')),
+             SnackBar(content: Text('${context.tr('profile_sync_error')}: $e')),
            );
         }
       }
@@ -98,7 +99,7 @@ class MarketPage extends State<Marketplacepage> {
           children: [
             Padding(
               padding: const EdgeInsets.all(8.0),
-              child: Text('MarketPlace',
+              child: Text(context.tr('marketplace'),
                   style: TextStyle(fontSize: 18.sp, color: AppColors.textPrimary)),
             ),
             IconButton(
@@ -117,12 +118,12 @@ class MarketPage extends State<Marketplacepage> {
         unselectedItemColor: AppColors.gray700,
         type: BottomNavigationBarType.fixed,
         onTap: (index) => setState(() => _currentIndex = index),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.sell), label: 'Sell'),
+        items: [
+          BottomNavigationBarItem(icon: Icon(Icons.sell), label: context.tr('sell')),
           BottomNavigationBarItem(
-              icon: Icon(Icons.forum_outlined), label: 'Negotiate'),
+              icon: Icon(Icons.forum_outlined), label: context.tr('negotiate')),
           BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long), label: 'Orders'),
+              icon: Icon(Icons.receipt_long), label: context.tr('orders')),
         ],
       ),
     );

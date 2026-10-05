@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -33,7 +34,7 @@ class SellState extends ConsumerState<Sellscreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "My Listings",
+                    context.tr('my_listings'),
                     style: TextStyle(
                       fontSize: 28.sp,
                       fontWeight: FontWeight.w800,
@@ -69,7 +70,7 @@ class SellState extends ConsumerState<Sellscreen> {
                   },
                   icon: Icon(Icons.add, color: AppColors.matWhite, size: 20.sp),
                   label: Text(
-                    "Create New Listing",
+                    context.tr('create_new_listing'),
                     style: TextStyle(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.w700,
@@ -116,7 +117,7 @@ class SellState extends ConsumerState<Sellscreen> {
                                     ),
                                     SizedBox(height: 12.h),
                                     Text(
-                                      "No listings yet",
+                                      context.tr('no_listings'),
                                       style: TextStyle(
                                         fontSize: 18.sp,
                                         fontWeight: FontWeight.w700,
@@ -125,7 +126,7 @@ class SellState extends ConsumerState<Sellscreen> {
                                     ),
                                     SizedBox(height: 4.h),
                                     Text(
-                                      "Tap Create New Listing to get started.",
+                                      context.tr('no_listings_sell'),
                                       style: TextStyle(
                                         fontSize: 13.sp,
                                         color: AppColors.matGrey400,
@@ -183,7 +184,7 @@ class SellState extends ConsumerState<Sellscreen> {
                         SizedBox(height: 16.h),
                         TextButton(
                           onPressed: _refresh,
-                          child: const Text('Try Again'),
+                          child: Text(context.tr('try_again')),
                         ),
                       ],
                     ),
@@ -225,8 +226,8 @@ class _ListingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final displayName = listing.variety != null
-        ? '${listing.cropType} (${listing.variety})'
-        : listing.cropType;
+        ? '${context.trValue(listing.cropType)} (${listing.variety})'
+        : context.trValue(listing.cropType);
 
     final priceFormatted = listing.unitPricePkr
         .toStringAsFixed(0)
@@ -300,13 +301,13 @@ class _ListingCard extends StatelessWidget {
                     children: [
                       InfoChip(
                         icon: Icons.hourglass_empty_rounded,
-                        label:
-                            '${listing.quantityMaund.toStringAsFixed(0)} maunds',
+                        label: context.tr('qty_maunds',
+                            {'qty': listing.quantityMaund.toStringAsFixed(0)}),
                       ),
                       SizedBox(width: 16.w),
                       InfoChip(
                         icon: Icons.credit_card_rounded,
-                        label: 'Rs. $priceFormatted / maund',
+                        label: context.tr('price_per_maund', {'price': priceFormatted}),
                       ),
                     ],
                   ),
@@ -328,7 +329,7 @@ class _ListingCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20.r),
                           ),
                           child: Text(
-                            statusStyle.label,
+                            context.trValue(statusStyle.label),
                             style: TextStyle(
                               fontSize: 12.sp,
                               fontWeight: FontWeight.w600,
@@ -339,7 +340,7 @@ class _ListingCard extends StatelessWidget {
 
                         // Agent mode label
                         Text(
-                          agentLabel,
+                          context.trValue(agentLabel),
                           style: TextStyle(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.w600,

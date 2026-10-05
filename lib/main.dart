@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:zarailink_app/diseaseScan.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
+import 'core/l10n/app_strings.dart';
 import 'core/theme/app_theme.dart';
 
 
@@ -13,6 +14,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await dotenv.load(fileName: '.env');
+  await loadSavedLanguage();
 
   await Supabase.initialize(
     url: dotenv.env['SUPABASE_URL']!,
@@ -25,24 +27,29 @@ void main() async {
 
 
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locale = ref.watch(localeProvider);
+    currentLang = locale.languageCode;
     return ScreenUtilInit(
       minTextAdapt: true,
       designSize: Size(393, 873),
       splitScreenMode: true,
       builder: (context, child) {
         return MaterialApp(
+          locale: locale,
+          supportedLocales: const [Locale('ur'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: ThemeData(
             colorScheme: .fromSeed(seedColor: AppColors.matDeeppurple),
           ),
           home: child,
         );
       },
-      child: DiseaseScanScreen(),
+      child: const SplashScreen(),
     );
   }
 }

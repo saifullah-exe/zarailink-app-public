@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -179,7 +180,7 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                         SizedBox(height: 20.h),
 
                         Text(
-                          'Buyer Login',
+                          context.tr('buyer_login'),
                           style: GoogleFonts.inter(
                             fontSize: 26.sp,
                             fontWeight: FontWeight.w700,
@@ -188,7 +189,7 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                         ),
                         SizedBox(height: 8.h),
                         Text(
-                          'Sign in to browse and purchase fresh produce',
+                          context.tr('buyer_login_sub'),
                           style: GoogleFonts.inter(
                             fontSize: 13.sp,
                             color: AppColors.textSecondary,
@@ -200,14 +201,14 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                         SizedBox(height: 32.h),
 
                         // ── Phone
-                        _fieldLabel('Phone Number'),
+                        _fieldLabel(context.tr('phone_number')),
                         SizedBox(height: 8.h),
                         _phoneRow(),
 
                         SizedBox(height: 16.h),
 
                         // ── Password
-                        _fieldLabel('Password'),
+                        _fieldLabel(context.tr('password')),
                         SizedBox(height: 8.h),
                         SizedBox(
                           height: 52.h,
@@ -220,7 +221,7 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                               color: AppColors.textPrimary,
                             ),
                             decoration: _inputDeco(
-                              hint: 'Enter your password',
+                              hint: context.tr('enter_password'),
                               prefix: Icons.lock_outline_rounded,
                               suffix: IconButton(
                                 icon: Icon(
@@ -275,7 +276,7 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                                           MainAxisAlignment.center,
                                       children: [
                                         Text(
-                                          'Login',
+                                          context.tr('login'),
                                           style: GoogleFonts.inter(
                                             fontSize: 15.sp,
                                             fontWeight: FontWeight.w600,
@@ -315,7 +316,7 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                                 ),
                               ),
                               child: Text(
-                                'Create Account',
+                                context.tr('create_account'),
                                 style: GoogleFonts.inter(
                                   fontSize: 13.sp,
                                   fontWeight: FontWeight.w700,

@@ -107,6 +107,8 @@ class ThreadDetail {
   final String buyerName;
   final String farmerName;
   final String status;
+  /// Listing's own status (e.g. 'sold'); null if the API doesn't send it.
+  final String? listingStatus;
   final List<ThreadMessage> messages;
   final OfferDetail? activeOffer;
 
@@ -118,6 +120,7 @@ class ThreadDetail {
     required this.buyerName,
     required this.farmerName,
     required this.status,
+    this.listingStatus,
     required this.messages,
     this.activeOffer,
   });
@@ -130,6 +133,7 @@ class ThreadDetail {
         buyerName:   (j['buyer_name'] as String?) ?? 'Buyer',
         farmerName:  (j['farmer_name'] as String?) ?? 'Farmer',
         status:      j['status'] as String,
+        listingStatus: j['listing_status'] as String?,
         messages:    ((j['messages'] as List?) ?? [])
                          .map((m) => ThreadMessage.fromJson(m as Map<String, dynamic>))
                          .toList(),

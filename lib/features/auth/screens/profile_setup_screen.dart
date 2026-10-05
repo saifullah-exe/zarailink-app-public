@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -185,7 +186,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: const Text('Location detected successfully!'),
+                content: Text(context.tr('location_ok')),
                 backgroundColor: Colors.green.shade600,
                 behavior: SnackBarBehavior.floating,
               ),
@@ -284,7 +285,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Center(
-                          child: Text('Set Up Your Profile',
+                          child: Text(context.tr('setup_profile'),
                               style: GoogleFonts.inter(
                                   fontSize: 24.sp,
                                   fontWeight: FontWeight.w700,
@@ -294,7 +295,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                         SizedBox(height: 10.h),
                         Center(
                           child: Text(
-                            'Tell us a bit about yourself so we can\npersonalize your experience.',
+                            context.tr('tell_us'),
                             style: GoogleFonts.inter(
                                 fontSize: 14.sp,
                                 color: AppColors.textSecondary,
@@ -314,7 +315,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                         SizedBox(height: 28.h),
 
                         // Full Name
-                        Text('Full Name',
+                        Text(context.tr('full_name'),
                             style: GoogleFonts.inter(
                                 fontSize: 14.sp,
                                 fontWeight: FontWeight.w600,
@@ -326,7 +327,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                           style: GoogleFonts.inter(
                               fontSize: 15.sp, color: AppColors.textPrimary),
                           decoration: InputDecoration(
-                            hintText: 'e.g. Ahmad Khan',
+                            hintText: context.tr('name_hint'),
                             hintStyle: GoogleFonts.inter(
                                 fontSize: 15.sp, color: AppColors.textHint),
                           ),
@@ -335,7 +336,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                         SizedBox(height: 28.h),
 
                         // Location heading
-                        Text('Your Location',
+                        Text(context.tr('your_location'),
                             style: GoogleFonts.inter(
                                 fontSize: 20.sp,
                                 fontWeight: FontWeight.w700,
@@ -368,7 +369,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                                             color: Colors.white, strokeWidth: 2),
                                       ),
                                       SizedBox(width: 10.w),
-                                      Text('Detecting...',
+                                      Text(context.tr('detecting'),
                                           style: GoogleFonts.inter(
                                               fontSize: 15.sp,
                                               fontWeight: FontWeight.w600,
@@ -381,7 +382,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                                       Icon(Icons.my_location_rounded,
                                           size: 18.sp, color: Colors.white),
                                       SizedBox(width: 8.w),
-                                      Text('Detect My Location',
+                                      Text(context.tr('detect_location'),
                                           style: GoogleFonts.inter(
                                               fontSize: 15.sp,
                                               fontWeight: FontWeight.w600,
@@ -397,7 +398,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
 
                         // Province
                         _LocationDropdown(
-                          hint: 'Select Province',
+                          hint: context.tr('select_province'),
                           value: _province,
                           items: _pkData.keys.toList(),
                           onChanged: (v) => setState(() {
@@ -411,7 +412,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
 
                         // District
                         _LocationDropdown(
-                          hint: 'Select District',
+                          hint: context.tr('select_district'),
                           value: _district,
                           items: _province != null
                               ? _pkData[_province]!.keys.toList()
@@ -428,7 +429,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
 
                         // Tehsil
                         _LocationDropdown(
-                          hint: 'Select Tehsil',
+                          hint: context.tr('select_tehsil'),
                           value: _tehsil,
                           items: (_province != null && _district != null)
                               ? _pkData[_province]![_district]!
@@ -475,7 +476,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen>
                                 child: const CircularProgressIndicator(
                                     color: Colors.white, strokeWidth: 2.5),
                               )
-                            : Text('Next',
+                            : Text(context.tr('next'),
                                 style: GoogleFonts.inter(
                                     fontSize: 15.sp,
                                     fontWeight: FontWeight.w600,
@@ -574,7 +575,7 @@ class _PhotoPicker extends StatelessWidget {
             ),
           ),
           SizedBox(height: 8.h),
-          Text('Upload Photo (Optional)',
+          Text(context.tr('upload_photo'),
               style: GoogleFonts.inter(
                   fontSize: 13.sp, color: AppColors.textSecondary)),
         ],
@@ -615,7 +616,7 @@ class _OrDivider extends StatelessWidget {
         Expanded(child: Divider(color: AppColors.dividerColor, thickness: 1)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 12.w),
-          child: Text('OR SELECT MANUALLY',
+          child: Text(context.tr('or_manual'),
               style: GoogleFonts.inter(
                   fontSize: 11.sp,
                   fontWeight: FontWeight.w500,

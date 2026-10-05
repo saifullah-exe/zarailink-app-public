@@ -78,3 +78,7 @@ app.*.map.json
 **/linux/flutter/ephemeral/
 **/windows/flutter/ephemeral/
 **/windows/flutter/generated_plugin_registrant.cc
+# synthetic voice-eval audio (regenerate with voice_eval/make_synthetic.py)
+voice_eval/synthetic/
+# real speaker recordings: personal data, keep out of git
+voice_eval/recordings/

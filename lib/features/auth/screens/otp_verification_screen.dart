@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -332,7 +333,7 @@ class _OtpCard extends StatelessWidget {
           SizedBox(height: 18.h),
 
           Text(
-            'Verify Phone Number',
+            context.tr('verify_phone'),
             style: GoogleFonts.inter(
               fontSize: 20.sp,
               fontWeight: FontWeight.w700,
@@ -345,7 +346,7 @@ class _OtpCard extends StatelessWidget {
           SizedBox(height: 8.h),
 
           Text(
-            'We sent a 6-digit code to',
+            context.tr('otp_sent'),
             style: GoogleFonts.inter(
               fontSize: 13.sp,
               color: AppColors.textSecondary,
@@ -409,7 +410,7 @@ class _OtpCard extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Verify',
+                            context.tr('verify'),
                             style: GoogleFonts.inter(
                               fontSize: 15.sp,
                               fontWeight: FontWeight.w600,
@@ -443,7 +444,7 @@ class _OtpCard extends StatelessWidget {
                 ),
                 SizedBox(width: 5.w),
                 Text(
-                  'Resend code in ',
+                  context.tr('resend_in'),
                   style: GoogleFonts.inter(
                     fontSize: 13.sp,
                     color: AppColors.textSecondary,
@@ -468,7 +469,7 @@ class _OtpCard extends StatelessWidget {
           GestureDetector(
             onTap: onChangeNumber,
             child: Text(
-              'Change Phone Number',
+              context.tr('change_phone'),
               style: GoogleFonts.inter(
                 fontSize: 13.sp,
                 fontWeight: FontWeight.w600,

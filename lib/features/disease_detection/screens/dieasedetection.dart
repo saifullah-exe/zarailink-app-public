@@ -1,5 +1,7 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:zarailink_app/diseaseScan.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
@@ -45,7 +47,7 @@ class DiseaseState extends State<DiseaseDetection> {
     } catch (e) {
       debugPrint('Error picking image: $e');
       if (mounted) {
-        _showSnack('Could not pick image. Please try again.');
+        _showSnack(context.tr('pick_image_failed'));
       }
     }
   }
@@ -64,7 +66,7 @@ class DiseaseState extends State<DiseaseDetection> {
               padding: EdgeInsets.only(top: 16.h, bottom: 8.h),
               child: Center(
                 child: Text(
-                  'Select Image Source',
+                  context.tr('image_source'),
                   style: TextStyle(
                     fontSize: 18.sp,
                     fontWeight: FontWeight.w700,
@@ -76,7 +78,7 @@ class DiseaseState extends State<DiseaseDetection> {
             ListTile(
               leading: Icon(Icons.photo_camera, color: AppColors.forestGreen),
               title: Text(
-                'Take a Picture',
+                context.tr('take_picture'),
                 style: TextStyle(
                     fontWeight: FontWeight.w600, color: AppColors.almostBlack),
               ),
@@ -88,7 +90,7 @@ class DiseaseState extends State<DiseaseDetection> {
             ListTile(
               leading: Icon(Icons.photo_library, color: AppColors.forestGreen),
               title: Text(
-                'Open Gallery',
+                context.tr('open_gallery'),
                 style: TextStyle(
                     fontWeight: FontWeight.w600, color: AppColors.almostBlack),
               ),
@@ -132,7 +134,7 @@ class DiseaseState extends State<DiseaseDetection> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isDetecting = false);
-      _showSnack('Detection failed: ${e.toString()}');
+      _showSnack('${context.tr('detection_failed')}: $e');
     }
   }
 
@@ -164,7 +166,7 @@ class DiseaseState extends State<DiseaseDetection> {
             children: [
               // ── Header ──────────────────────────────────────────────
               Text(
-                'Crop Disease Detection',
+                context.tr('disease_title'),
                 style: TextStyle(
                   fontSize: 26.sp,
                   fontWeight: FontWeight.w800,
@@ -174,14 +176,21 @@ class DiseaseState extends State<DiseaseDetection> {
               ),
               SizedBox(height: 6.h),
               Text(
-                'Identify threats and protect your yield in seconds.',
+                context.tr('disease_sub'),
                 style: TextStyle(
                   fontSize: 14.sp,
                   color: AppColors.matGrey600,
                   height: 1.4,
                 ),
               ),
-              SizedBox(height: 24.h),
+              // On-device TFLite model (lib/diseaseScan.dart), SDS Module 4 FE-7
+              TextButton.icon(
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const DiseaseScanScreen())),
+                icon: const Icon(Icons.wifi_off_rounded),
+                label: Text(context.tr('offline_scan')),
+              ),
+              SizedBox(height: 16.h),
 
               // ── Crop Dropdown ────────────────────────────────────────
               _buildDropDown(),
@@ -199,7 +208,7 @@ class DiseaseState extends State<DiseaseDetection> {
 
               // ── How to take a good scan ───────────────────────────────
               Text(
-                'How to take a good scan',
+                context.tr('scan_tips'),
                 style: TextStyle(
                   fontSize: 18.sp,
                   fontWeight: FontWeight.w700,
@@ -210,11 +219,11 @@ class DiseaseState extends State<DiseaseDetection> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildInstructionCard(Icons.straighten, '15cm\nDistance'),
+                  _buildInstructionCard(Icons.straighten, context.tr('tip_distance')),
                   _buildInstructionCard(
-                      Icons.wb_sunny_outlined, 'Clear\nLighting'),
+                      Icons.wb_sunny_outlined, context.tr('tip_light')),
                   _buildInstructionCard(
-                      Icons.center_focus_weak, 'Center\nFocus'),
+                      Icons.center_focus_weak, context.tr('tip_center')),
                 ],
               ),
               SizedBox(height: 28.h),
@@ -224,7 +233,7 @@ class DiseaseState extends State<DiseaseDetection> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Recent Scans',
+                    context.tr('recent_scans'),
                     style: TextStyle(
                       fontSize: 18.sp,
                       fontWeight: FontWeight.w700,
@@ -232,7 +241,7 @@ class DiseaseState extends State<DiseaseDetection> {
                     ),
                   ),
                   Text(
-                    'View All',
+                    context.tr('view_all'),
                     style: TextStyle(
                       fontSize: 13.sp,
                       fontWeight: FontWeight.w600,
@@ -245,29 +254,29 @@ class DiseaseState extends State<DiseaseDetection> {
 
               _buildRecentScanCard(
                 imagePath: 'assets/images/wheatcrop.jpg',
-                title: 'Wheat',
+                title: context.trValue('Wheat'),
                 date: 'Oct 12',
-                diseaseText: 'Leaf Rust - 87%',
+                diseaseText: context.tr('demo_scan_rust'),
                 diseaseColor: AppColors.errorColor,
-                suggestionText: 'Immediate treatment recommended',
+                suggestionText: context.tr('demo_scan_rust_tip'),
                 suggestionIcon: Icons.info,
               ),
               _buildRecentScanCard(
                 imagePath: 'assets/images/tomato.jpg',
-                title: 'Tomato',
+                title: context.trValue('Tomato'),
                 date: 'Oct 10',
-                diseaseText: 'Healthy - 94%',
+                diseaseText: context.tr('demo_scan_healthy'),
                 diseaseColor: AppColors.almostBlack,
-                suggestionText: 'Optimal growth conditions',
+                suggestionText: context.tr('demo_scan_healthy_tip'),
                 suggestionIcon: Icons.check_circle,
               ),
               _buildRecentScanCard(
                 imagePath: 'assets/images/cotton.jpg',
-                title: 'Cotton',
+                title: context.trValue('Cotton'),
                 date: 'Oct 05',
-                diseaseText: 'Blight - 62%',
+                diseaseText: context.tr('demo_scan_blight'),
                 diseaseColor: const Color(0xFF8D6E63),
-                suggestionText: 'Monitor spread over next 48h',
+                suggestionText: context.tr('demo_scan_blight_tip'),
                 suggestionIcon: Icons.warning_rounded,
               ),
               SizedBox(height: 40.h),
@@ -325,7 +334,7 @@ class DiseaseState extends State<DiseaseDetection> {
             ),
             SizedBox(height: 32.h),
             Text(
-              'Analyzing your crop…',
+              context.tr('analyzing'),
               style: TextStyle(
                 fontSize: 20.sp,
                 fontWeight: FontWeight.w700,
@@ -334,7 +343,7 @@ class DiseaseState extends State<DiseaseDetection> {
             ),
             SizedBox(height: 10.h),
             Text(
-              'Our AI is scanning for diseases.\nThis may take a moment.',
+              context.tr('analyzing_sub'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14.sp,
@@ -382,11 +391,14 @@ class DiseaseState extends State<DiseaseDetection> {
             Icon(Icons.grass_outlined,
                 color: AppColors.matGrey500, size: 18.sp),
             SizedBox(width: 8.w),
-            Text(
-              'Select Crop Type',
-              style: TextStyle(
-                fontSize: 14.sp,
-                color: AppColors.matGrey500,
+            Flexible(
+              child: Text(
+                context.tr('select_crop_type'),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  color: AppColors.matGrey500,
+                ),
               ),
             ),
           ],
@@ -399,7 +411,7 @@ class DiseaseState extends State<DiseaseDetection> {
           return DropdownMenuItem<String>(
             value: crop,
             child: Text(
-              crop,
+              context.trValue(crop),
               style: TextStyle(
                 fontSize: 14.sp,
                 fontWeight: FontWeight.w500,
@@ -461,7 +473,7 @@ class DiseaseState extends State<DiseaseDetection> {
         ),
         SizedBox(height: 14.h),
         Text(
-          'Tap to Upload Crop Image',
+          context.tr('tap_upload_image'),
           style: TextStyle(
             fontSize: 15.sp,
             fontWeight: FontWeight.w600,
@@ -470,7 +482,7 @@ class DiseaseState extends State<DiseaseDetection> {
         ),
         SizedBox(height: 6.h),
         Text(
-          'Camera or Gallery',
+          context.tr('camera_or_gallery'),
           style: TextStyle(
             fontSize: 12.sp,
             color: AppColors.matGrey500,
@@ -548,7 +560,7 @@ class DiseaseState extends State<DiseaseDetection> {
                     color: AppColors.matWhite, size: 20.sp),
                 SizedBox(width: 10.w),
                 Text(
-                  'Detect Disease',
+                  context.tr('detect_disease'),
                   style: TextStyle(
                     fontSize: 16.sp,
                     fontWeight: FontWeight.w700,

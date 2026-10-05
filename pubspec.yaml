@@ -30,6 +30,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+
+  # Voice (SDS Module 11)
+  record: ^5.1.0
+  path_provider: ^2.1.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -67,6 +74,8 @@ dependencies:
 
   #for screen sizes adaptation
   flutter_screenutil: ^5.9.3
+  audioplayers: ^6.8.1
+  shared_preferences: ^2.5.5
 
 
 dev_dependencies:

@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,7 +95,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                       children: [
                         // Title
                         Text(
-                          'Welcome to ZaraiLink',
+                          context.tr('welcome_zl'),
                           style: GoogleFonts.inter(
                             fontSize: 26.sp,
                             fontWeight: FontWeight.w800,
@@ -106,7 +107,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                         SizedBox(height: 8.h),
 
                         Text(
-                          'How would you like to use ZaraiLink today?',
+                          context.tr('role_q'),
                           style: GoogleFonts.inter(
                             fontSize: 15.sp,
                             color: AppColors.textSecondary,
@@ -121,10 +122,10 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                           role: 'farmer',
                           selectedRole: ref.watch(authProvider).selectedRole,
                           emoji: '🌾',
-                          title: 'I am a Farmer',
+                          title: context.tr('i_farmer'),
                           description:
-                              'Sell your produce directly, manage your crops with precision tools, and also browse the marketplace as a buyer.',
-                          badge: 'Seller + Buyer Access',
+                              context.tr('farmer_desc'),
+                          badge: context.tr('seller_buyer_badge'),
                           onTap: () => ref.read(authProvider.notifier).selectRole('farmer'),
                         ),
 
@@ -135,9 +136,9 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                           role: 'buyer',
                           selectedRole: ref.watch(authProvider).selectedRole,
                           emoji: '🛒',
-                          title: 'I am a Buyer',
+                          title: context.tr('i_buyer'),
                           description:
-                              'Browse fresh harvests from local farms and purchase produce at competitive prices.',
+                              context.tr('buyer_desc'),
                           badge: null,
                           onTap: () => ref.read(authProvider.notifier).selectRole('buyer'),
                         ),
@@ -347,12 +348,14 @@ class _RoleCard extends StatelessWidget {
                               color: AppColors.primaryDark,
                             ),
                             SizedBox(width: 4.w),
-                            Text(
-                              badge!,
-                              style: GoogleFonts.inter(
-                                fontSize: 11.sp,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primaryDark,
+                            Flexible(
+                              child: Text(
+                                badge!,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryDark,
+                                ),
                               ),
                             ),
                           ],
@@ -423,7 +426,7 @@ class _InfoBanner extends StatelessWidget {
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
-              'You can change your role or add multiple profiles later in settings.',
+              context.tr('role_change_note'),
               style: GoogleFonts.inter(
                 fontSize: 13.sp,
                 color: const Color(0xFF92400E),
@@ -483,7 +486,7 @@ class _BottomCta extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      'Continue',
+                      context.tr('continue'),
                       style: GoogleFonts.inter(
                         fontSize: 15.sp,
                         fontWeight: FontWeight.w600,
@@ -511,9 +514,9 @@ class _BottomCta extends StatelessWidget {
                 height: 1.5,
               ),
               children: [
-                const TextSpan(text: 'By continuing, you agree to our '),
+                TextSpan(text: context.tr('terms_prefix')),
                 TextSpan(
-                  text: 'Terms of Service',
+                  text: context.tr('terms_service'),
                   style: GoogleFonts.inter(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,

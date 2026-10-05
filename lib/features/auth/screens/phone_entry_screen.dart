@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,7 +69,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
   Future<void> _onSendOtp() async {
     if (!_canProceed) return;
     final phone = '+92${_phoneController.text.trim().replaceAll(' ', '')}';
-    await ref.read(authProvider.notifier).requestOtp(phone);
+    await ref.read(authProvider.notifier).requestFarmerLoginOtp(phone);
   }
 
   @override
@@ -124,7 +125,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
-                          'Welcome, Farmer!',
+                          context.tr('welcome_farmer'),
                           style: GoogleFonts.inter(
                             fontSize: 28.sp,
                             fontWeight: FontWeight.w700,
@@ -137,7 +138,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                         SizedBox(height: 10.h),
 
                         Text(
-                          'Enter your phone number to receive a verification code.',
+                          context.tr('phone_entry_sub'),
                           style: GoogleFonts.inter(
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w400,
@@ -152,7 +153,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen>
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Phone Number',
+                            context.tr('phone_number'),
                             style: GoogleFonts.inter(
                               fontSize: 14.sp,
                               fontWeight: FontWeight.w600,
@@ -212,7 +213,7 @@ class _TopBar extends StatelessWidget {
                     size: 20.sp, color: AppColors.textPrimary),
                 SizedBox(width: 6.w),
                 Text(
-                  'Back',
+                  context.tr('back'),
                   style: GoogleFonts.inter(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w500,
@@ -400,7 +401,7 @@ class _BottomCta extends StatelessWidget {
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('Send OTP',
+                          Text(context.tr('send_otp'),
                               style: GoogleFonts.inter(
                                   fontSize: 15.sp,
                                   fontWeight: FontWeight.w600,
@@ -425,9 +426,9 @@ class _BottomCta extends StatelessWidget {
                   color: AppColors.textSecondary,
                   height: 1.5),
               children: [
-                const TextSpan(text: 'By continuing, you agree to our '),
+                TextSpan(text: context.tr('terms_prefix')),
                 TextSpan(
-                  text: 'Terms & Conditions',
+                  text: context.tr('terms_conditions'),
                   style: GoogleFonts.inter(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,
