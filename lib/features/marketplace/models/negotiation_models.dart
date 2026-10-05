@@ -107,6 +107,7 @@ class ThreadDetail {
   final String buyerName;
   final String farmerName;
   final String status;
+  final String? listingStatus;
   final List<ThreadMessage> messages;
   final OfferDetail? activeOffer;
 
@@ -118,24 +119,26 @@ class ThreadDetail {
     required this.buyerName,
     required this.farmerName,
     required this.status,
+    this.listingStatus,
     required this.messages,
     this.activeOffer,
   });
 
   factory ThreadDetail.fromJson(Map<String, dynamic> j) => ThreadDetail(
-        id:          j['id'] as String,
-        listingId:   j['listing_id'] as String,
-        cropType:    (j['crop_type'] as String?) ?? 'Crop',
-        imageUrl:    j['image_url'] as String?,
-        buyerName:   (j['buyer_name'] as String?) ?? 'Buyer',
-        farmerName:  (j['farmer_name'] as String?) ?? 'Farmer',
-        status:      j['status'] as String,
-        messages:    ((j['messages'] as List?) ?? [])
-                         .map((m) => ThreadMessage.fromJson(m as Map<String, dynamic>))
-                         .toList(),
-        activeOffer: j['active_offer'] != null
-                         ? OfferDetail.fromJson(j['active_offer'] as Map<String, dynamic>)
-                         : null,
+        id:            j['id'] as String,
+        listingId:     j['listing_id'] as String,
+        cropType:      (j['crop_type'] as String?) ?? 'Crop',
+        imageUrl:      j['image_url'] as String?,
+        buyerName:     (j['buyer_name'] as String?) ?? 'Buyer',
+        farmerName:    (j['farmer_name'] as String?) ?? 'Farmer',
+        status:        j['status'] as String,
+        listingStatus: (j['listing_status'] as String?) ?? (j['listing'] != null ? j['listing']['status'] as String? : null),
+        messages:      ((j['messages'] as List?) ?? [])
+                           .map((m) => ThreadMessage.fromJson(m as Map<String, dynamic>))
+                           .toList(),
+        activeOffer:   j['active_offer'] != null
+                           ? OfferDetail.fromJson(j['active_offer'] as Map<String, dynamic>)
+                           : null,
       );
 }
 

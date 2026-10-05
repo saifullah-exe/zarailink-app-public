@@ -58,6 +58,7 @@ class WheatDiseaseClassifier {
   late final Interpreter _interpreter;
   late final List<String> _labels;
   bool _isLoaded = false;
+  bool get isLoaded => _isLoaded;
 
   /// Loads the model + label file from the app bundle. Call once, e.g. in
   /// initState() or an app-level startup routine, and reuse the instance.
@@ -89,10 +90,11 @@ class WheatDiseaseClassifier {
   /// 0-255 float values here — do NOT divide by 255, or predictions will
   /// be wrong.
   Float32List _preprocess(File imageFile) {
-    final decoded = img.decodeImage(imageFile.readAsBytesSync());
+    var decoded = img.decodeImage(imageFile.readAsBytesSync());
     if (decoded == null) {
       throw Exception('Could not decode image file: ${imageFile.path}');
     }
+    decoded = img.bakeOrientation(decoded);
     final resized = img.copyResize(
       decoded,
       width: _inputSize,

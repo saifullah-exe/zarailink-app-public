@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../diseaseScan.dart';
 import '../services/disease_service.dart';
 import 'resultscreen.dart';
 
@@ -20,11 +21,12 @@ class DiseaseState extends State<DiseaseDetection> {
   bool _isDetecting = false;
 
   static const List<String> _cropTypes = [
-    'Maize',
+    'Cotton',
     'Rice',
     'Wheat',
-    'Potato',
     'Tomato',
+    'Maize',
+    'Potato',
   ];
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -181,7 +183,11 @@ class DiseaseState extends State<DiseaseDetection> {
                   height: 1.4,
                 ),
               ),
-              SizedBox(height: 24.h),
+              SizedBox(height: 18.h),
+
+              // ── Offline On-Device AI Scanner banner ──
+              _buildOnDeviceScannerBanner(),
+              SizedBox(height: 16.h),
 
               // ── Crop Dropdown ────────────────────────────────────────
               _buildDropDown(),
@@ -353,6 +359,73 @@ class DiseaseState extends State<DiseaseDetection> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildOnDeviceScannerBanner() {
+    return Container(
+      padding: EdgeInsets.all(14.w),
+      decoration: BoxDecoration(
+        color: AppColors.green50,
+        borderRadius: BorderRadius.circular(14.r),
+        border: Border.all(color: AppColors.seaGreen.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: EdgeInsets.all(10.w),
+            decoration: BoxDecoration(
+              color: AppColors.forestGreen,
+              borderRadius: BorderRadius.circular(10.r),
+            ),
+            child: Icon(Icons.bolt_rounded, color: Colors.white, size: 22.sp),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'On-Device AI Scanner',
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.almostBlack,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  'Offline detection for Cotton, Rice, Wheat & Tomato',
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    color: AppColors.slate500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DiseaseScanScreen()),
+              );
+            },
+            style: TextButton.styleFrom(
+              backgroundColor: AppColors.forestGreen,
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8.r),
+              ),
+            ),
+            child: Text(
+              'Open',
+              style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
       ),
     );
   }
