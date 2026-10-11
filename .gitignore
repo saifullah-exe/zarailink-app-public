@@ -98,3 +98,5 @@ voice_server/cert/
 # model runs on real recordings (the synthetic ones are safe to share)
 voice_eval/results/runs/*
 !voice_eval/results/runs/synthetic__*.csv
+# each member's own settings: shared-folder path, speaker prefix, team code
+voice_server/local.env

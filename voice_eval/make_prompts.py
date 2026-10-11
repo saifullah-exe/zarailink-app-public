@@ -9,6 +9,10 @@ the app understands each one as written before anyone records it.
 
 DRAFT: written by a non-native author. Have a Punjabi speaker fix spellings and
 wording before the recording sessions (keep the expect column in sync).
+
+Once anyone has recorded: ids are frozen. A recording is tied to its prompt by the id in
+its file name (pa045_sai01_quiet.wav), and ids are simply the row order. Fix wording in
+place; never add, remove or reorder rows above the last one. New prompts go at the very end.
 """
 import csv
 import itertools

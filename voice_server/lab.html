@@ -48,7 +48,7 @@
 <!-- ── Statement drill ────────────────────────────────────────── -->
 <div id="drill">
   <div class="row">
-    <label>Speaker <input id="speaker" value="spk01" size="8"></label>
+    <label>Speaker code <input id="speaker" placeholder="e.g. sai01" size="8"></label>
     <label>Where <select id="condition"><option value="quiet">quiet</option><option value="field">outside / noisy</option></select></label>
     <label><input type="checkbox" id="keep" checked> keep recordings (consent given)</label>
   </div>
@@ -187,7 +187,8 @@ $('drillRec').onclick = async function drillHandler() {
     if ($('keep').checked) {
       const fd = new FormData(); fd.append('audio', r.blob, 'clip.webm'); fd.append('id', s.id);
       fd.append('speaker', $('speaker').value.trim()); fd.append('condition', $('condition').value); fd.append('set', 'statements');
-      await fetch('/api/v1/eval/recording', { method: 'POST', body: fd });
+      const saved = await fetch('/api/v1/eval/recording', { method: 'POST', body: fd });
+      if (!saved.ok) throw new Error('Recording not saved: ' + (await saved.json()).detail);
     }
     $('drillStatus').textContent = `speech-to-text ${r.seconds}s · logged${$('keep').checked ? ' · recording saved' : ''}`;
     idx++; showStatement();

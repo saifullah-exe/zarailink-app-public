@@ -46,7 +46,7 @@
 
 <!-- ── Overview ─────────────────────────────────────────────── -->
 <section id="overview" class="on">
-  <p class="meta">How much has been recorded. Recording itself happens on the <a href="/record">Record</a> page (works on a phone).</p>
+  <p class="meta">How much has been recorded. Recording itself happens on the <a href="/record">Record</a> page (works on a phone).<br><span id="dataDir"></span></p>
   <div id="overviewCards"></div>
 </section>
 
@@ -126,11 +126,12 @@
     <pre id="exLog" hidden></pre>
   </div>
   <div class="card">
-    <h3>2. Move recordings between partners</h3>
-    <p class="meta">If you collected on your own laptop, download everything and send the zip privately to whoever keeps the main dataset; they add it here.
-      Existing clips are never overwritten.</p>
-    <div class="row"><a href="/api/v1/studio/export/raw.zip"><button class="alt">Download all recordings (zip)</button></a>
-      <div><label>Add a partner's zip</label><input type="file" id="exFile" accept=".zip"></div><button class="alt" id="exImport">Add</button></div>
+    <h3>2. Merge the team's data</h3>
+    <p class="meta">Each member's recordings stay on their own laptop. To merge: download <b>your speakers</b> and send the zip privately to the others
+      (at least to whoever builds the dataset); they add it below. A zip only carries its owner's speakers, and the owner's version always wins,
+      so zips can be added in any order and as often as you like. Your own speakers are never changed by someone else's zip.</p>
+    <div class="row"><a href="/api/v1/studio/export/raw.zip"><button class="alt">Download my speakers (zip)</button></a>
+      <div><label>Add another member's zip</label><input type="file" id="exFile" accept=".zip"></div><button class="alt" id="exImport">Add</button></div>
     <span class="meta" id="exStatus"></span>
   </div>
   <div class="card">
@@ -171,6 +172,7 @@ for (const id of ['rvSet', 'mdSet']) {
 async function loadOverview() {
   const o = await api('overview');
   $('server').textContent = `server model: ${o.stt} on ${o.device}` + (o.protected ? ' · team code on' : ' · no team code (fine on your own laptop only)');
+  $('dataDir').textContent = `Data folder on this laptop: ${o.data_dir}` + (o.prefix ? ` · your speaker codes: ${o.prefix}01, ${o.prefix}02, …` : '');
   $('overviewCards').innerHTML = Object.entries(o.sets).map(([name, s]) => {
     const conds = [...new Set(Object.values(s.by_speaker).flatMap(c => Object.keys(c)))].sort();
     const rows = Object.entries(s.by_speaker).sort().map(([spk, c]) =>
@@ -344,7 +346,11 @@ $('exImport').onclick = async () => {
   const fd = new FormData(); fd.append('file', $('exFile').files[0]);
   $('exStatus').textContent = 'Uploading…';
   try { const r = await api('import/raw', { method: 'POST', body: fd });
-    $('exStatus').textContent = `Added ${r.clips_added} clips, ${r.transcripts_added} transcripts, ${r.speakers_added} speakers. ${r.clips_skipped} clips were already here and were left alone.`; }
+    const part = (what, label) => `${label}: ${r[what + '_added'] ?? 0} new, ${r[what + '_updated'] ?? 0} updated, ${r[what + '_same'] ?? 0} unchanged`
+      + (r[what + '_kept'] ? `, ${r[what + '_kept']} of your own left as they are` : '')
+      + (r[what + '_older'] ? `, ${r[what + '_older']} ignored because this zip is older than one already added` : '');
+    $('exStatus').textContent = [part('clips', 'Clips'), part('texts', 'Reviewed texts'), part('speakers', 'Speakers')].join(' · ')
+      + (r.clips_rejected ? ` · ${r.clips_rejected} files were not audio and were ignored` : ''); }
   catch (e) { $('exStatus').textContent = 'Not added: ' + e.message; }
 };
 

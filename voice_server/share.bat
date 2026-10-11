@@ -1,19 +1,22 @@
 @echo off
-rem Shares the Voice Studio with partners and phones: HTTPS (so phone microphones work) and a team code.
-rem   share.bat CODE          -> https://<this laptop's IP>:8443   same Wi-Fi or hotspot; works offline, audio stays here
-rem   share.bat CODE tunnel   -> a public https://....trycloudflare.com link for partners elsewhere
+rem Shares the Voice Studio with phones and other laptops: HTTPS (so phone microphones work) and a team code.
+rem   share.bat               -> https://<this laptop's IP>:8443   same Wi-Fi or hotspot; works offline, audio stays here
+rem   share.bat tunnel        -> a public https://....trycloudflare.com link for people elsewhere
 rem                              (needs internet and cloudflared: winget install --id Cloudflare.cloudflared)
-rem CODE: at least 8 letters/digits; partners type it as the password (any user name).
+rem The team code (password, at least 8 characters) comes from TEAM_CODE in local.env,
+rem or give it here:  share.bat CODE [tunnel]
 rem Uses whisper small unless STT_MODEL is set: sharing is for collecting, not for speed tests.
 cd /d %~dp0
-if "%1"=="" (
-  echo Usage: share.bat TEAM_CODE [tunnel]
-  exit /b 1
+set SHARE=1
+set MODE=%2
+if /i "%1"=="tunnel" (
+  set MODE=tunnel
+) else (
+  if not "%1"=="" set TEAM_CODE=%1
 )
-set TEAM_CODE=%1
 set HF_HOME=%~dp0models
 if "%STT_MODEL%"=="" set STT_MODEL=small
-if /i "%2"=="tunnel" (
+if /i "%MODE%"=="tunnel" (
   where cloudflared >nul 2>nul
   if errorlevel 1 (
     echo cloudflared not found. Install it once:  winget install --id Cloudflare.cloudflared

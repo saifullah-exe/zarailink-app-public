@@ -4,13 +4,22 @@ recordings, check them, compare speech models and export a fine-tuning dataset.
     uvicorn studio:app --host 0.0.0.0 --port 8000        (run.bat / share.bat do this)
 
 Pages: /studio (dashboard)  /record (record prompts)  /lab (what would the app do?)  / (quick test)
-Env:   TEAM_CODE  password for everything except the endpoints the Flutter app calls;
-                  always set it when the server is reachable by other people
-       EVAL_DIR   data folder (default ../voice_eval)
+Settings come from the environment or, per laptop, from voice_server/local.env (git-ignored,
+see local.env.example):
+       TEAM_CODE       password for everything except the endpoints the Flutter app calls;
+                       required when the server is reachable by other devices (share.bat)
+       DATA_DIR        where recordings, transcripts, speaker sheets and model results are kept:
+                       a folder on this laptop, outside the repo so git can never delete it.
+                       Default: EVAL_DIR.
+       SPEAKER_PREFIX  this member's prefix (she, sai, shm): recordings made through this laptop
+                       must use codes like sai01. A member owns their speakers: zips carry only
+                       the owner's data, so merging laptops never conflicts
+       EVAL_DIR        prompts and scripts (default ../voice_eval)
 """
 import base64
 import csv
 import io
+import json
 import os
 import re
 import secrets
@@ -33,12 +42,26 @@ from starlette.background import BackgroundTask
 
 from app import DEVICE, HERE, STT_MODEL, VOCAB, app, stt  # noqa: F401  (app is what uvicorn serves)
 
+if (HERE / 'local.env').exists():  # KEY=value lines; a value already in the environment wins
+    for _line in (HERE / 'local.env').read_text(encoding='utf-8-sig').splitlines():
+        _key, _eq, _value = _line.partition('=')
+        if _eq and not _line.lstrip().startswith('#'):
+            os.environ.setdefault(_key.strip(), _value.strip())
+
 EVAL_DIR = Path(os.getenv('EVAL_DIR', HERE.parent / 'voice_eval'))
+DATA_DIR = Path(os.getenv('DATA_DIR') or EVAL_DIR)
+if not DATA_DIR.is_dir():
+    sys.exit(f'Data folder not found: {DATA_DIR}\nCheck DATA_DIR in voice_server/local.env (create the folder if it is new)')
+PREFIX = os.getenv('SPEAKER_PREFIX', '')
+if PREFIX and not re.fullmatch('[a-z]{2,8}', PREFIX):
+    sys.exit('SPEAKER_PREFIX must be 2-8 small letters, e.g. sai')
 sys.path.insert(0, str(EVAL_DIR))
 from score_wer import edit, norm  # noqa: E402  same scoring as the command-line tools
 
 # ── Team password ─────────────────────────────────────────────────────────────
 TEAM_CODE = os.getenv('TEAM_CODE', '')
+if os.getenv('SHARE') and not TEAM_CODE:
+    sys.exit('share.bat needs a team code: put TEAM_CODE=... in voice_server/local.env, or run share.bat <code>')
 if TEAM_CODE and len(TEAM_CODE) < 8:
     sys.exit('TEAM_CODE must be at least 8 characters: it protects real people\'s recordings')
 OPEN = ('/api/v1/voice/', '/health')  # what the Flutter app calls; these keep no audio
@@ -50,12 +73,13 @@ async def team_only(request: Request, call_next):
         # another website must not be able to post using a team member's saved password
         if request.method != 'GET' and request.headers.get('sec-fetch-site', 'none') not in ('same-origin', 'none'):
             return Response('cross-site request refused', 403)
-        # a tunnel also connects from 127.0.0.1, but adds a forwarding header
-        local = request.client.host in ('127.0.0.1', '::1') and 'x-forwarded-for' not in request.headers
+        # the laptop's own browser needs no code; a tunnel also connects from 127.0.0.1, but adds forwarding headers
+        local = request.client.host in ('127.0.0.1', '::1') and not (
+            'x-forwarded-for' in request.headers or 'cf-connecting-ip' in request.headers)
         if not TEAM_CODE and not local:
             return Response('The Voice Studio is only open on the laptop it runs on. '
                             'To use it from other devices, start it with share.bat and a team code.', 403)
-        if TEAM_CODE:
+        if not local:
             given = ''
             auth = request.headers.get('authorization', '')
             if auth[:6].lower() == 'basic ':
@@ -74,16 +98,17 @@ async def team_only(request: Request, call_next):
 SAFE = re.compile(r'^[A-Za-z0-9-]{1,32}$')  # speaker / condition become part of a file name
 NAME = re.compile(r'^[A-Za-z0-9]{1,16}_[A-Za-z0-9-]{1,32}_[A-Za-z0-9-]{1,32}\.wav$')  # {id}_{speaker}_{condition}.wav
 LABEL = re.compile(r'^[A-Za-z0-9._-]{1,60}$')
-# set -> (prompt file, folder the WAVs live in), both under EVAL_DIR
+# set -> (prompt file under EVAL_DIR, folder the WAVs live in under DATA_DIR)
 SETS = {
     'commands': ('commands.csv', 'recordings'),                      # 57-phrase test set (RESULTS.md)
     'statements': ('test_statements.csv', 'recordings/statements'),  # 97 statements with expected outcomes
     'punjabi': ('prompts_pa.csv', 'dataset/punjabi'),                # Punjabi training prompts (PUNJABI_DATASET.md)
-    'synthetic': ('commands.csv', 'synthetic'),                      # TTS voices (make_synthetic.py): no speakers needed
+    'synthetic': ('commands.csv', 'synthetic'),                      # TTS voices (make_synthetic.py), kept in EVAL_DIR
 }
 RECORDABLE = ('commands', 'statements', 'punjabi')
-SPEAKERS = EVAL_DIR / 'dataset' / 'speakers.csv'
-RUNS = EVAL_DIR / 'results' / 'runs'  # {set}__{label}.csv: file,hyp,sec
+SPEAKER_SHEET = re.compile(r'^speakers(_[a-z]{1,16})?\.csv$')  # one sheet per member prefix: speakers_sai.csv
+RUNS = DATA_DIR / 'results' / 'runs'  # {set}__{label}.csv: file,hyp,sec
+TRANSCRIPTS = re.compile(r'^transcripts(_[A-Za-z0-9-]{1,32})?\.csv$')
 LOCK = threading.Lock()  # one writer at a time for the small CSV files
 
 
@@ -94,7 +119,8 @@ def _set(name: str):
     path = EVAL_DIR / prompts
     if not path.exists():
         raise HTTPException(404, f'{path} not found (set EVAL_DIR)')
-    return {r['id']: r for r in csv.DictReader(open(path, encoding='utf-8-sig'))}, EVAL_DIR / folder
+    return ({r['id']: r for r in csv.DictReader(open(path, encoding='utf-8-sig'))},
+            (EVAL_DIR if name == 'synthetic' else DATA_DIR) / folder)
 
 
 def _read_csv(path: Path) -> list[dict]:
@@ -110,8 +136,23 @@ def _write_csv(path: Path, fields: list[str], rows: list[dict]):
 
 
 def _transcripts(folder: Path) -> dict[str, str]:
-    """What was really said, per file (transcripts.csv: file,text). SKIP = unusable clip."""
-    return {r['file']: (r.get('text') or '').strip() for r in _read_csv(folder / 'transcripts.csv')}
+    """What was really said, per file (columns file,text). SKIP = unusable clip.
+    One transcripts_{speaker}.csv per speaker, so each file belongs to that speaker's owner;
+    a hand-made transcripts.csv is read too."""
+    return {r['file']: (r.get('text') or '').strip()
+            for path in sorted(folder.glob('transcripts*.csv')) if TRANSCRIPTS.match(path.name)
+            for r in _read_csv(path) if r.get('file')}
+
+
+def _add_transcripts(folder: Path, texts: dict[str, str]):
+    """Call with LOCK held. Each text goes into its speaker's file."""
+    by_speaker = defaultdict(dict)
+    for file, text in texts.items():
+        by_speaker[file[:-4].split('_', 2)[1]][file] = text
+    for speaker, new in by_speaker.items():
+        path = folder / f'transcripts_{speaker}.csv'
+        said = {r['file']: r.get('text') or '' for r in _read_csv(path)} | new
+        _write_csv(path, ['file', 'text'], [{'file': f, 'text': t} for f, t in sorted(said.items())])
 
 
 def _describe(file: str, prompts: dict, said: dict) -> dict | None:
@@ -183,6 +224,8 @@ async def save_recording(audio: UploadFile = File(...), id: str = Form(...), spe
         raise HTTPException(400, 'unknown phrase id')
     if not (SAFE.match(speaker) and SAFE.match(condition)):
         raise HTTPException(400, 'speaker and condition: letters, digits and - only (max 32)')
+    if PREFIX and not re.fullmatch(PREFIX + r'\d{2,3}', speaker):
+        raise HTTPException(400, f'on this laptop speaker codes are {PREFIX}01, {PREFIX}02, ... (the team\'s rule against clashes)')
     data = await audio.read()
     if not data or len(data) > 5_000_000:
         raise HTTPException(400, 'audio missing or larger than 5 MB')
@@ -193,6 +236,11 @@ async def save_recording(audio: UploadFile = File(...), id: str = Form(...), spe
     out.parent.mkdir(parents=True, exist_ok=True)
     sf.write(out, wave, 16000)
     return {'saved': out.name, 'seconds': round(len(wave) / 16000, 1)}
+
+
+@app.get('/api/v1/eval/config')
+def eval_config():
+    return {'prefix': PREFIX}
 
 
 class LabVerdict(BaseModel):
@@ -239,7 +287,8 @@ def overview():
                       'minutes': round(sum(c['sec'] for c in clips) / 60, 1),
                       'reviewed': sum(c['reviewed'] for c in clips), 'skipped': sum(c['skip'] for c in clips),
                       'by_speaker': by_speaker}
-    return {'sets': sets, 'stt': STT_MODEL, 'device': DEVICE, 'protected': bool(TEAM_CODE)}
+    return {'sets': sets, 'stt': STT_MODEL, 'device': DEVICE, 'protected': bool(TEAM_CODE),
+            'data_dir': str(DATA_DIR), 'prefix': PREFIX}
 
 
 # ── Speaker sheet (codes, never names) ────────────────────────────────────────
@@ -254,9 +303,33 @@ class Speaker(BaseModel):
     notes: str = Field('', max_length=200)
 
 
+def _speaker_sheets() -> list[Path]:
+    return sorted(p for p in (DATA_DIR / 'dataset').glob('speakers*.csv') if SPEAKER_SHEET.match(p.name))
+
+
+def _speakers() -> list[dict]:
+    rows = {r['speaker']: r for path in _speaker_sheets() for r in _read_csv(path) if r.get('speaker')}
+    return [rows[code] for code in sorted(rows)]
+
+
+def _save_speakers(rows: list[dict]):
+    """Call with LOCK held. A speaker's row lives in the sheet named after the letters of the code
+    (sai01 -> speakers_sai.csv), and only sheets that changed are written, so one member's
+    edit never touches another member's file."""
+    fields = list(Speaker.model_fields)
+    sheets = defaultdict(list)
+    for r in sorted(rows, key=lambda r: r['speaker']):
+        letters = re.match('[A-Za-z]*', r['speaker']).group(0).lower()[:16]
+        sheets[f'speakers_{letters}.csv' if letters else 'speakers.csv'].append({k: r.get(k) or '' for k in fields})
+    for name in set(sheets) | {p.name for p in _speaker_sheets()}:
+        path = DATA_DIR / 'dataset' / name
+        if [{k: r.get(k) or '' for k in fields} for r in _read_csv(path)] != sheets[name]:
+            _write_csv(path, fields, sheets[name])
+
+
 @app.get('/api/v1/studio/speakers')
 def get_speakers():
-    return _read_csv(SPEAKERS)
+    return _speakers()
 
 
 @app.put('/api/v1/studio/speakers')
@@ -265,7 +338,7 @@ def put_speakers(rows: list[Speaker]):
     if len(set(codes)) != len(codes):
         raise HTTPException(400, 'the same speaker code appears twice')
     with LOCK:
-        _write_csv(SPEAKERS, list(Speaker.model_fields), [r.model_dump() for r in rows])
+        _save_speakers([r.model_dump() for r in rows])
     return {'saved': len(rows)}
 
 
@@ -298,8 +371,7 @@ def save_transcript(body: TranscriptIn):
     if not text:
         raise HTTPException(400, 'text is empty (use SKIP for an unusable clip)')
     with LOCK:
-        said = _transcripts(folder) | {body.file: text}
-        _write_csv(folder / 'transcripts.csv', ['file', 'text'], [{'file': f, 'text': t} for f, t in sorted(said.items())])
+        _add_transcripts(folder, {body.file: text})
     return {'saved': body.file}
 
 
@@ -350,7 +422,9 @@ def start_run(body: RunIn):
     if not MODEL_OK.match(model):
         raise HTTPException(400, 'model: a Whisper size, a Hugging Face repo id or a folder path')
     parts = [p for p in re.split(r'[\\/]', model) if p]
-    label = body.label.strip() or re.sub(r'[^A-Za-z0-9.-]+', '-', '-'.join(parts[-2:])) + ('-hint' if body.prompt else '')
+    # the member prefix says whose laptop produced the result
+    label = body.label.strip() or (re.sub(r'[^A-Za-z0-9.-]+', '-', '-'.join(parts[-2:])) + ('-hint' if body.prompt else '')
+                                   + (f'-{PREFIX}' if PREFIX else ''))
     if not LABEL.match(label):
         raise HTTPException(400, 'label: letters, digits, . _ - only (max 60)')
     with LOCK:
@@ -379,7 +453,7 @@ def results(set: str):
     prompts, folder = _set(set)
     said = _transcripts(folder)
     runs = []
-    for path in sorted(RUNS.glob(f'{set}__*.csv')):
+    for path in sorted({p.name: p for d in (EVAL_DIR / 'results' / 'runs', RUNS) for p in d.glob(f'{set}__*.csv')}.values()):
         rows = []
         for r in _read_csv(path):
             c = _describe(r.get('file', ''), prompts, said)
@@ -419,7 +493,9 @@ async def import_results(set: str = Form(...), label: str = Form(...), file: Upl
 @app.post('/api/v1/studio/export/dataset')
 def build_dataset():
     """Runs voice_eval/finetune/prepare_dataset.py --zip and returns what it printed."""
-    r = subprocess.run([sys.executable, str(EVAL_DIR / 'finetune' / 'prepare_dataset.py'), '--zip'],
+    r = subprocess.run([sys.executable, str(EVAL_DIR / 'finetune' / 'prepare_dataset.py'), '--zip',
+                        '--source', f"{DATA_DIR / SETS['punjabi'][1]}={EVAL_DIR / SETS['punjabi'][0]}",
+                        '--speakers', str(DATA_DIR / 'dataset')],
                        capture_output=True, text=True, encoding='utf-8', errors='replace',
                        env=os.environ | {'PYTHONIOENCODING': 'utf-8'})
     return {'ok': r.returncode == 0, 'log': (r.stdout + r.stderr)[-6000:]}
@@ -433,69 +509,118 @@ def dataset_zip():
     return FileResponse(path, filename='manifest.zip')
 
 
+def _mine(speaker: str) -> bool:
+    """Each member owns the speakers they recorded (codes with their prefix). Only the owner's
+    copy of a speaker's data is ever sent, and it always replaces other laptops' copies, so
+    merging zips in any order, any number of times, gives the same result."""
+    return not PREFIX or speaker.startswith(PREFIX)
+
+
+def _csv_text(fields: list[str], rows: list[dict]) -> str:
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fields, extrasaction='ignore', lineterminator='\n')
+    w.writeheader()
+    w.writerows(rows)
+    return '\ufeff' + buf.getvalue()
+
+
 @app.get('/api/v1/studio/export/raw.zip')
 def raw_zip():
-    """Every recording, transcript and the speaker sheet: a backup, or what a partner sends to the dataset owner."""
+    """This member's own speakers: recordings, reviewed texts and speaker-sheet rows, to send to
+    the others. (Everything, on a laptop without SPEAKER_PREFIX.)"""
     tmp = tempfile.NamedTemporaryFile(suffix='.zip', delete=False)
     with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
         for name in RECORDABLE:
-            rel = SETS[name][1]
-            for f in sorted((EVAL_DIR / rel).glob('*')):
-                if NAME.match(f.name) or f.name == 'transcripts.csv':
+            rel, folder = SETS[name][1], DATA_DIR / SETS[name][1]
+            for f in sorted(folder.glob('*.wav')):
+                if NAME.match(f.name) and _mine(f.name.split('_')[1]):
                     z.write(f, f'{rel}/{f.name}')
-        if SPEAKERS.exists():
-            z.write(SPEAKERS, 'dataset/speakers.csv')
+            said = [{'file': f, 'text': t} for f, t in sorted(_transcripts(folder).items())
+                    if NAME.match(f) and _mine(f.split('_')[1])]
+            if said:
+                z.writestr(f'{rel}/transcripts.csv', _csv_text(['file', 'text'], said))
+        sheet = [r for r in _speakers() if _mine(r['speaker'])]
+        if sheet:
+            z.writestr('dataset/speakers.csv', _csv_text(list(Speaker.model_fields), sheet))
     tmp.close()
-    return FileResponse(tmp.name, filename='zarailink_voice_data.zip', background=BackgroundTask(os.remove, tmp.name))
+    return FileResponse(tmp.name, filename=f'zarailink_voice_{PREFIX or "all"}_{time.strftime("%Y%m%d")}.zip',
+                        background=BackgroundTask(os.remove, tmp.name))
 
 
 @app.post('/api/v1/studio/import/raw')
 def import_raw(file: UploadFile = File(...)):
-    """Merges a partner's raw.zip. Nothing existing is overwritten: clips, transcripts and
-    speakers already here win, so partners must use different speaker codes."""
-    folders = {SETS[n][1]: EVAL_DIR / SETS[n][1] for n in RECORDABLE}
-    added = skipped = texts = speakers = 0
+    """Merges another member's zip. Their speakers are added, or updated when their copy changed.
+    This laptop's own speakers (its SPEAKER_PREFIX) are never touched by a zip, and a zip older
+    than one already merged for a speaker cannot roll that speaker back."""
+    folders = {SETS[n][1]: DATA_DIR / SETS[n][1] for n in RECORDABLE}
+    n = defaultdict(int)
     try:
         z = zipfile.ZipFile(file.file)
     except zipfile.BadZipFile:
         raise HTTPException(400, 'not a zip file')
+    # when the zip was made (its newest entry, on the sender's clock) = the version of everything in it
+    stamp = max((list(i.date_time) for i in z.infolist()), default=[0])
+    log_path = DATA_DIR / 'merge_log.json'  # speaker -> stamp of the newest zip merged so far
+    merged = json.loads(log_path.read_text(encoding='utf-8')) if log_path.exists() else {}
+    seen = set()
+
+    def keep_incoming(speaker: str, exists: bool, differs: bool, what: str) -> bool:
+        """Counts the outcome; True when the incoming item should be written."""
+        seen.add(speaker)
+        if not exists:
+            n[what + '_added'] += 1
+        elif not differs:
+            n[what + '_same'] += 1
+        elif PREFIX and not _mine(speaker) and stamp < merged.get(speaker, [0]):
+            n[what + '_older'] += 1  # an old zip: what we have from this owner is newer
+            return False
+        elif PREFIX and not _mine(speaker):
+            n[what + '_updated'] += 1  # the owner's newer copy
+        else:
+            n[what + '_kept'] += 1  # our own speaker (or no prefix set): a zip never overwrites
+            return False
+        return not exists or differs
+
     with z, LOCK:
         for info in z.infolist():
             # only known names in known folders are read, so a hostile zip cannot write elsewhere
             rel, _, base = info.filename.rpartition('/')
             if rel in folders and NAME.match(base) and info.file_size <= 2_000_000:
-                dest = folders[rel] / base
-                data = z.read(info)
-                if dest.exists() or data[:4] != b'RIFF':
-                    skipped += 1
-                    continue
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(data)
-                added += 1
+                dest, data = folders[rel] / base, z.read(info)
+                if data[:4] != b'RIFF':
+                    n['clips_rejected'] += 1
+                elif keep_incoming(base.split('_')[1], dest.exists(), dest.exists() and dest.read_bytes() != data, 'clips'):
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(data)
             elif info.file_size <= 5_000_000 and (
-                    (rel in folders and base == 'transcripts.csv') or info.filename == 'dataset/speakers.csv'):
+                    (rel in folders and TRANSCRIPTS.match(base)) or (rel == 'dataset' and SPEAKER_SHEET.match(base))):
                 try:
                     incoming = list(csv.DictReader(io.StringIO(z.read(info).decode('utf-8-sig'))))
                 except (UnicodeDecodeError, csv.Error):
                     continue
-                if base == 'transcripts.csv':
-                    said = _transcripts(folders[rel])
-                    new = {r['file']: ' '.join((r.get('text') or '').split())[:500] for r in incoming
-                           if NAME.match(r.get('file') or '') and r['file'] not in said and (r.get('text') or '').strip()}
-                    _write_csv(folders[rel] / 'transcripts.csv', ['file', 'text'],
-                               [{'file': f, 'text': t} for f, t in sorted((said | new).items())])
-                    texts += len(new)
+                if rel in folders:
+                    said, new = _transcripts(folders[rel]), {}
+                    for r in incoming:
+                        f, text = r.get('file') or '', ' '.join((r.get('text') or '').split())[:500]
+                        if NAME.match(f) and text and keep_incoming(f.split('_')[1], f in said, said.get(f) != text, 'texts'):
+                            new[f] = text
+                    _add_transcripts(folders[rel], new)
                 else:
-                    have = _read_csv(SPEAKERS)
-                    known = {r['speaker'] for r in have}
+                    have = {r['speaker']: r for r in _speakers()}
                     for r in incoming:
                         try:
-                            s = Speaker(**{k: r.get(k) or '' for k in Speaker.model_fields})
+                            row = Speaker(**{k: r.get(k) or '' for k in Speaker.model_fields}).model_dump()
                         except ValueError:
                             continue
-                        if s.speaker not in known:
-                            have.append(s.model_dump())
-                            known.add(s.speaker)
-                            speakers += 1
-                    _write_csv(SPEAKERS, list(Speaker.model_fields), have)
-    return {'clips_added': added, 'clips_skipped': skipped, 'transcripts_added': texts, 'speakers_added': speakers}
+                        old = have.get(row['speaker'])
+                        # the train/dev/test split is decided on the dataset builder's laptop, not by the owner
+                        row['split'] = row['split'] or (old or {}).get('split') or ''
+                        if keep_incoming(row['speaker'], old is not None,
+                                         old is not None and {k: old.get(k) or '' for k in row} != row, 'speakers'):
+                            have[row['speaker']] = row
+                    _save_speakers(list(have.values()))
+        for speaker in seen:
+            if not _mine(speaker) or not PREFIX:
+                merged[speaker] = max(stamp, merged.get(speaker, [0]))
+        log_path.write_text(json.dumps(merged, indent=1, sort_keys=True), encoding='utf-8')
+    return n

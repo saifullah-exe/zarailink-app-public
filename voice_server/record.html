@@ -21,7 +21,7 @@
 <body>
 <h1>Record for ZaraiLink</h1>
 <p class="meta"><a href="/studio">← Voice Studio</a></p>
-<p class="note">Ask each person for consent first and tell them what the recordings are for (testing and improving ZaraiLink's speech recognition). Use a speaker code, not a name. Recordings stay on this computer in <code>voice_eval/recordings/</code> (test sets) and <code>voice_eval/dataset/</code> (training prompts).</p>
+<p class="note">Ask each person for consent first and tell them what the recordings are for (testing and improving ZaraiLink's speech recognition). Use a speaker code, not a name. Recordings are saved in the team's data folder and are never put in git.</p>
 
 <label for="set">What to record</label>
 <select id="set">
@@ -76,7 +76,7 @@ function show() {
 $('rec').onclick = async () => {
   if (recorder && recorder.state === 'recording') return recorder.stop();
   // no shared default: two phones on the same code would overwrite each other's clips
-  if (!/^[A-Za-z0-9-]{1,32}$/.test($('speaker').value.trim())) { $('status').textContent = 'Enter the speaker code first (letters, digits and - only).'; $('speaker').focus(); return; }
+  if (!codeOk.test($('speaker').value.trim())) { $('status').textContent = 'Enter the speaker code first: ' + codeHint; $('speaker').focus(); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { $('status').textContent = 'Microphone blocked: ' + e.message; return; }
@@ -124,6 +124,14 @@ function next() {
 $('skip').onclick = () => { index = phrases.findIndex((p, i) => i > index && !p.done); show(); };
 $('speaker').onchange = () => { try { localStorage.setItem('speaker', $('speaker').value.trim()); } catch (e) {} load(); };
 try { $('speaker').value = localStorage.getItem('speaker') || ''; } catch (e) {}  // each phone remembers its speaker
+// each team member's laptop has its own code prefix (sai01, shm01, ...), so recordings never clash
+let codeOk = /^[A-Za-z0-9-]{1,32}$/, codeHint = 'letters, digits and - only.';
+fetch('/api/v1/eval/config').then(r => r.json()).then(c => {
+  if (!c.prefix) return;
+  codeOk = new RegExp('^' + c.prefix + '\\d{2,3}$'); codeHint = `on this laptop codes are ${c.prefix}01, ${c.prefix}02, …`;
+  $('speaker').placeholder = c.prefix + '01';
+  document.querySelector('label[for=speaker]').textContent = `Speaker code (${c.prefix}01, ${c.prefix}02, …)`;
+});
 $('condition').onchange = load;
 $('set').onchange = load;
 load();
