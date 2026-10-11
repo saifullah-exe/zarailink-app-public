@@ -21,14 +21,15 @@ def edit(a, b):
             prev, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, prev + (x != y))
     return d[-1]
 
-ref = {r['id']: r for r in csv.DictReader(open(Path(__file__).with_name('commands.csv'), encoding='utf-8-sig'))}
-acc = defaultdict(lambda: [0, 0, 0, 0])  # word errs, words, char errs, chars
-for r in csv.DictReader(open(sys.argv[1], encoding='utf-8-sig')):
-    cid, _, cond = Path(r['file']).stem.split('_', 2) if r['file'].count('_') >= 2 else (Path(r['file']).stem, '', 'na')
-    if cid not in ref: continue
-    rw, hw = norm(ref[cid]['text']), norm(r['hyp'])
-    rc, hc = list(''.join(rw)), list(''.join(hw))
-    for key in ('ALL', ref[cid]['lang'], ref[cid]['category'], 'cond:' + cond):
-        a = acc[key]; a[0] += edit(rw, hw); a[1] += len(rw); a[2] += edit(rc, hc); a[3] += len(rc)
-for k, a in sorted(acc.items()):
-    print(f'{k:14} WER {100*a[0]/a[1]:6.1f}%   CER {100*a[2]/a[3]:6.1f}%   ({a[1]} words)')
+if __name__ == '__main__':  # norm() and edit() are also used by finetune/train_lora.py
+    ref = {r['id']: r for r in csv.DictReader(open(Path(__file__).with_name('commands.csv'), encoding='utf-8-sig'))}
+    acc = defaultdict(lambda: [0, 0, 0, 0])  # word errs, words, char errs, chars
+    for r in csv.DictReader(open(sys.argv[1], encoding='utf-8-sig')):
+        cid, _, cond = Path(r['file']).stem.split('_', 2) if r['file'].count('_') >= 2 else (Path(r['file']).stem, '', 'na')
+        if cid not in ref: continue
+        rw, hw = norm(ref[cid]['text']), norm(r['hyp'])
+        rc, hc = list(''.join(rw)), list(''.join(hw))
+        for key in ('ALL', ref[cid]['lang'], ref[cid]['category'], 'cond:' + cond):
+            a = acc[key]; a[0] += edit(rw, hw); a[1] += len(rw); a[2] += edit(rc, hc); a[3] += len(rc)
+    for k, a in sorted(acc.items()):
+        print(f'{k:14} WER {100*a[0]/a[1]:6.1f}%   CER {100*a[2]/a[3]:6.1f}%   ({a[1]} words)')

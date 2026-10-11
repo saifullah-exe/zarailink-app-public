@@ -16,9 +16,8 @@ import '../../../core/voice/voice_confirm.dart';
 import '../../../core/voice/voice_mic_button.dart';
 import '../../../core/voice/voice_service.dart';
 import '../marketplace/screens/MarketPlacePage.dart';
-import '../zarai_bot/faq.dart';
 import '../marketplace/screens/InsightsScreen.dart';
-import '../../../core/voice/mandate_parser.dart';
+import 'voice_understanding.dart';
 
 class MainPage extends StatefulWidget {
   @override
@@ -59,10 +58,11 @@ class MainState extends State<MainPage> {
   /// and every outcome is spoken back (SDS FR11.1, FR11.2).
   Future<void> _onTranscript(String text) async {
     final voice = ProviderScope.containerOf(context).read(voiceServiceProvider);
-    final match = matchIntentDetailed(text);
-    if (match == null) {
+    final heard = understandCommand(text);
+    final intent = heard.intent;
+    if (intent == null) {
       // not a screen name: a farming / app question goes to Zarai Madad
-      if (matchFaq(text) != null) {
+      if (heard.faq != null) {
         ProviderScope.containerOf(context).read(pendingQuestionProvider.notifier).state = text;
         setState(() => _currentIndex = _tabFor[VoiceIntent.aiHelp]!);
         return;
@@ -72,15 +72,15 @@ class MainState extends State<MainPage> {
       unawaited(speakAloud(voice, context.tr('say_again')));
       return;
     }
-    final screen = context.tr('screen_${match.intent.name}');
-    if (!match.exact) {
+    final screen = context.tr('screen_${intent.name}');
+    if (!heard.exact) {
       final yes = await confirmByVoice(context, context.tr('did_you_mean', {'screen': screen}));
       if (!yes || !mounted) return;
     }
     // the rates screen speaks the asked crop's rate itself
-    final crop = match.intent == VoiceIntent.insights ? parseMandate(text).crop : null;
+    final crop = heard.rateCrop;
     if (crop == null) unawaited(speakAloud(voice, context.tr('opening', {'screen': screen})));
-    _onVoiceIntent(match.intent, crop: crop);
+    _onVoiceIntent(intent, crop: crop);
   }
 
   // Labels synced with bottom nav

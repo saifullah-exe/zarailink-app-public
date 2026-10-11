@@ -88,3 +88,13 @@ voice_server/.venv-parler/
 voice_server/models/
 voice_server/*.log
 voice_server/__pycache__/
+# Punjabi training recordings, speaker sheet and manifests: personal data
+voice_eval/dataset/
+# Voice Lab build leftovers (dart compile js)
+voice_server/lab/*.map
+voice_server/lab/*.deps
+# share.bat HTTPS certificate and private key
+voice_server/cert/
+# model runs on real recordings (the synthetic ones are safe to share)
+voice_eval/results/runs/*
+!voice_eval/results/runs/synthetic__*.csv

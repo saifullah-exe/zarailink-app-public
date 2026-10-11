@@ -37,7 +37,7 @@ const _units = {'من': 40.0, 'کلو': 1.0, 'کلوگرام': 1.0, 'ٹن': 1000
 const _money = {'روپے', 'روپئے', 'روپیہ', 'روپیے', 'روپی', 'rs', 'rupees'};
 const _crops = {
   'گندم': 'wheat', 'کنک': 'wheat', 'مکئی': 'maize', 'چاول': 'rice', 'دھان': 'rice',
-  'کپاس': 'cotton', 'کپاہ': 'cotton', 'آلو': 'potato', 'آلواں': 'potato',
+  'کپاس': 'cotton', 'کپاہ': 'cotton', 'آلو': 'potato', 'آلواں': 'potato', 'چول': 'rice',
   'ٹماٹر': 'tomato', 'پیاز': 'onion', 'گنا': 'sugarcane',
 };
 
@@ -115,6 +115,8 @@ List<_Num> _findNumbers(List<String> t) {
         seen = true;
         continue;
       } else if (_nw.containsKey(w)) {
+        // "تن" is both Punjabi 3 and (folded) ٹن ton: after a number or "فی" it is the unit
+        if (_un.containsKey(w) && i > 0 && (_isNum(t[i - 1]) || _per.contains(t[i - 1]))) break;
         if (seen && !lastWasScale && !half) break;
         cur += _nw[w]! + (half ? 0.5 : 0);
         half = false;
@@ -262,9 +264,8 @@ MandateDraft parseMandate(String transcript) {
     if (_un.containsKey(next)) {
       if (n.start > 0 && _per.contains(t[n.start - 1])) continue; // "فی من" fragment
       final kg = n.value * _un[next]!;
-      // "<n> من سے کم کا آرڈر" = minimum order
-      if (_any(t, n.end + 1, n.end + 4, {normalizeVoiceText('سے'), normalizeVoiceText('توں')}) &&
-          _any(t, n.end + 1, n.end + 5, _kwLess)) {
+      // "<n> من سے کم کا آرڈر" = minimum order ("<n> من کنک، گھٹ توں گھٹ" is not)
+      if (_any(t, n.end + 1, n.end + 2, _from) && _any(t, n.end + 2, n.end + 4, _kwLess)) {
         d.minOrderKg = kg;
       } else {
         d.quantityKg ??= kg;
@@ -277,6 +278,9 @@ MandateDraft parseMandate(String transcript) {
       d.deadlineDays = (n.value * 7).round();
     } else if (_any(t, n.start - 5, n.start, _kwScore) || _any(t, n.end, n.end + 2, _kwScore)) {
       d.minBuyerScore = n.value;
+    } else if (_notLessThan(t, n.end) && (n.value >= 100 || _any(t, n.start - 6, n.start, _kwPrice))) {
+      // "تن ہزار توں گھٹ نئیں لینا": a price-sized number needs no price keyword
+      d.reservationPrice = n.value;
     } else if (_any(t, n.start - 6, n.start, _kwPrice)) {
       _assignPrice(d, t, n); // STT often drops "روپے"; the price keyword is enough
     }
@@ -292,8 +296,17 @@ void _assignPrice(MandateDraft d, List<String> t, _Num n) {
     d.preferredPrice = n.value;
   } else if (_any(t, before, n.start, _kwReserve)) {
     d.reservationPrice = n.value;
+  } else {
+    d.preferredPrice = n.value; // a plain "قیمت / ریٹ" is the asking price
   }
 }
+
+final _from = {'سے', 'توں'}.map(normalizeVoiceText).toSet();
+final _not = {'نہیں', 'نئیں', 'نہ'}.map(normalizeVoiceText).toSet();
+
+/// `<price> سے کم نہیں` / `<price> توں گھٹ نئیں`: not less than = the minimum price.
+bool _notLessThan(List<String> t, int after) =>
+    _any(t, after, after + 2, _from) && _any(t, after, after + 3, _kwLess) && _any(t, after, after + 5, _not);
 
 const _cropUrdu = {
   'wheat': 'گندم', 'maize': 'مکئی', 'rice': 'چاول', 'cotton': 'کپاس', 'potato': 'آلو',

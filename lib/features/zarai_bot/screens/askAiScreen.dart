@@ -10,6 +10,9 @@ import '../../../core/voice/voice_mic_button.dart';
 import '../../../core/voice/voice_service.dart';
 import '../faq.dart';
 
+/// A question handed over from the global mic (MainPage) to the assistant tab.
+final pendingQuestionProvider = StateProvider<String?>((_) => null);
+
 /// Zarai Madad: farming / app-help answers by voice or text (SDS Module 13
 /// FE-2 FAQ, offline). Questions can also arrive from the global mic.
 class Askaiscreen extends ConsumerStatefulWidget {

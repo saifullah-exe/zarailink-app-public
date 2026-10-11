@@ -16,6 +16,7 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - voice_eval/**  # command-line eval tools: print() is their output
 include: package:flutter_lints/flutter.yaml
 
 linter:

@@ -3,15 +3,28 @@
 enum VoiceIntent { home, soil, disease, aiHelp, profile, marketplace, crop, insights }
 
 const _keywords = <VoiceIntent, List<String>>{
-  VoiceIntent.home: ['ہوم', 'گھر', 'home', 'ghar'],
+  // 'ہم پر جاؤ' / 'ہم تے چلو': how Whisper writes "go home" (ہوم -> ہم); never said otherwise
+  VoiceIntent.home: ['ہوم', 'ہوم پیج', 'گھر', 'ہم پر جاؤ', 'ہم پر چلو', 'ہم تے جاؤ', 'ہم تے چلو', 'home', 'ghar'],
   VoiceIntent.soil: ['مٹی', 'میٹی', 'زمین', 'تجزیہ', 'soil', 'mitti', 'zameen'],
-  VoiceIntent.disease: ['بیماری', 'بیماریاں', 'پتوں', 'کنگی', 'زنگ', 'دھبے', 'سنڈی', 'disease', 'bimari'],
+  VoiceIntent.disease: ['بیماری', 'بیماریاں', 'پتوں', 'پتے', 'پتیاں', 'کنگی', 'زنگ', 'دھبے', 'داغ', 'سنڈی', 'disease', 'bimari'],
   VoiceIntent.aiHelp: ['مدد', 'سوال', 'اے آئی', 'help', 'madad', 'sawal'],
-  VoiceIntent.profile: ['پروفائل', 'پروفیل', 'profile'],
-  VoiceIntent.marketplace: ['منڈی', 'بازار', 'مارکیٹ', 'market', 'mandi', 'bazar'],
-  VoiceIntent.crop: ['فصل', 'فصلیں', 'crop', 'fasal'],
-  VoiceIntent.insights: ['ریٹ', 'قیمت', 'بھاؤ', 'بھاو', 'rate', 'price', 'bhao'],
+  VoiceIntent.profile: ['پروفائل', 'پروفیل', 'اکاؤنٹ', 'profile'],
+  VoiceIntent.marketplace: ['منڈی', 'بازار', 'مارکیٹ', 'بیچنا', 'بیچنی', 'بیچنے', 'ویچنا', 'ویچنی', 'فروخت', 'خریدار',
+      'market', 'mandi', 'bazar'],
+  VoiceIntent.crop: ['فصل', 'فصلیں', 'لسٹنگ', 'crop', 'fasal'],
+  // the long phrases outweigh 'منڈی' alone: "منڈی کے ریٹ" means rates, not the mandi
+  VoiceIntent.insights: ['ریٹ', 'قیمت', 'بھاؤ', 'بھاو', 'بھاء', 'منڈی کے ریٹ', 'منڈی کا ریٹ', 'منڈی کے بھاؤ',
+      'rate', 'price', 'bhao'],
 };
+
+/// Everyday words one letter away from a keyword of a different meaning; they
+/// never count as a misspelling of it. Grow this list from MISS lines in
+/// voice_eval (e.g. میری "my" ~ میٹی soil, قسمت "fate" ~ قیمت price,
+/// بیچے / پیچھے "back" ~ بیچنے sell, بیجنی "to sow" ~ بیچنی "to sell",
+/// Punjabi کنی "how much" ~ کنگی rust).
+final _neverFuzzy = {
+  'میری', 'میرے', 'قسمت', 'پیچھے', 'بیچھے', 'بیچے', 'بیجنا', 'بیجنی', 'بیجنے', 'بیجو', 'کنی',
+}.map(normalizeVoiceText).toSet();
 
 /// Sound-alike letters Urdu STT spells interchangeably (منڈی/مندی, مٹی/مطی, فصل/فسل),
 /// plus Arabic code points Whisper sometimes emits for Urdu letters (ه for ہ).
@@ -61,7 +74,9 @@ IntentMatch? matchIntentDetailed(String transcript) {
       if (text.contains(k)) {
         score += 2 * k.length;
         exact = true;
-      } else if (k.length >= 4 && tokens.any((t) => isWithinOneEdit(t, k))) {
+      // one-letter tolerance for 4+ letter keywords, except known everyday words
+      } else if (k.length >= 4 &&
+          tokens.any((t) => !_neverFuzzy.contains(t) && isWithinOneEdit(t, k))) {
         score += k.length;
       }
     }
@@ -99,7 +114,7 @@ bool isWithinOneEdit(String a, String b) {
 /// Farmer's spoken answer to a buyer's offer, or to any yes / no question.
 enum OfferReply { accept, reject }
 
-final _rejectWords = {'مسترد', 'رد', 'نہیں', 'نہ', 'انکار'}.map(normalizeVoiceText).toSet();
+final _rejectWords = {'مسترد', 'رد', 'نہیں', 'نئیں', 'نہ', 'انکار'}.map(normalizeVoiceText).toSet();
 final _acceptWords = {'قبول', 'منظور', 'منو', 'ٹھیک', 'ہاں', 'جی'}.map(normalizeVoiceText).toSet();
 
 /// Refusal wins over acceptance, so "منظور نہیں" / "نہ منو" mean reject.

@@ -16,10 +16,14 @@ void main() {
       expect(m.intent, VoiceIntent.marketplace);
       expect(m.exact, isTrue);
     });
-    test('one-letter-off word must be confirmed', () {
-      final m = matchIntentDetailed('قسمت')!; // "fate", one letter from "قیمت"
-      expect(m.intent, VoiceIntent.insights);
+    test('one-letter STT slip is matched but must be confirmed', () {
+      final m = matchIntentDetailed('ماندی کھولو')!; // Whisper turbo's spelling of منڈی
+      expect(m.intent, VoiceIntent.marketplace);
       expect(m.exact, isFalse);
+    });
+    test('everyday words one letter from a keyword are not matched', () {
+      expect(matchIntentDetailed('قسمت'), isNull); // "fate", not قیمت (price)
+      expect(matchIntentDetailed('پیچھے جاؤ'), isNull); // "go back", not بیچنے (sell)
     });
   });
 

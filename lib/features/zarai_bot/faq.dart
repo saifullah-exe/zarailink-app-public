@@ -1,14 +1,14 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../core/voice/intent_router.dart' show isWithinOneEdit, normalizeVoiceText;
 
 /// One question in the farming / app-help FAQ (SDS Module 13 FE-2).
 class FaqEntry {
+  /// Short stable name for logs and tests, e.g. 'wheat_irrigation'.
+  final String id;
   final String questionUr, questionEn, answerUr, answerEn;
 
   /// Words a farmer is likely to say; matched after normalizeVoiceText.
   final List<String> keywords;
-  const FaqEntry(this.questionUr, this.questionEn, this.answerUr, this.answerEn, this.keywords);
+  const FaqEntry(this.id, this.questionUr, this.questionEn, this.answerUr, this.answerEn, this.keywords);
 }
 
 // DRAFT CONTENT: general guidance written for the prototype. Have an agriculture
@@ -16,27 +16,31 @@ class FaqEntry {
 // farming answer before release.
 const faqEntries = <FaqEntry>[
   FaqEntry(
+    'wheat_irrigation',
     'گندم کو پہلا پانی کب لگانا چاہیے؟',
     'When should wheat get its first irrigation?',
     'عام طور پر گندم کو پہلا پانی بوائی کے تقریباً 20 سے 25 دن بعد دیا جاتا ہے۔ اس کے بعد شاخیں نکلنے، سٹہ نکلنے، پھول اور دانہ بننے کے وقت پانی خاص طور پر ضروری ہے۔ زمین اور موسم کے مطابق مقامی ماہرِ زراعت سے مشورہ کریں۔',
     'Wheat usually gets its first irrigation about 20–25 days after sowing. Water is then most important at tillering, booting, flowering and grain filling. Check with your local agriculture officer for your soil and weather.',
-    ['پانی', 'آبپاشی', 'سیراب', 'گندم', 'کنک', 'کدوں', 'کب'],
+    ['پانی', 'آبپاشی', 'سیراب', 'گندم', 'کنک'],
   ),
   FaqEntry(
+    'wheat_sowing',
     'گندم کی بوائی کا بہترین وقت کیا ہے؟',
     'What is the best time to sow wheat?',
     'پنجاب کے نہری علاقوں میں گندم کی بوائی عموماً نومبر کے مہینے میں بہتر رہتی ہے۔ دیر سے بوائی کرنے پر پیداوار کم ہو سکتی ہے۔ اپنے علاقے کی تجویز کردہ قسم اور وقت محکمہ زراعت سے معلوم کریں۔',
     'In the canal-irrigated areas of Punjab, wheat is usually best sown in November; late sowing can lower the yield. Ask the Agriculture Department for the recommended variety and date for your area.',
-    ['بوائی', 'کاشت', 'بیج', 'وقت', 'گندم', 'کنک'],
+    ['بوائی', 'کاشت', 'بیج', 'گندم', 'کنک'],
   ),
   FaqEntry(
+    'wheat_fertilizer',
     'گندم کو کھاد کتنی اور کب ڈالنی ہے؟',
     'How much fertilizer should wheat get, and when?',
     'فاسفورس والی کھاد (جیسے ڈی اے پی) عموماً بوائی کے وقت ڈالی جاتی ہے اور نائٹروجن (یوریا) کو حصوں میں پہلے اور دوسرے پانی کے ساتھ۔ صحیح مقدار کے لیے پہلے مٹی کا ٹیسٹ کروائیں — ایپ میں مٹی کا تجزیہ بھی دیکھیں۔',
     'Phosphorus fertilizer (such as DAP) is usually applied at sowing, and nitrogen (urea) in split doses with the first and second irrigation. Get a soil test first for the right amounts — see Soil Analysis in the app.',
-    ['کھاد', 'یوریا', 'ڈی اے پی', 'کتنی', 'ڈالنی', 'پاؤنی'],
+    ['کھاد', 'یوریا', 'ڈی اے پی', 'ڈالنی', 'پاؤنی'],
   ),
   FaqEntry(
+    'yellow_rust',
     'گندم پر پیلی کنگی (زرد زنگ) ہو تو کیا کریں؟',
     'What should I do about yellow rust on wheat?',
     'پیلی کنگی میں پتوں پر پیلے رنگ کی دھاریاں اور پاؤڈر نظر آتا ہے، خاص طور پر ٹھنڈے اور نم موسم میں۔ متاثرہ کھیت کی جلد پہچان کریں، اگلی بار بیماری کے خلاف مزاحم قسم کاشت کریں، اور سپرے کے لیے محکمہ زراعت کی تجویز کردہ پھپھوند کش دوا استعمال کریں۔ ایپ میں بیماری کی پہچان سے تصویر لے کر جانچ کریں۔',
@@ -44,6 +48,7 @@ const faqEntries = <FaqEntry>[
     ['کنگی', 'زنگ', 'رسٹ', 'پیلی', 'دھاریاں', 'دھبے'],
   ),
   FaqEntry(
+    'aphids',
     'گندم پر سست تیلا (ایفڈ) آ جائے تو کیا کریں؟',
     'What should I do about aphids on wheat?',
     'سست تیلا چھوٹے سبز یا کالے کیڑے ہوتے ہیں جو پتوں اور سٹوں کا رس چوستے ہیں۔ تھوڑی تعداد میں فائدہ مند کیڑے انہیں قابو کر لیتے ہیں، اس لیے صرف زیادہ حملے کی صورت میں ماہر کے مشورے سے سپرے کریں۔',
@@ -51,6 +56,7 @@ const faqEntries = <FaqEntry>[
     ['تیلا', 'ایفڈ', 'کیڑے', 'کیڑا', 'سست'],
   ),
   FaqEntry(
+    'pink_bollworm',
     'کپاس پر گلابی سنڈی کا حملہ ہو تو کیا کریں؟',
     'What should I do about pink bollworm on cotton?',
     'گلابی سنڈی ٹینڈوں کے اندر نقصان کرتی ہے۔ فیرومون ٹریپ لگا کر حملے پر نظر رکھیں، پچھلی فصل کی چھڑیاں اور گرے ہوئے ٹینڈے تلف کریں، اور سپرے محکمہ زراعت کی ہدایت کے مطابق کریں۔',
@@ -58,6 +64,7 @@ const faqEntries = <FaqEntry>[
     ['سنڈی', 'کپاس', 'کپاہ', 'گلابی', 'ٹینڈے', 'حملہ'],
   ),
   FaqEntry(
+    'soil_test',
     'مٹی کا ٹیسٹ کیسے اور کب کروائیں؟',
     'How and when should I get my soil tested?',
     'بوائی سے پہلے کھیت کے کئی حصوں سے تقریباً چھ انچ گہرائی تک مٹی لیں، اسے ملا کر ایک نمونہ بنائیں اور قریبی مٹی ٹیسٹنگ لیبارٹری بھیجیں۔ ہر دو تین سال بعد ٹیسٹ کروانا مفید ہے۔',
@@ -65,6 +72,7 @@ const faqEntries = <FaqEntry>[
     ['مٹی', 'ٹیسٹ', 'جانچ', 'نمونہ', 'لیبارٹری', 'زمین'],
   ),
   FaqEntry(
+    'weather',
     'اس ہفتے بارش ہو گی؟ موسم کہاں دیکھوں؟',
     'Will it rain this week? Where do I see the weather?',
     'موسم کی پیشگوئی ایپ کی ہوم اسکرین پر موسم والے حصے میں دیکھیں۔ تیز بارش کی پیشگوئی ہو تو آبپاشی روک دیں اور کٹی ہوئی فصل محفوظ جگہ رکھیں۔',
@@ -72,6 +80,7 @@ const faqEntries = <FaqEntry>[
     ['بارش', 'موسم', 'مینہ', 'بادل', 'پیشگوئی'],
   ),
   FaqEntry(
+    'sell_crop',
     'ایپ پر اپنی فصل کیسے بیچوں؟',
     'How do I sell my crop in the app?',
     'منڈی میں جا کر "فروخت" پر دبائیں، پھر "نئی لسٹنگ بنائیں"۔ آپ فارم خود بھر سکتے ہیں یا "بول کر بھریں" دبا کر بولیں، مثلاً: پچاس من گندم، کم از کم قیمت تین ہزار روپے فی من۔',
@@ -79,6 +88,7 @@ const faqEntries = <FaqEntry>[
     ['بیچوں', 'بیچنی', 'بیچنا', 'فروخت', 'ویچنی', 'لسٹنگ', 'منڈی'],
   ),
   FaqEntry(
+    'zaraiagent',
     'زرعی ایجنٹ (ZaraiAgent) کیا کرتا ہے؟',
     'What does ZaraiAgent do?',
     'ZaraiAgent آپ کی طرف سے خریداروں سے سودا کرتا ہے۔ آپ کم از کم قیمت اور آخری تاریخ بتاتے ہیں؛ اس سے کم بولیاں رد ہو جاتی ہیں اور آپ کی مانگی گئی قیمت پر بولی خود قبول ہو جاتی ہے۔ ہر پیشکش آپ بات چیت میں سن بھی سکتے ہیں۔',
@@ -86,6 +96,7 @@ const faqEntries = <FaqEntry>[
     ['ایجنٹ', 'زرعی', 'سودا', 'خودکار', 'بولی'],
   ),
   FaqEntry(
+    'disease_scan',
     'فصل کی بیماری کیسے پہچانوں؟',
     'How do I identify a crop disease?',
     'نیچے "بیماری" پر جائیں، فصل منتخب کریں اور متاثرہ پتے کی صاف تصویر لیں — تقریباً 15 سینٹی میٹر فاصلے سے، اچھی روشنی میں۔ انٹرنیٹ نہ ہو تو "آف لائن گندم اسکین" استعمال کریں۔',
@@ -118,6 +129,3 @@ FaqEntry? matchFaq(String question) {
   // ponytail: fixed threshold (one solid keyword); tune when real questions are logged
   return bestScore >= 6 ? best : null;
 }
-
-/// A question handed over from the global mic (MainPage) to the assistant tab.
-final pendingQuestionProvider = StateProvider<String?>((_) => null);
