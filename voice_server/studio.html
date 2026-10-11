@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZaraiLink Voice Studio</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 1080px; margin: 20px auto; padding: 0 16px; background: #f6f7f2; color: #1e3a2b; }
+  h1 { font-size: 22px; margin-bottom: 4px; } h2 { font-size: 17px; margin: 20px 0 6px; } h3 { margin: 0 0 6px; font-size: 15px; }
+  a { color: #2f6b3a; }
+  .meta { color: #5a665e; font-size: 13px; }
+  .tabs { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+  .tabs button { background: #e9efe4; color: #1e3a2b; } .tabs button.on { background: #1e3a2b; color: #fff; }
+  button { font-size: 15px; padding: 9px 14px; border: 0; border-radius: 10px; background: #2f6b3a; color: #fff; cursor: pointer; }
+  button.alt { background: #e9efe4; color: #1e3a2b; } button.bad { background: #b3261e; } button:disabled { opacity: .45; }
+  input, select, textarea { font-size: 15px; padding: 7px; border: 1px solid #c9d8cc; border-radius: 8px; box-sizing: border-box; max-width: 100%; }
+  label { font-size: 13px; color: #5a665e; display: block; }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 8px 0; }
+  .urdu { direction: rtl; font-size: 22px; line-height: 1.8; }
+  .card { background: #fff; border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 5px 8px; border-bottom: 1px solid #eef2ea; text-align: left; white-space: nowrap; }
+  th { color: #5a665e; font-weight: 600; } td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.text { white-space: normal; direction: rtl; text-align: right; font-size: 17px; min-width: 180px; }
+  tr.pick { cursor: pointer; } tr.pick:hover, tr.on { background: #eef5ea; }
+  td input, td select { width: 100%; min-width: 80px; padding: 4px; font-size: 14px; }
+  .ok { color: #1f7a3a; font-weight: 700; } .bad-t { color: #b3261e; font-weight: 700; }
+  progress { width: 100%; height: 14px; }
+  pre { background: #f0f3ec; padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 13px; white-space: pre-wrap; }
+  section { display: none; } section.on { display: block; }
+</style>
+</head>
+<body>
+<h1>ZaraiLink Voice Studio</h1>
+<p class="meta">Collect recordings, check them, compare speech models, export a fine-tuning dataset.
+  <a href="/record">Record prompts</a> · <a href="/lab">Voice Lab</a> · <a href="/">Quick test</a> · <span id="server"></span></p>
+
+<div class="tabs" id="tabs">
+  <button data-tab="overview" class="on">Overview</button>
+  <button data-tab="speakers">Speakers</button>
+  <button data-tab="review">Review</button>
+  <button data-tab="models">Models</button>
+  <button data-tab="export">Export &amp; share</button>
+</div>
+
+<!-- ── Overview ─────────────────────────────────────────────── -->
+<section id="overview" class="on">
+  <p class="meta">How much has been recorded. Recording itself happens on the <a href="/record">Record</a> page (works on a phone).</p>
+  <div id="overviewCards"></div>
+</section>
+
+<!-- ── Speakers ─────────────────────────────────────────────── -->
+<section id="speakers">
+  <p class="meta">One row per speaker. <b>Codes only, never names.</b> Give each partner their own prefix (a01…, b01…) so codes never clash.
+    Choose <b>split</b> before recording and never change it after training: <b>test</b> speakers are the ones a fine-tuned model must never hear.</p>
+  <div class="card scroll">
+    <table id="speakerTable"></table>
+    <div class="row"><button class="alt" id="addSpeaker">+ Add speaker</button><button id="saveSpeakers">Save</button><span class="meta" id="speakerStatus"></span></div>
+  </div>
+</section>
+
+<!-- ── Review ───────────────────────────────────────────────── -->
+<section id="review">
+  <p class="meta">Listen to each clip. The text must be <b>what was actually said</b>: that is what the model learns from and is scored against.</p>
+  <div class="row">
+    <div><label>Set</label><select id="rvSet"></select></div>
+    <div><label>Speaker</label><select id="rvSpeaker"></select></div>
+    <div><label>Show</label><select id="rvShow"><option value="todo">not reviewed yet</option><option value="all">all</option><option value="skip">skipped</option></select></div>
+    <span class="meta" id="rvCount"></span>
+  </div>
+  <div class="card" id="rvCard" hidden>
+    <div class="meta" id="rvMeta"></div>
+    <div class="urdu" id="rvPrompt"></div>
+    <audio id="rvAudio" controls style="width:100%;margin:8px 0"></audio>
+    <label for="rvText">What was said (edit if it differs from the prompt)</label>
+    <textarea id="rvText" class="urdu" rows="2" style="width:100%"></textarea>
+    <div class="row">
+      <button id="rvOk">✓ Save &amp; next</button>
+      <button class="alt" id="rvDraft">Draft with the speech model</button>
+      <button class="bad" id="rvSkip">✗ Unusable clip</button>
+      <button class="alt" id="rvPrev">←</button><button class="alt" id="rvNext">→</button>
+      <span class="meta" id="rvStatus"></span>
+    </div>
+  </div>
+</section>
+
+<!-- ── Models ───────────────────────────────────────────────── -->
+<section id="models">
+  <p class="meta">Transcribe a whole set with any Whisper model and compare. Runs in the background on this server and can be stopped and continued.
+    On a laptop without a GPU: small ≈ 5 s per clip, large-v3-turbo ≈ 20 s, large-v3 much slower.</p>
+  <div class="card">
+    <h3>Run a model</h3>
+    <div class="row">
+      <div><label>Set</label><select id="mdSet"></select></div>
+      <div><label>Model: a size, a Hugging Face repo, or a fine-tuned <code>ct2</code> folder on the server</label>
+        <input id="mdModel" list="modelList" size="44" placeholder="small">
+        <datalist id="modelList"><option value="small"><option value="medium"><option value="large-v3-turbo"><option value="large-v3"></datalist></div>
+      <div><label>Name in the table (optional)</label><input id="mdLabel" size="18" placeholder="auto"></div>
+      <label><input type="checkbox" id="mdHint" checked> farm-word hint</label>
+      <button id="mdRun">Start</button>
+    </div>
+    <div id="mdJob" hidden><progress id="mdBar" max="1" value="0"></progress>
+      <div class="row"><span class="meta" id="mdJobText"></span><button class="alt" id="mdCancel">Stop</button></div></div>
+    <details><summary class="meta">Add results made somewhere else (GPU notebook, another model family)</summary>
+      <div class="row"><div><label>CSV with columns file,hyp</label><input type="file" id="mdFile" accept=".csv"></div>
+        <div><label>Name in the table</label><input id="mdImportLabel" size="18"></div><button class="alt" id="mdImport">Add to this set</button></div>
+    </details>
+    <span class="meta" id="mdStatus"></span>
+  </div>
+  <div class="row">
+    <div><label>Score only</label><select id="mdFilter"></select></div>
+    <span class="meta">WER = word error rate, CER = character error rate (lower is better). <b>App right</b> = the app would have done the expected thing with that transcript.</span>
+  </div>
+  <div class="card scroll"><table id="mdTable"></table></div>
+  <div class="card scroll" id="mdDetailCard" hidden><h3 id="mdDetailTitle"></h3><table id="mdDetail"></table></div>
+</section>
+
+<!-- ── Export & share ───────────────────────────────────────── -->
+<section id="export">
+  <div class="card">
+    <h3>1. Fine-tuning dataset</h3>
+    <p class="meta">Builds train / dev / test from the <b>Punjabi training prompts</b>, split by the speaker sheet. Upload the zip to
+      <code>voice_eval/finetune/colab_finetune.ipynb</code> (see <code>voice_eval/PUNJABI_DATASET.md</code> §7).</p>
+    <div class="row"><button id="exBuild">Build dataset</button><a id="exDownload" href="/api/v1/studio/export/dataset.zip" hidden>Download manifest.zip</a></div>
+    <pre id="exLog" hidden></pre>
+  </div>
+  <div class="card">
+    <h3>2. Move recordings between partners</h3>
+    <p class="meta">If you collected on your own laptop, download everything and send the zip privately to whoever keeps the main dataset; they add it here.
+      Existing clips are never overwritten.</p>
+    <div class="row"><a href="/api/v1/studio/export/raw.zip"><button class="alt">Download all recordings (zip)</button></a>
+      <div><label>Add a partner's zip</label><input type="file" id="exFile" accept=".zip"></div><button class="alt" id="exImport">Add</button></div>
+    <span class="meta" id="exStatus"></span>
+  </div>
+  <div class="card">
+    <h3>3. Privacy</h3>
+    <p class="meta">These are real people's voices. Signed consent first, codes not names, never commit recordings to git, keep zips out of group chats,
+      and delete uploads from Colab / Kaggle / Drive after training.</p>
+  </div>
+</section>
+
+<script src="/lab/understand.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const SET_NAMES = { punjabi: 'Punjabi training prompts', statements: 'Test set: statements', commands: 'Test set: commands', synthetic: 'Synthetic voices (no speakers needed)' };
+async function api(path, opts) {
+  const r = await fetch('/api/v1/studio/' + path, opts);
+  const j = await r.json().catch(() => ({}));
+  const d = j.detail;  // FastAPI: a string, or a list of {loc, msg} for invalid fields
+  if (!r.ok) throw new Error(typeof d === 'string' ? d : Array.isArray(d) ? d.map(x => `${x.loc.slice(1).join(' ')}: ${x.msg}`).join('; ') : r.statusText);
+  return j;
+}
+const post = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+let speakers = [];
+
+// tabs
+$('tabs').onclick = e => {
+  const tab = e.target.dataset.tab; if (!tab) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b === e.target));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === tab));
+  ({ overview: loadOverview, speakers: loadSpeakers, review: loadReview, models: loadModels })[tab]?.();
+};
+for (const id of ['rvSet', 'mdSet']) {
+  $(id).innerHTML = Object.entries(SET_NAMES).filter(([k]) => id === 'mdSet' || k !== 'synthetic')
+    .map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+}
+
+// ── Overview
+async function loadOverview() {
+  const o = await api('overview');
+  $('server').textContent = `server model: ${o.stt} on ${o.device}` + (o.protected ? ' · team code on' : ' · no team code (fine on your own laptop only)');
+  $('overviewCards').innerHTML = Object.entries(o.sets).map(([name, s]) => {
+    const conds = [...new Set(Object.values(s.by_speaker).flatMap(c => Object.keys(c)))].sort();
+    const rows = Object.entries(s.by_speaker).sort().map(([spk, c]) =>
+      `<tr><td>${esc(spk)}</td>${conds.map(k => `<td class="num">${c[k] ?? 0} / ${s.prompts}</td>`).join('')}</tr>`).join('');
+    return `<div class="card"><h3>${SET_NAMES[name]}</h3>
+      <div class="meta">${s.prompts} prompts · ${s.clips} clips · ${(s.minutes / 60).toFixed(2)} h · ${s.reviewed} reviewed · ${s.skipped} marked unusable</div>
+      ${rows ? `<div class="scroll"><table><tr><th>Speaker</th>${conds.map(k => `<th class="num">${esc(k)}</th>`).join('')}</tr>${rows}</table></div>` : ''}</div>`;
+  }).join('');
+}
+
+// ── Speakers
+const FIELDS = ['speaker', 'split', 'gender', 'age_band', 'district', 'dialect', 'consent', 'notes'];
+const CHOICES = { split: ['', 'train', 'dev', 'test'], gender: ['', 'm', 'f'], age_band: ['', '18-24', '25-34', '35-44', '45-54', '55+'], consent: ['', 'yes'] };
+function drawSpeakers() {
+  $('speakerTable').innerHTML = `<tr>${FIELDS.map(f => `<th>${f.replace('_', ' ')}</th>`).join('')}<th></th></tr>` + speakers.map((s, i) =>
+    `<tr>${FIELDS.map(f => `<td>${CHOICES[f]
+      ? `<select data-i="${i}" data-f="${f}">${CHOICES[f].map(c => `<option${c === (s[f] ?? '') ? ' selected' : ''}>${c}</option>`).join('')}</select>`
+      : `<input data-i="${i}" data-f="${f}" value="${esc(s[f])}">`}</td>`).join('')}<td><button class="alt" data-del="${i}">×</button></td></tr>`).join('');
+}
+async function loadSpeakers() { speakers = await api('speakers'); drawSpeakers(); }
+$('speakerTable').onchange = e => { const { i, f } = e.target.dataset; if (f) speakers[i][f] = e.target.value.trim(); };
+$('speakerTable').onclick = e => { if (e.target.dataset.del) { speakers.splice(+e.target.dataset.del, 1); drawSpeakers(); } };
+$('addSpeaker').onclick = () => { speakers.push(Object.fromEntries(FIELDS.map(f => [f, '']))); drawSpeakers(); };
+$('saveSpeakers').onclick = async () => {
+  try { const r = await api('speakers', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(speakers) });
+    $('speakerStatus').textContent = `Saved ${r.saved} speakers. This removes nobody's recordings.`; }
+  catch (e) { $('speakerStatus').textContent = 'Not saved: ' + e.message + ' (codes: letters, digits and - only)'; }
+};
+
+// ── Review
+let clips = [], queue = [], at = 0;
+async function loadReview() {
+  clips = await api('clips?set=' + $('rvSet').value);
+  const keep = $('rvSpeaker').value;
+  $('rvSpeaker').innerHTML = '<option value="">all speakers</option>' + [...new Set(clips.map(c => c.speaker))].sort().map(s => `<option>${esc(s)}</option>`).join('');
+  $('rvSpeaker').value = [...$('rvSpeaker').options].some(o => o.value === keep) ? keep : '';
+  filterReview();
+}
+function filterReview() {
+  const spk = $('rvSpeaker').value, show = $('rvShow').value;
+  queue = clips.filter(c => (!spk || c.speaker === spk) && (show === 'all' || (show === 'skip' ? c.skip : !c.reviewed)));
+  at = 0; showClip();
+}
+function showClip() {
+  const done = clips.filter(c => c.reviewed).length;
+  $('rvCount').textContent = `${done} / ${clips.length} reviewed in this set` + (queue.length ? ` · clip ${at + 1} of ${queue.length} shown` : ' · nothing to show');
+  const c = queue[at];
+  $('rvCard').hidden = !c;
+  if (!c) return;
+  $('rvMeta').textContent = `${c.file} · ${c.sec} s · ${c.feature || ''}` + (c.skip ? ' · marked unusable' : c.reviewed ? ' · reviewed' : '');
+  $('rvPrompt').textContent = c.prompt;
+  $('rvText').value = c.text;
+  $('rvAudio').src = `/api/v1/studio/audio/${$('rvSet').value}/${c.file}`;
+  $('rvAudio').play().catch(() => {});
+  $('rvStatus').textContent = '';
+}
+async function saveClip(text) {
+  const c = queue[at];
+  try {
+    await post('transcript', { set: $('rvSet').value, file: c.file, text });
+    c.reviewed = true; c.skip = text === 'SKIP'; if (!c.skip) c.text = text;
+    if (at < queue.length - 1) at++;
+    showClip();
+  } catch (e) { $('rvStatus').textContent = 'Not saved: ' + e.message; }
+}
+$('rvOk').onclick = () => saveClip($('rvText').value);
+$('rvSkip').onclick = () => saveClip('SKIP');
+$('rvPrev').onclick = () => { if (at > 0) { at--; showClip(); } };
+$('rvNext').onclick = () => { if (at < queue.length - 1) { at++; showClip(); } };
+$('rvDraft').onclick = async () => {  // free-speech answers: let the server's model type a first draft
+  $('rvStatus').textContent = 'Transcribing…';
+  const fd = new FormData();
+  fd.append('audio', await (await fetch($('rvAudio').src)).blob(), 'clip.wav');
+  const r = await fetch('/api/v1/voice/stt', { method: 'POST', body: fd });
+  const j = await r.json();
+  if (r.ok) $('rvText').value = j.text;
+  $('rvStatus').textContent = r.ok ? 'Draft only: listen and correct it.' : 'Failed: ' + j.detail;
+};
+$('rvSet').onchange = loadReview; $('rvSpeaker').onchange = filterReview; $('rvShow').onchange = filterReview;
+
+// ── Models
+let runs = [], picked = '', poll;
+const pct = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : '—';
+function appRight(row) {  // the app's own understanding code (compiled Dart) judges the transcript
+  if (!row.expect) return null;
+  if (row.right === undefined) row.right = zlCheck(row.feature, row.expect, row.hyp) === '{}';
+  return row.right;
+}
+async function loadModels() {
+  speakers = await api('speakers');
+  runs = await api('results?set=' + $('mdSet').value);
+  const all = runs.flatMap(r => r.rows), keep = $('mdFilter').value;
+  const uniq = k => [...new Set(all.map(r => r[k]).filter(Boolean))].sort();
+  $('mdFilter').innerHTML = '<option value="">everything</option>'
+    + ['train', 'dev', 'test'].filter(s => speakers.some(p => p.split === s)).map(s => `<option value="split:${s}">${s} speakers</option>`).join('')
+    + uniq('speaker').map(s => `<option value="speaker:${esc(s)}">speaker ${esc(s)}</option>`).join('')
+    + uniq('condition').map(s => `<option value="condition:${esc(s)}">${esc(s)}</option>`).join('');
+  $('mdFilter').value = [...$('mdFilter').options].some(o => o.value === keep) ? keep : '';
+  drawModels();
+  const j = await api('job'); showJob(j);
+}
+function filtered(rows) {
+  const [kind, value] = $('mdFilter').value.split(':');
+  if (!kind) return rows;
+  if (kind === 'split') { const codes = new Set(speakers.filter(p => p.split === value).map(p => p.speaker)); return rows.filter(r => codes.has(r.speaker)); }
+  return rows.filter(r => r[kind] === value);
+}
+function drawModels() {
+  const sum = (rows, k) => rows.reduce((n, r) => n + r[k], 0);
+  const line = r => {
+    const rows = filtered(r.rows), judged = rows.filter(x => appRight(x) !== null);
+    const lang = l => { const x = rows.filter(q => q.lang === l); return pct(sum(x, 'we'), sum(x, 'wn')); };
+    const timed = rows.filter(x => x.sec);
+    return `<tr class="pick${r.label === picked ? ' on' : ''}" data-label="${esc(r.label)}"><td>${esc(r.label)}</td><td class="num">${rows.length}</td>
+      <td class="num">${pct(sum(rows, 'we'), sum(rows, 'wn'))}</td><td class="num">${lang('ur')}</td><td class="num">${lang('pa')}</td>
+      <td class="num">${pct(sum(rows, 'ce'), sum(rows, 'cn'))}</td>
+      <td class="num">${judged.length ? pct(judged.filter(appRight).length, judged.length) : '—'}</td>
+      <td class="num">${timed.length ? (sum(timed, 'sec') / timed.length).toFixed(1) + ' s' : '—'}</td></tr>`;
+  };
+  $('mdTable').innerHTML = runs.length
+    ? `<tr><th>Model</th><th class="num">Clips</th><th class="num">WER</th><th class="num">WER Urdu</th><th class="num">WER Punjabi</th><th class="num">CER</th><th class="num">App right</th><th class="num">Time / clip</th></tr>` + runs.map(line).join('')
+    : '<tr><td>No results for this set yet. Run a model above.</td></tr>';
+  const run = runs.find(r => r.label === picked);
+  $('mdDetailCard').hidden = !run;
+  if (!run) return;
+  const rows = filtered(run.rows).slice().sort((a, b) => b.we / (b.wn || 1) - a.we / (a.wn || 1));
+  $('mdDetailTitle').textContent = `${run.label}: clip by clip, worst first (${rows.length})`;
+  $('mdDetail').innerHTML = '<tr><th>Clip</th><th>Should be</th><th>Model heard</th><th class="num">Word errors</th><th>App</th></tr>' + rows.map(r => {
+    const a = appRight(r);
+    return `<tr><td>${esc(r.file.replace('.wav', ''))}</td><td class="text">${esc(r.ref)}</td><td class="text">${esc(r.hyp)}</td>
+      <td class="num">${r.we} / ${r.wn}</td><td>${a === null ? '' : a ? '<span class="ok">✓</span>' : '<span class="bad-t">✗</span>'}</td></tr>`;
+  }).join('');
+}
+$('mdTable').onclick = e => { const tr = e.target.closest('tr.pick'); if (tr) { picked = picked === tr.dataset.label ? '' : tr.dataset.label; drawModels(); } };
+$('mdSet').onchange = () => { picked = ''; loadModels(); };
+$('mdFilter').onchange = drawModels;
+function showJob(j) {
+  clearTimeout(poll);
+  $('mdJob').hidden = !j.running && !j.error && !j.total;
+  $('mdBar').max = j.total || 1; $('mdBar').value = j.done || 0;
+  const left = j.running && j.done > 0 ? ` · about ${Math.ceil((Date.now() / 1000 - j.started) / j.done * (j.total - j.done) / 60)} min left` : '';
+  $('mdJobText').textContent = j.error ? 'Failed: ' + j.error
+    : j.total === undefined ? '' : `${j.label} on ${SET_NAMES[j.set]}: ${j.done} / ${j.total}`
+      + (j.running ? (j.total ? left : ' · loading the model (first use downloads it)') : j.cancel ? ' · stopped (Start again to continue)' : ' · finished');
+  $('mdRun').disabled = !!j.running; $('mdCancel').hidden = !j.running;
+  if (j.running) poll = setTimeout(async () => { const n = await api('job'); if (!n.running) await loadModels(); else showJob(n); }, 3000);
+}
+$('mdRun').onclick = async () => {
+  $('mdStatus').textContent = '';
+  try { showJob(await post('run', { set: $('mdSet').value, model: $('mdModel').value.trim() || 'small', label: $('mdLabel').value.trim(), prompt: $('mdHint').checked })); }
+  catch (e) { $('mdStatus').textContent = e.message; }
+};
+$('mdCancel').onclick = () => post('job/cancel', {});
+$('mdImport').onclick = async () => {
+  const fd = new FormData();
+  if (!$('mdFile').files[0]) { $('mdStatus').textContent = 'Choose a CSV file first.'; return; }
+  fd.append('file', $('mdFile').files[0]); fd.append('set', $('mdSet').value); fd.append('label', $('mdImportLabel').value.trim());
+  try { const r = await api('results/import', { method: 'POST', body: fd }); $('mdStatus').textContent = `Added ${r.imported} rows.`; loadModels(); }
+  catch (e) { $('mdStatus').textContent = 'Not added: ' + e.message; }
+};
+
+// ── Export
+$('exBuild').onclick = async () => {
+  $('exBuild').disabled = true; $('exLog').hidden = false; $('exLog').textContent = 'Building…';
+  try { const r = await post('export/dataset', {}); $('exLog').textContent = r.log || '(no output)'; $('exDownload').hidden = !r.ok; }
+  catch (e) { $('exLog').textContent = e.message; }
+  $('exBuild').disabled = false;
+};
+$('exImport').onclick = async () => {
+  if (!$('exFile').files[0]) { $('exStatus').textContent = 'Choose a zip file first.'; return; }
+  const fd = new FormData(); fd.append('file', $('exFile').files[0]);
+  $('exStatus').textContent = 'Uploading…';
+  try { const r = await api('import/raw', { method: 'POST', body: fd });
+    $('exStatus').textContent = `Added ${r.clips_added} clips, ${r.transcripts_added} transcripts, ${r.speakers_added} speakers. ${r.clips_skipped} clips were already here and were left alone.`; }
+  catch (e) { $('exStatus').textContent = 'Not added: ' + e.message; }
+};
+
+loadOverview();
+</script>
+</body>
+</html>

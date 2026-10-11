@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZaraiLink Voice Lab</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 20px auto; padding: 0 16px; background: #f6f7f2; color: #1e3a2b; }
+  h1 { font-size: 22px; margin-bottom: 4px; } h2 { font-size: 16px; margin: 18px 0 6px; }
+  .meta { color: #5a665e; font-size: 13px; }
+  .tabs { display: flex; gap: 8px; margin: 14px 0; }
+  .tabs button { background: #e9efe4; color: #1e3a2b; } .tabs button.on { background: #1e3a2b; color: #fff; }
+  button { font-size: 16px; padding: 10px 16px; border: 0; border-radius: 10px; background: #2f6b3a; color: #fff; cursor: pointer; }
+  button.rec { background: #b3261e; } button.alt { background: #e9efe4; color: #1e3a2b; } button:disabled { opacity: .45; }
+  input, select, textarea { font-size: 16px; padding: 8px; border: 1px solid #c9d8cc; border-radius: 8px; box-sizing: border-box; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .urdu { direction: rtl; font-size: 24px; line-height: 1.8; }
+  .card { background: #fff; border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+  .card h3 { margin: 0 0 6px; font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; } td { padding: 4px 6px; border-bottom: 1px solid #eef2ea; }
+  td:first-child { color: #5a665e; width: 45%; }
+  .ok { color: #1f7a3a; font-weight: 700; } .bad { color: #b3261e; font-weight: 700; }
+  .score { font-size: 20px; font-weight: 700; }
+  #drill, #free { display: none; }
+</style>
+</head>
+<body>
+<h1>ZaraiLink Voice Lab</h1>
+<p class="meta"><a href="/studio">← Voice Studio</a></p>
+<p class="meta">Test speech recognition + the app's understanding before it reaches the app. The understanding runs the app's own Dart code (compiled to JavaScript), so what you see here is what the app would do. Speech model: <b id="model">…</b></p>
+
+<div class="tabs">
+  <button id="tabFree" class="on">Try anything</button>
+  <button id="tabDrill">Statement drill (scored)</button>
+</div>
+
+<!-- ── Free testing ───────────────────────────────────────────── -->
+<div id="free">
+  <div class="row">
+    <button id="freeRec">🎤 Speak</button>
+    <input id="typed" class="urdu" style="flex:1;min-width:240px;font-size:18px" placeholder="…یا یہاں لکھیں">
+    <button id="typedGo" class="alt">Understand</button>
+  </div>
+  <p class="meta" id="freeStatus"></p>
+  <div id="freeOut"></div>
+</div>
+
+<!-- ── Statement drill ────────────────────────────────────────── -->
+<div id="drill">
+  <div class="row">
+    <label>Speaker <input id="speaker" value="spk01" size="8"></label>
+    <label>Where <select id="condition"><option value="quiet">quiet</option><option value="field">outside / noisy</option></select></label>
+    <label><input type="checkbox" id="keep" checked> keep recordings (consent given)</label>
+  </div>
+  <div class="card">
+    <p class="meta" id="drillMeta"></p>
+    <p class="urdu" id="drillText">…</p>
+    <p class="meta">Expected: <code id="drillExpect"></code></p>
+  </div>
+  <div class="row">
+    <button id="drillRec">🎤 Say it</button>
+    <button id="drillSkip" class="alt">Skip</button>
+    <span class="score" id="drillScore"></span>
+  </div>
+  <p class="meta" id="drillStatus"></p>
+  <div id="drillOut"></div>
+</div>
+
+<script src="/lab/understand.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const SCREENS = { home: 'ہوم', soil: 'مٹی کا تجزیہ', disease: 'بیماری کی پہچان', aiHelp: 'زرعی مدد',
+  profile: 'پروفائل', marketplace: 'منڈی', crop: 'میری فصلیں', insights: 'منڈی کے ریٹ' };
+const CROPS = { wheat: 'گندم', maize: 'مکئی', rice: 'چاول', cotton: 'کپاس', potato: 'آلو', tomato: 'ٹماٹر', onion: 'پیاز', sugarcane: 'گنا' };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+fetch('/health').then(r => r.json()).then(j => $('model').textContent = j.stt).catch(() => {});
+
+// ── recording + speech-to-text (stops by itself after 8 s) ──
+async function recordAndTranscribe(button, label) {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { throw new Error('Microphone blocked: ' + e.message); }
+  const rec = new MediaRecorder(stream), chunks = [];
+  rec.ondataavailable = e => chunks.push(e.data);
+  const stopped = new Promise(res => rec.onstop = res);
+  rec.start();
+  button.textContent = '⏹ Stop'; button.className = 'rec';
+  const stop = () => rec.state === 'recording' && rec.stop();
+  button.onclick = stop; const timer = setTimeout(stop, 8000);
+  await stopped; clearTimeout(timer);
+  stream.getTracks().forEach(t => t.stop());
+  button.textContent = label; button.className = '';
+  const blob = new Blob(chunks, { type: rec.mimeType });
+  const fd = new FormData(); fd.append('audio', blob, 'clip.webm');
+  const r = await fetch('/api/v1/voice/stt', { method: 'POST', body: fd });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.detail || r.status);
+  return { text: j.text, seconds: j.elapsed_s, blob };
+}
+
+// ── what the app would do with a sentence ──
+function describe(text) {
+  const u = JSON.parse(zlUnderstand(text)), c = u.command, l = u.listing;
+  let home, reply;
+  if (c.action === 'faq') { home = `Opens Zarai Madad and answers: «${c.faq.question}»`; reply = c.faq.answer; }
+  else if (c.action === 'none') { home = 'Not understood — asks the farmer to say it again'; reply = 'معاف کیجیے، سمجھ نہیں آیا۔ دوبارہ بولیں۔'; }
+  else if (!c.exact) { home = `Unsure — asks “did you mean ${SCREENS[c.action]}?” (yes/no by voice)`; reply = `کیا آپ ${SCREENS[c.action]} کھولنا چاہتے ہیں؟`; }
+  else if (c.rateCrop) { home = `Opens ${SCREENS[c.action]} and speaks the ${c.rateCrop} rate from live listings`; reply = `${CROPS[c.rateCrop] ?? c.rateCrop} کا ریٹ سنایا جائے گا`; }
+  else { home = `Opens ${SCREENS[c.action]}`; reply = `${SCREENS[c.action]} کھول رہے ہیں`; }
+  const fields = [['Crop', CROPS[l.crop] ?? l.crop], ['Quantity (maund)', l.quantityMaund], ['Minimum price', l.reservationPrice],
+    ['Asking price', l.preferredPrice], ['Counter-offer price', l.counterPrice], ['Price unit', l.priceUnit],
+    ['Deadline (days)', l.deadlineDays], ['Minimum order (maund)', l.minOrderMaund], ['Min buyer score', l.minBuyerScore]]
+    .filter(([, v]) => v !== null && v !== undefined && v !== '');
+  const price = l.counterPrice || l.preferredPrice || l.reservationPrice;
+  const chat = price || l.quantityMaund ? `Opens the counter-offer sheet${price ? ' at Rs ' + price : ''}${l.quantityMaund ? ', ' + l.quantityMaund + ' maund' : ''}`
+    : u.offerReply ? `Asks to confirm: ${u.offerReply} the buyer's offer` : 'Not understood';
+  return { u, home, reply, fields, chat };
+}
+
+function render(target, text, extraHtml = '') {
+  const d = describe(text);
+  target.innerHTML = `
+    <div class="card"><h3>Heard</h3><p class="urdu">${esc(text) || '<span class="meta">(nothing)</span>'}</p>${extraHtml}</div>
+    <div class="card"><h3>🏠 Home mic</h3><p>${esc(d.home)}</p>
+      <p class="urdu" style="font-size:18px">🔊 ${esc(d.reply)} <button class="alt" data-say>Hear it</button></p></div>
+    <div class="card"><h3>📝 Create Listing — “بول کر بھریں”</h3>${d.fields.length
+      ? '<table>' + d.fields.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('') + '</table>'
+        + `<p class="urdu" style="font-size:18px">🔊 ${esc(d.u.listing.readBack)}</p>`
+      : '<p class="meta">No listing terms found.</p>'}</div>
+    <div class="card"><h3>🤝 Chat with a buyer</h3><p>${esc(d.chat)}</p></div>`;
+  target.querySelector('[data-say]').onclick = () => speak(d.reply);
+  return d;
+}
+
+async function speak(text) {
+  const r = await fetch('/api/v1/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  if (r.ok) new Audio(URL.createObjectURL(await r.blob())).play();
+}
+
+async function log(entry) {
+  await fetch('/api/v1/eval/lab-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
+}
+
+// ── Free mode ──
+function showFree(text, note) {
+  const d = render($('freeOut'), text, `<p class="meta">${esc(note)}</p>
+    <div class="row"><button data-v="right">✓ Right</button><button class="alt" data-v="wrong">✗ Wrong</button>
+    <input data-note placeholder="what should it have done?" style="flex:1"></div>`);
+  $('freeOut').querySelectorAll('[data-v]').forEach(b => b.onclick = async () => {
+    await log({ transcript: text, verdict: b.dataset.v, app_did: d.u.command.action, note: $('freeOut').querySelector('[data-note]').value });
+    $('freeStatus').textContent = 'Logged to voice_eval/results/lab_log.csv';
+  });
+}
+$('freeRec').onclick = async function freeHandler() {
+  $('freeStatus').textContent = 'Listening… (stops by itself after 8 s)';
+  try { const r = await recordAndTranscribe($('freeRec'), '🎤 Speak'); $('freeStatus').textContent = ''; showFree(r.text, `speech-to-text ${r.seconds}s`); }
+  catch (e) { $('freeStatus').textContent = e.message; }
+  $('freeRec').onclick = freeHandler; // recordAndTranscribe borrowed the button while recording
+};
+$('typedGo').onclick = () => showFree($('typed').value.trim(), 'typed text (no speech recognition)');
+$('typed').onkeydown = e => e.key === 'Enter' && $('typedGo').onclick();
+
+// ── Drill mode ──
+let statements = [], idx = 0, right = 0, tried = 0;
+async function loadDrill() {
+  const q = new URLSearchParams({ set: 'statements', speaker: $('speaker').value, condition: $('condition').value });
+  statements = await (await fetch('/api/v1/eval/phrases?' + q)).json();
+  idx = Math.max(0, statements.findIndex(s => !s.done)); showStatement();
+}
+function showStatement() {
+  const s = statements[idx];
+  if (!s) { $('drillText').textContent = '✓ End of the list'; return; }
+  $('drillText').textContent = s.text; $('drillExpect').textContent = `${s.feature}: ${s.expect}`;
+  $('drillMeta').textContent = `${s.id} · ${s.lang === 'pa' ? 'Punjabi' : 'Urdu'} · ${idx + 1} / ${statements.length}`;
+}
+$('drillRec').onclick = async function drillHandler() {
+  const s = statements[idx]; if (!s) return;
+  $('drillStatus').textContent = 'Listening…';
+  try {
+    const r = await recordAndTranscribe($('drillRec'), '🎤 Say it');
+    const wrong = JSON.parse(zlCheck(s.feature, s.expect, r.text));
+    const ok = Object.keys(wrong).length === 0; tried++; if (ok) right++;
+    $('drillScore').textContent = `${right} / ${tried} correct`;
+    render($('drillOut'), r.text, `<p class="${ok ? 'ok' : 'bad'}">${ok ? '✅ The app would get this right' : '❌ Wrong: ' + esc(JSON.stringify(wrong))}</p>`);
+    await log({ transcript: r.text, verdict: ok ? 'right' : 'wrong', statement_id: s.id, expect: s.expect, app_did: JSON.stringify(wrong) });
+    if ($('keep').checked) {
+      const fd = new FormData(); fd.append('audio', r.blob, 'clip.webm'); fd.append('id', s.id);
+      fd.append('speaker', $('speaker').value.trim()); fd.append('condition', $('condition').value); fd.append('set', 'statements');
+      await fetch('/api/v1/eval/recording', { method: 'POST', body: fd });
+    }
+    $('drillStatus').textContent = `speech-to-text ${r.seconds}s · logged${$('keep').checked ? ' · recording saved' : ''}`;
+    idx++; showStatement();
+  } catch (e) { $('drillStatus').textContent = e.message; }
+  $('drillRec').onclick = drillHandler;
+};
+$('drillSkip').onclick = () => { idx++; showStatement(); };
+$('speaker').onchange = loadDrill; $('condition').onchange = loadDrill;
+
+// ── tabs ──
+function tab(name) {
+  $('free').style.display = name === 'free' ? 'block' : 'none';
+  $('drill').style.display = name === 'drill' ? 'block' : 'none';
+  $('tabFree').className = name === 'free' ? 'on' : ''; $('tabDrill').className = name === 'drill' ? 'on' : '';
+  if (name === 'drill' && !statements.length) loadDrill();
+}
+$('tabFree').onclick = () => tab('free'); $('tabDrill').onclick = () => tab('drill');
+tab('free');
+</script>
+</body>
+</html>

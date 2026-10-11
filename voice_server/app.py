@@ -1,15 +1,16 @@
 """ZaraiLink voice service (SDS SI-6 / SI-7): speech-to-text and Urdu text-to-speech.
 
-    pip install fastapi uvicorn python-multipart faster-whisper transformers torch soundfile
+    pip install -r requirements.txt
     uvicorn app:app --host 0.0.0.0 --port 8000
+
+This file alone is what the Flutter app needs (and what colab_voice_server.ipynb runs).
+studio.py adds the team's recording, review and model-comparison pages on top of it.
 
 Env: STT_MODEL (default large-v3-turbo; a local CTranslate2 folder also works).
 """
-import csv
 import io
 import json
 import os
-import re
 import tempfile
 import time
 import urllib.request
@@ -25,7 +26,6 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from faster_whisper import WhisperModel
-from faster_whisper.audio import decode_audio
 from pydantic import BaseModel
 from transformers import AutoTokenizer, VitsModel
 
@@ -116,51 +116,6 @@ async def speak(body: TtsIn):
     if body.engine == 'mms':
         return Response(await run_in_threadpool(_mms, body.text), media_type='audio/wav')
     raise HTTPException(400, 'engine must be mms, parler or edge')
-
-
-# ── Recording real speakers for voice_eval (TRAINING_PLAN.md §4) ─────────────
-EVAL_DIR = Path(os.getenv('EVAL_DIR', HERE.parent / 'voice_eval'))
-SAFE = re.compile(r'^[A-Za-z0-9-]{1,32}$')  # speaker / condition become part of a file name
-
-
-def _phrases():
-    path = EVAL_DIR / 'commands.csv'
-    if not path.exists():
-        raise HTTPException(404, f'{path} not found (set EVAL_DIR)')
-    return list(csv.DictReader(open(path, encoding='utf-8-sig')))
-
-
-@app.get('/record')
-def record_page():
-    return FileResponse(HERE / 'record.html')
-
-
-@app.get('/api/v1/eval/phrases')
-def eval_phrases(speaker: str = '', condition: str = ''):
-    """All test phrases; `done` marks the ones this speaker already recorded in this condition."""
-    done = set()
-    if SAFE.match(speaker) and SAFE.match(condition):
-        done = {f.name.split('_')[0] for f in (EVAL_DIR / 'recordings').glob(f'*_{speaker}_{condition}.wav')}
-    return [{'id': r['id'], 'lang': r['lang'], 'text': r['text'], 'done': r['id'] in done} for r in _phrases()]
-
-
-@app.post('/api/v1/eval/recording')
-async def save_recording(audio: UploadFile = File(...), id: str = Form(...),
-                         speaker: str = Form(...), condition: str = Form(...)):
-    if id not in {r['id'] for r in _phrases()}:
-        raise HTTPException(400, 'unknown phrase id')
-    if not (SAFE.match(speaker) and SAFE.match(condition)):
-        raise HTTPException(400, 'speaker and condition: letters, digits and - only (max 32)')
-    data = await audio.read()
-    if not data or len(data) > 5_000_000:
-        raise HTTPException(400, 'audio missing or larger than 5 MB')
-    wave = decode_audio(io.BytesIO(data), sampling_rate=16000)  # any browser format -> 16 kHz mono
-    if len(wave) < 16000 * 0.3:
-        raise HTTPException(400, 'recording too short')
-    out = EVAL_DIR / 'recordings' / f'{id}_{speaker}_{condition}.wav'
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sf.write(out, wave, 16000)
-    return {'saved': out.name, 'seconds': round(len(wave) / 16000, 1)}
 
 
 @app.get('/')

@@ -19,11 +19,18 @@
 </style>
 </head>
 <body>
-<h1>Record the ZaraiLink voice test set</h1>
-<p class="note">Ask each person for consent first and tell them what the recordings are for (testing and improving ZaraiLink's speech recognition). Use a speaker code, not a name. Recordings stay on this computer in <code>voice_eval/recordings/</code>.</p>
+<h1>Record for ZaraiLink</h1>
+<p class="meta"><a href="/studio">← Voice Studio</a></p>
+<p class="note">Ask each person for consent first and tell them what the recordings are for (testing and improving ZaraiLink's speech recognition). Use a speaker code, not a name. Recordings stay on this computer in <code>voice_eval/recordings/</code> (test sets) and <code>voice_eval/dataset/</code> (training prompts).</p>
 
+<label for="set">What to record</label>
+<select id="set">
+  <option value="punjabi">Punjabi training prompts (for fine-tuning)</option>
+  <option value="commands">Test set — 57 commands (for RESULTS.md)</option>
+  <option value="statements">Test set — 97 statements with expected answers</option>
+</select>
 <div class="row">
-  <div><label for="speaker">Speaker code (e.g. spk01)</label><input id="speaker" value="spk01" pattern="[A-Za-z0-9-]{1,32}"></div>
+  <div><label for="speaker">Speaker code (e.g. spk01)</label><input id="speaker" placeholder="your code" autocapitalize="none" pattern="[A-Za-z0-9-]{1,32}"></div>
   <div><label for="condition">Where</label>
     <select id="condition"><option value="quiet">quiet room</option><option value="field">outside / noisy</option></select></div>
 </div>
@@ -45,7 +52,7 @@ const $ = id => document.getElementById(id);
 let phrases = [], index = 0, recorder, chunks = [], blob = null, timer;
 
 async function load() {
-  const q = new URLSearchParams({ speaker: $('speaker').value, condition: $('condition').value });
+  const q = new URLSearchParams({ set: $('set').value, speaker: $('speaker').value, condition: $('condition').value });
   const r = await fetch('/api/v1/eval/phrases?' + q);
   if (!r.ok) { $('phrase').textContent = 'Could not load phrases: ' + (await r.json()).detail; return; }
   phrases = await r.json();
@@ -63,11 +70,13 @@ function show() {
   }
   const p = phrases[index];
   $('phrase').textContent = p.text;
-  $('meta').textContent = `${p.id} · ${p.lang === 'pa' ? 'Punjabi' : 'Urdu'} · ${done} / ${phrases.length} recorded`;
+  $('meta').textContent = `${p.id} · ${p.lang === 'pa' ? 'Punjabi' : 'Urdu'}${p.feature === 'free' ? ' · answer in your own words (up to 28 s)' : ''} · ${done} / ${phrases.length} recorded`;
 }
 
 $('rec').onclick = async () => {
   if (recorder && recorder.state === 'recording') return recorder.stop();
+  // no shared default: two phones on the same code would overwrite each other's clips
+  if (!/^[A-Za-z0-9-]{1,32}$/.test($('speaker').value.trim())) { $('status').textContent = 'Enter the speaker code first (letters, digits and - only).'; $('speaker').focus(); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch (e) { $('status').textContent = 'Microphone blocked: ' + e.message; return; }
@@ -84,7 +93,8 @@ $('rec').onclick = async () => {
   };
   recorder.start();
   $('rec').textContent = '⏹ Stop'; $('rec').className = 'rec';
-  timer = setTimeout(() => recorder.state === 'recording' && recorder.stop(), 12000);
+  // free-speech answers get longer, but stay under Whisper's 30 s training window
+  timer = setTimeout(() => recorder.state === 'recording' && recorder.stop(), phrases[index].feature === 'free' ? 28000 : 12000);
 };
 
 $('save').onclick = async () => {
@@ -95,6 +105,7 @@ $('save').onclick = async () => {
   fd.append('id', phrases[index].id);
   fd.append('speaker', $('speaker').value.trim());
   fd.append('condition', $('condition').value);
+  fd.append('set', $('set').value);
   const r = await fetch('/api/v1/eval/recording', { method: 'POST', body: fd });
   const j = await r.json();
   if (!r.ok) { $('status').textContent = 'Not saved: ' + j.detail; $('save').disabled = false; return; }
@@ -111,8 +122,10 @@ function next() {
 }
 
 $('skip').onclick = () => { index = phrases.findIndex((p, i) => i > index && !p.done); show(); };
-$('speaker').onchange = load;
+$('speaker').onchange = () => { try { localStorage.setItem('speaker', $('speaker').value.trim()); } catch (e) {} load(); };
+try { $('speaker').value = localStorage.getItem('speaker') || ''; } catch (e) {}  // each phone remembers its speaker
 $('condition').onchange = load;
+$('set').onchange = load;
 load();
 </script>
 </body>
