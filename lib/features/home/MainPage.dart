@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:zarailink_app/features/disease_detection/screens/dieasedetection.dart';
+import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/home/HomeScreen.dart';
 import 'package:zarailink_app/features/profile/screens/farmer_profile_screen.dart';
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
@@ -20,7 +20,7 @@ class MainState extends State<MainPage> {
   final List<Widget> _screens = [
     HomeScreen(),
     SoilAnalysis(),
-    DiseaseDetection(),
+    const DiseaseScanScreen(showAppBar: false), // MainPage has its own app bar
     Askaiscreen(),
     FarmerProfileScreen(),
   ];

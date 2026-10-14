@@ -10,6 +10,12 @@
 //   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
 //   model's input size (300x300 for the B3 model, read from the model itself).
 //   Large photos are shrunk with an averaging (antialiased) filter.
+//
+// healthy_boost (tomato_config.json, default 1.0 = no change): the Healthy
+//   probability is multiplied by it, then all scores are renormalised, before
+//   the top class is picked (same rule as maize/sugarcane).
+//   > 1 = says Healthy more often (and calls more diseased leaves Healthy),
+//   < 1 = says Healthy less often. Change it only after phone-testing Healthy.
 // ============================================================================
 
 import 'dart:convert';
@@ -69,10 +75,12 @@ class TomatoDiseaseClassifier {
   late final List<String> _labels;
   int _inputSize = 300;
   double _unsureThreshold = 0.61; // overwritten from tomato_config.json
+  double _healthyBoost = 1.0; // overwritten from tomato_config.json
   bool _isLoaded = false;
 
   bool get isLoaded => _isLoaded;
   double get unsureThreshold => _unsureThreshold;
+  double get healthyBoost => _healthyBoost;
   int get inputSize => _inputSize;
 
   /// True when the model's top probability is below the "unsure" threshold.
@@ -102,8 +110,11 @@ class TomatoDiseaseClassifier {
       if (cfg['unsure_threshold'] != null) {
         _unsureThreshold = (cfg['unsure_threshold'] as num).toDouble();
       }
+      if (cfg['healthy_boost'] != null) {
+        _healthyBoost = (cfg['healthy_boost'] as num).toDouble();
+      }
     } catch (_) {
-      // keep default threshold
+      // keep defaults
     }
 
     final outSize = _interpreter.getOutputTensor(0).shape.last;
@@ -130,6 +141,18 @@ class TomatoDiseaseClassifier {
     _interpreter.run(input, output);
 
     final scores = List<double>.from(output[0]);
+
+    // healthy_boost: scale Healthy, renormalise (same as maize/sugarcane).
+    final healthyIdx = _labels.indexOf('Healthy');
+    if (healthyIdx >= 0 && _healthyBoost != 1.0) {
+      scores[healthyIdx] *= _healthyBoost;
+      final sum = scores.fold<double>(0, (a, b) => a + b);
+      if (sum > 0) {
+        for (var i = 0; i < scores.length; i++) {
+          scores[i] /= sum;
+        }
+      }
+    }
     final ranked = List.generate(
       scores.length,
           (i) => MapEntry(_formatLabel(_labels[i]), scores[i]),

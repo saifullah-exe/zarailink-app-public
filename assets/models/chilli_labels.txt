@@ -1,0 +1,5 @@
+Healthy
+Leaf_Curl
+Leaf_Spot
+Nutrient_Deficiency
+Powdery_Mildew

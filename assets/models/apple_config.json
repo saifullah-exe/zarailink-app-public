@@ -1,0 +1,17 @@
+{
+    "classes":  [
+                    "Alternaria",
+                    "Healthy",
+                    "Mosaic",
+                    "Other_Disease",
+                    "Rust",
+                    "Scab"
+                ],
+    "img_size":  300,
+    "unsure_threshold":  0.5900000000000002,
+    "model_variant":  "finetuned",
+    "input":  "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255",
+    "healthy_boost":  1,
+    "healthy_boost_note":  "app: multiply the Healthy probability by healthy_boost, renormalise, then take the top class",
+    "app_note":  "healthy_boost set to 1.0 by hand (notebook chose 3.0; on DKAP 3.0 raised diseased-called-Healthy 28.5% -\u003e 36.9%). Apple v2, 2026-10-11."
+}

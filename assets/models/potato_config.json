@@ -1,0 +1,13 @@
+{
+  "classes": [
+    "Early_Blight",
+    "Healthy",
+    "Late_Blight"
+  ],
+  "img_size": 300,
+  "unsure_threshold": 0.7600000000000003,
+  "model_variant": "finetuned",
+  "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255",
+  "healthy_boost": 1.0,
+  "healthy_boost_note": "notebook chose 3.0 on val, but on unknown diseases it raises false-Healthy (Virus 85%->92%, Bacteria 48%->59%); app uses 1.0"
+}

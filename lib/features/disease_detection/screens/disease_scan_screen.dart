@@ -3,37 +3,82 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'core/theme/app_theme.dart';
-import 'rice_disease_detection.dart';
-import 'wheat_disease_classifier.dart';
-import 'tomato_disease_classifier.dart';
-import 'cotton_disease_classifier.dart';
+import '../../../core/theme/app_theme.dart';
+import '../classifiers/cotton_disease_classifier.dart';
+import '../classifiers/sugarcane_disease_classifier.dart';
+import '../classifiers/maize_disease_classifier.dart';
+import '../classifiers/potato_disease_classifier.dart';
+import '../classifiers/apple_disease_classifier.dart';
+import '../classifiers/banana_disease_classifier.dart';
+import '../classifiers/mango_disease_classifier.dart';
+import '../classifiers/chilli_disease_classifier.dart';
+import '../classifiers/wheat_combined_classifier.dart';
+import '../classifiers/tomato_combined_classifier.dart';
 
 /// Supported crops for on-device disease detection.
+/// Wheat and Tomato each run two models on the same photo (ours + the
+/// alternate model in assets/models/alternates/) and show one answer; see
+/// wheat_combined_classifier.dart and tomato_combined_classifier.dart.
 enum CropType {
   wheat(
     name: 'Wheat',
     urduName: 'گندم',
     emoji: '🌾',
-    modelDesc: 'Wheat Disease Model (Float32 • 18 classes)',
-  ),
-  rice(
-    name: 'Rice',
-    urduName: 'چاول',
-    emoji: '🍚',
-    modelDesc: 'Rice Disease Model (INT8 Quantized • 9 classes)',
+    modelDesc: 'Wheat: 2 models (alternate main + ours for Tan spot)',
   ),
   tomato(
     name: 'Tomato',
     urduName: 'ٹماٹر',
     emoji: '🍅',
-    modelDesc: 'Tomato Disease Model (Quantized • 11 classes)',
+    modelDesc: 'Tomato: 2 models (ours main + alternate for Mosaic)',
   ),
   cotton(
     name: 'Cotton',
     urduName: 'کپاس',
     emoji: '🌿',
     modelDesc: 'Cotton Disease Model (Quantized • 13 classes)',
+  ),
+  sugarcane(
+    name: 'Sugarcane',
+    urduName: 'گنا',
+    emoji: '🎋',
+    modelDesc: 'Sugarcane Disease Model (Quantized • 6 classes)',
+  ),
+  maize(
+    name: 'Maize',
+    urduName: 'مکئی',
+    emoji: '🌽',
+    modelDesc: 'Maize Disease Model (Quantized • 5 classes)',
+  ),
+  potato(
+    name: 'Potato',
+    urduName: 'آلو',
+    emoji: '🥔',
+    modelDesc: 'Potato Disease Model (Quantized • 3 classes)',
+  ),
+  apple(
+    name: 'Apple',
+    urduName: 'سیب',
+    emoji: '🍎',
+    modelDesc: 'Apple Disease Model (Quantized • 6 classes)',
+  ),
+  banana(
+    name: 'Banana',
+    urduName: 'کیلا',
+    emoji: '🍌',
+    modelDesc: 'Banana Disease Model (Quantized • 3 classes)',
+  ),
+  mango(
+    name: 'Mango',
+    urduName: 'آم',
+    emoji: '🥭',
+    modelDesc: 'Mango Disease Model (Quantized • 6 classes)',
+  ),
+  chilli(
+    name: 'Chilli',
+    urduName: 'مرچ',
+    emoji: '🌶️',
+    modelDesc: 'Chilli Disease Model (Quantized • 5 classes)',
   );
 
   final String name;
@@ -50,7 +95,11 @@ enum CropType {
 }
 
 class DiseaseScanScreen extends StatefulWidget {
-  const DiseaseScanScreen({super.key});
+  const DiseaseScanScreen({super.key, this.showAppBar = true});
+
+  /// false when the screen is a tab inside a page that has its own app bar
+  /// (MainPage bottom navigation).
+  final bool showAppBar;
 
   @override
   State<DiseaseScanScreen> createState() => _DiseaseScanScreenState();
@@ -59,21 +108,40 @@ class DiseaseScanScreen extends StatefulWidget {
 class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
   CropType _selectedCrop = CropType.wheat;
 
-  final WheatDiseaseClassifier _wheatClassifier = WheatDiseaseClassifier();
-  final RiceDiseaseClassifier _riceClassifier = RiceDiseaseClassifier();
-  final TomatoDiseaseClassifier _tomatoClassifier = TomatoDiseaseClassifier();
+  final WheatCombinedClassifier _wheatClassifier = WheatCombinedClassifier();
+  final TomatoCombinedClassifier _tomatoClassifier = TomatoCombinedClassifier();
   final CottonDiseaseClassifier _cottonClassifier = CottonDiseaseClassifier();
+  final SugarcaneDiseaseClassifier _sugarcaneClassifier =
+      SugarcaneDiseaseClassifier();
+  final MaizeDiseaseClassifier _maizeClassifier = MaizeDiseaseClassifier();
+  final PotatoDiseaseClassifier _potatoClassifier = PotatoDiseaseClassifier();
+  final AppleDiseaseClassifier _appleClassifier = AppleDiseaseClassifier();
+  final BananaDiseaseClassifier _bananaClassifier = BananaDiseaseClassifier();
+  final MangoDiseaseClassifier _mangoClassifier = MangoDiseaseClassifier();
+  final ChilliDiseaseClassifier _chilliClassifier = ChilliDiseaseClassifier();
   final ImagePicker _picker = ImagePicker();
 
   bool _wheatLoaded = false;
-  bool _riceLoaded = false;
   bool _tomatoLoaded = false;
   bool _cottonLoaded = false;
+  bool _sugarcaneLoaded = false;
+  bool _maizeLoaded = false;
+  bool _potatoLoaded = false;
+  bool _appleLoaded = false;
+  bool _bananaLoaded = false;
+  bool _mangoLoaded = false;
+  bool _chilliLoaded = false;
   bool _isInitializing = true;
   String? _wheatLoadError;
-  String? _riceLoadError;
   String? _tomatoLoadError;
   String? _cottonLoadError;
+  String? _sugarcaneLoadError;
+  String? _maizeLoadError;
+  String? _potatoLoadError;
+  String? _appleLoadError;
+  String? _bananaLoadError;
+  String? _mangoLoadError;
+  String? _chilliLoadError;
 
   File? _selectedImage;
   DiseasePrediction? _result;
@@ -91,9 +159,15 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
     setState(() => _isInitializing = true);
     await Future.wait([
       _loadWheat(),
-      _loadRice(),
       _loadTomato(),
       _loadCotton(),
+      _loadSugarcane(),
+      _loadMaize(),
+      _loadPotato(),
+      _loadApple(),
+      _loadBanana(),
+      _loadMango(),
+      _loadChilli(),
     ]);
     if (mounted) {
       setState(() => _isInitializing = false);
@@ -114,25 +188,6 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
         setState(() {
           _wheatLoaded = false;
           _wheatLoadError = e.toString();
-        });
-      }
-    }
-  }
-
-  Future<void> _loadRice() async {
-    try {
-      await _riceClassifier.loadModel();
-      if (mounted) {
-        setState(() {
-          _riceLoaded = true;
-          _riceLoadError = null;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _riceLoaded = false;
-          _riceLoadError = e.toString();
         });
       }
     }
@@ -176,16 +231,162 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
     }
   }
 
+  Future<void> _loadSugarcane() async {
+    try {
+      await _sugarcaneClassifier.loadModel();
+      if (mounted) {
+        setState(() {
+          _sugarcaneLoaded = true;
+          _sugarcaneLoadError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _sugarcaneLoaded = false;
+          _sugarcaneLoadError = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadMaize() async {
+    try {
+      await _maizeClassifier.loadModel();
+      if (mounted) {
+        setState(() {
+          _maizeLoaded = true;
+          _maizeLoadError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _maizeLoaded = false;
+          _maizeLoadError = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadPotato() async {
+    try {
+      await _potatoClassifier.loadModel();
+      if (mounted) {
+        setState(() {
+          _potatoLoaded = true;
+          _potatoLoadError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _potatoLoaded = false;
+          _potatoLoadError = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadApple() async {
+    try {
+      await _appleClassifier.loadModel();
+      if (mounted) {
+        setState(() {
+          _appleLoaded = true;
+          _appleLoadError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _appleLoaded = false;
+          _appleLoadError = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadBanana() async {
+    try {
+      await _bananaClassifier.loadModel();
+      if (mounted) {
+        setState(() {
+          _bananaLoaded = true;
+          _bananaLoadError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _bananaLoaded = false;
+          _bananaLoadError = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadMango() async {
+    try {
+      await _mangoClassifier.loadModel();
+      if (mounted) {
+        setState(() {
+          _mangoLoaded = true;
+          _mangoLoadError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _mangoLoaded = false;
+          _mangoLoadError = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _loadChilli() async {
+    try {
+      await _chilliClassifier.loadModel();
+      if (mounted) {
+        setState(() {
+          _chilliLoaded = true;
+          _chilliLoadError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _chilliLoaded = false;
+          _chilliLoadError = e.toString();
+        });
+      }
+    }
+  }
+
+
   bool _isCropLoaded(CropType crop) {
     switch (crop) {
       case CropType.wheat:
         return _wheatLoaded;
-      case CropType.rice:
-        return _riceLoaded;
       case CropType.tomato:
         return _tomatoLoaded;
       case CropType.cotton:
         return _cottonLoaded;
+      case CropType.sugarcane:
+        return _sugarcaneLoaded;
+      case CropType.maize:
+        return _maizeLoaded;
+      case CropType.potato:
+        return _potatoLoaded;
+      case CropType.apple:
+        return _appleLoaded;
+      case CropType.banana:
+        return _bananaLoaded;
+      case CropType.mango:
+        return _mangoLoaded;
+      case CropType.chilli:
+        return _chilliLoaded;
     }
   }
 
@@ -195,12 +396,24 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
     switch (_selectedCrop) {
       case CropType.wheat:
         return _wheatLoadError;
-      case CropType.rice:
-        return _riceLoadError;
       case CropType.tomato:
         return _tomatoLoadError;
       case CropType.cotton:
         return _cottonLoadError;
+      case CropType.sugarcane:
+        return _sugarcaneLoadError;
+      case CropType.maize:
+        return _maizeLoadError;
+      case CropType.potato:
+        return _potatoLoadError;
+      case CropType.apple:
+        return _appleLoadError;
+      case CropType.banana:
+        return _bananaLoadError;
+      case CropType.mango:
+        return _mangoLoadError;
+      case CropType.chilli:
+        return _chilliLoadError;
     }
   }
 
@@ -246,14 +459,32 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
         case CropType.wheat:
           prediction = await _wheatClassifier.classify(imageFile);
           break;
-        case CropType.rice:
-          prediction = await _riceClassifier.classify(imageFile);
-          break;
         case CropType.tomato:
           prediction = await _tomatoClassifier.classify(imageFile);
           break;
         case CropType.cotton:
           prediction = await _cottonClassifier.classify(imageFile);
+          break;
+        case CropType.sugarcane:
+          prediction = await _sugarcaneClassifier.classify(imageFile);
+          break;
+        case CropType.maize:
+          prediction = await _maizeClassifier.classify(imageFile);
+          break;
+        case CropType.potato:
+          prediction = await _potatoClassifier.classify(imageFile);
+          break;
+        case CropType.apple:
+          prediction = await _appleClassifier.classify(imageFile);
+          break;
+        case CropType.banana:
+          prediction = await _bananaClassifier.classify(imageFile);
+          break;
+        case CropType.mango:
+          prediction = await _mangoClassifier.classify(imageFile);
+          break;
+        case CropType.chilli:
+          prediction = await _chilliClassifier.classify(imageFile);
           break;
       }
 
@@ -276,12 +507,13 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
     }
   }
 
-  void _onCropChanged(CropType? newCrop) {
+  Future<void> _onCropChanged(CropType? newCrop) async {
     if (newCrop == null || newCrop == _selectedCrop) return;
     setState(() {
       _selectedCrop = newCrop;
       _errorMessage = null;
     });
+
 
     // If an image is already loaded, automatically re-classify using the newly chosen crop model
     if (_selectedImage != null) {
@@ -292,9 +524,15 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
   @override
   void dispose() {
     _wheatClassifier.dispose();
-    _riceClassifier.dispose();
     _tomatoClassifier.dispose();
     _cottonClassifier.dispose();
+    _sugarcaneClassifier.dispose();
+    _maizeClassifier.dispose();
+    _potatoClassifier.dispose();
+    _appleClassifier.dispose();
+    _bananaClassifier.dispose();
+    _mangoClassifier.dispose();
+    _chilliClassifier.dispose();
     super.dispose();
   }
 
@@ -302,13 +540,16 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F6),
-      appBar: AppBar(
-        title: Text('${_selectedCrop.emoji} ${_selectedCrop.name} Disease Scanner'),
-        backgroundColor: AppColors.forestGreen,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: Text(
+                  '${_selectedCrop.emoji} ${_selectedCrop.name} Disease Scanner'),
+              backgroundColor: AppColors.forestGreen,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              centerTitle: true,
+            )
+          : null,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -386,7 +627,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                       ),
                     ),
                     Text(
-                      'Choose whether to detect Wheat, Rice, Tomato, or Cotton disease',
+                      'Choose a crop. 🧪 entries are test models for comparison',
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.slate500,
@@ -586,14 +827,32 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
               case CropType.wheat:
                 _loadWheat();
                 break;
-              case CropType.rice:
-                _loadRice();
-                break;
               case CropType.tomato:
                 _loadTomato();
                 break;
               case CropType.cotton:
                 _loadCotton();
+                break;
+              case CropType.sugarcane:
+                _loadSugarcane();
+                break;
+              case CropType.maize:
+                _loadMaize();
+                break;
+              case CropType.potato:
+                _loadPotato();
+                break;
+              case CropType.apple:
+                _loadApple();
+                break;
+              case CropType.banana:
+                _loadBanana();
+                break;
+              case CropType.mango:
+                _loadMango();
+                break;
+              case CropType.chilli:
+                _loadChilli();
                 break;
             }
           },
@@ -704,7 +963,17 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Take a clear photo of the ${_selectedCrop.name.toLowerCase()} leaf or pick from gallery',
+                    _selectedCrop == CropType.maize
+                        ? 'Take a clear photo of one maize leaf. For armyworm, photograph the whole plant from above'
+                        : _selectedCrop == CropType.apple
+                        ? 'Take a close, clear photo of one apple leaf (top side), filling most of the picture'
+                        : _selectedCrop == CropType.banana
+                        ? 'Take a close photo of the spotted part of one banana leaf. For Panama wilt, photograph the yellowing leaves or the cut stem'
+                        : _selectedCrop == CropType.mango
+                        ? 'Pick one mango leaf and photograph it on plain white paper, close and clear, filling most of the picture'
+                        : _selectedCrop == CropType.chilli
+                        ? 'Take a close, clear photo of the affected leaves or the curled shoot tip, filling most of the picture (not the whole field)'
+                        :'Take a clear photo of the ${_selectedCrop.name.toLowerCase()} leaf or pick from gallery',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
@@ -829,8 +1098,14 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
   Widget _buildResultCard(DiseasePrediction result) {
     final isHealthy = result.label.toLowerCase().contains('healthy');
     final confidencePct = (result.confidence * 100).clamp(0.0, 100.0);
-    final badgeColor = isHealthy ? AppColors.forestGreen : const Color(0xFFD32F2F);
-    final badgeBg = isHealthy ? AppColors.green50 : const Color(0xFFFFEBEE);
+    final isNotSure = result.label.startsWith('Not sure');
+    final isPossible = result.label.startsWith('Possible'); // weak class: confirm with an expert
+    final badgeColor = isHealthy
+        ? AppColors.forestGreen
+        : (isNotSure || isPossible ? Colors.orange.shade800 : const Color(0xFFD32F2F));
+    final badgeBg = isHealthy
+        ? AppColors.green50
+        : (isNotSure || isPossible ? Colors.orange.shade50 : const Color(0xFFFFEBEE));
 
     return Container(
       decoration: BoxDecoration(
@@ -891,7 +1166,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      isHealthy ? 'Healthy Leaf' : 'Disease Detected',
+                      isHealthy
+                          ? 'Healthy Leaf'
+                          : (isNotSure ? 'Not Sure' : (isPossible ? 'Possible Disease' : 'Disease Detected')),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,

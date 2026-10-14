@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zarailink_app/diseaseScan.dart';
-import 'package:zarailink_app/wheat_disease_classifier.dart';
+import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
+import 'package:zarailink_app/features/disease_detection/classifiers/wheat_disease_classifier.dart';
 
 void main() {
-  test('CropType enum defines Wheat, Rice, Tomato, and Cotton properly', () {
-    expect(CropType.values.length, 4);
+  test('CropType enum defines Wheat, Tomato, and Cotton properly', () {
+    expect(CropType.values,
+        containsAll([CropType.wheat, CropType.tomato, CropType.cotton]));
     expect(CropType.wheat.name, 'Wheat');
     expect(CropType.wheat.emoji, '🌾');
-    expect(CropType.rice.name, 'Rice');
-    expect(CropType.rice.emoji, '🍚');
     expect(CropType.tomato.name, 'Tomato');
     expect(CropType.tomato.emoji, '🍅');
     expect(CropType.tomato.urduName, 'ٹماٹر');

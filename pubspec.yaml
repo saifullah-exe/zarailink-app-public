@@ -96,6 +96,7 @@ flutter:
     - assets/images/
     - assets/fonts/
     - assets/models/
+    - assets/models/alternates/
     - .env
 
   # An image asset can refer to one or more resolution-specific "variants", see

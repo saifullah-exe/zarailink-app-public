@@ -1,0 +1,6 @@
+Alternaria
+Healthy
+Mosaic
+Other_Disease
+Rust
+Scab

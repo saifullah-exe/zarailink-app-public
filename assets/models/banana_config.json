@@ -1,0 +1,14 @@
+{
+  "classes": [
+    "Healthy",
+    "Leaf_Spot",
+    "Panama"
+  ],
+  "img_size": 300,
+  "unsure_threshold": 0.7100000000000003,
+  "model_variant": "finetuned",
+  "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255",
+  "healthy_boost": 1.0,
+  "healthy_boost_note": "app: multiply the Healthy probability by healthy_boost, renormalise, then take the top class",
+  "app_note": "banana v2 (2026-10-12): Healthy / Leaf_Spot (= Sigatoka, Cordana, Pestalotiopsis) / Panama. Test 94.2%, NOA (never trained on) 97.8%. Bunchy top, insect damage and other diseases are NOT detected."
+}

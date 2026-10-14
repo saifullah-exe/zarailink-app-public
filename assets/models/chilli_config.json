@@ -1,0 +1,16 @@
+{
+  "classes": [
+    "Healthy",
+    "Leaf_Curl",
+    "Leaf_Spot",
+    "Nutrient_Deficiency",
+    "Powdery_Mildew"
+  ],
+  "img_size": 300,
+  "unsure_threshold": 0.6900000000000003,
+  "model_variant": "finetuned",
+  "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255",
+  "healthy_boost": 1.0,
+  "healthy_boost_note": "app: multiply the Healthy probability by healthy_boost, renormalise, then take the top class",
+  "app_note": "chilli v2 (2026-10-15): test 92.0% (now includes COLD + web photos), held-out web photos (WebHO, never trained on) 72.6%; confident answers (>= 0.69) on WebHO 90% right; diseased WebHO photos called Healthy 9.9% (v1 18.5%). Leaf_Curl covers virus + mite/thrips curl. Leaf_Curl and Nutrient_Deficiency shown as 'Possible ... - confirm with an expert'. healthy_boost 1.0."
+}

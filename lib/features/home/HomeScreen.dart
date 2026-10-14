@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:zarailink_app/features/disease_detection/screens/dieasedetection.dart';
+import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
 import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -352,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => DiseaseDetection()),
+                  MaterialPageRoute(builder: (_) => const DiseaseScanScreen()),
                 );
               },
             ),

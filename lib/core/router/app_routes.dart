@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:zarailink_app/diseaseScan.dart';
+import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
 import 'package:zarailink_app/features/auth/screens/farmer_login_screen.dart';
