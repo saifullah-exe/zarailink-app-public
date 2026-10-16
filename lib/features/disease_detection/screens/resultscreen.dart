@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -87,7 +88,7 @@ class DiseaseResultScreen extends StatelessWidget {
                         ),
                         SizedBox(height: 6.h),
                         Text(
-                          'Scan Result',
+                          context.tr('scan_result'),
                           style: TextStyle(
                             fontSize: 22.sp,
                             fontWeight: FontWeight.w800,
@@ -113,8 +114,8 @@ class DiseaseResultScreen extends StatelessWidget {
                   // ── Status banner ──────────────────────────────────
                   _StatusBanner(
                     label: result.requiresTreatment
-                        ? 'Treatment Required'
-                        : 'No Treatment Needed',
+                        ? context.tr('treatment_required')
+                        : context.tr('no_treatment'),
                     icon: statusIcon,
                     color: statusColor,
                     bg: statusBg,
@@ -126,7 +127,7 @@ class DiseaseResultScreen extends StatelessWidget {
                     children: [
                       _InfoRow(
                         icon: Icons.bug_report_outlined,
-                        label: 'Disease Detected',
+                        label: context.tr('disease_detected'),
                         value: result.diseaseDetected,
                         valueColor: result.requiresTreatment
                             ? AppColors.errorColor
@@ -135,7 +136,7 @@ class DiseaseResultScreen extends StatelessWidget {
                       Divider(height: 24.h, color: AppColors.slate200),
                       _InfoRow(
                         icon: Icons.eco_outlined,
-                        label: 'Crop Verified',
+                        label: context.tr('crop_verified'),
                         value: result.cropVerified,
                         valueColor: AppColors.almostBlack,
                       ),
@@ -161,7 +162,7 @@ class DiseaseResultScreen extends StatelessWidget {
                       icon: Icon(Icons.camera_alt_outlined,
                           size: 18.sp, color: AppColors.matWhite),
                       label: Text(
-                        'Scan Another Crop',
+                        context.tr('scan_another'),
                         style: TextStyle(
                           fontSize: 15.sp,
                           fontWeight: FontWeight.w700,
@@ -363,7 +364,7 @@ class _ConfidenceRow extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'AI Confidence',
+                        context.tr('ai_confidence'),
                         style: TextStyle(
                           fontSize: 11.sp,
                           color: AppColors.matGrey600,
@@ -418,15 +419,15 @@ class _RecommendationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<String> tips = requiresTreatment
         ? [
-            'Isolate affected plants immediately to prevent spread.',
-            'Apply appropriate fungicide or pesticide treatment.',
-            'Remove and destroy heavily infected plant parts.',
-            'Monitor closely and recheck within 48–72 hours.',
+            context.tr('tip_isolate'),
+            context.tr('tip_spray'),
+            context.tr('tip_remove'),
+            context.tr('tip_recheck'),
           ]
         : [
-            'Your crop looks healthy — keep up the good work!',
-            'Continue your current irrigation and fertilization schedule.',
-            'Perform routine scans every 2 weeks for early detection.',
+            context.tr('tip_healthy'),
+            context.tr('tip_keep_schedule'),
+            context.tr('tip_routine'),
           ];
 
     return Container(
@@ -459,8 +460,8 @@ class _RecommendationCard extends StatelessWidget {
               SizedBox(width: 8.w),
               Text(
                 requiresTreatment
-                    ? 'Treatment Recommendations'
-                    : 'Healthy Crop Tips',
+                    ? context.tr('treatment_recs')
+                    : context.tr('healthy_tips'),
                 style: TextStyle(
                   fontSize: 15.sp,
                   fontWeight: FontWeight.w700,

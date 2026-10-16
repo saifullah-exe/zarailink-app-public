@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -17,7 +18,7 @@ class _FarmerOrdersScreenState extends ConsumerState<FarmerOrdersScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
-  static const _tabs = ['Active Bids', 'Confirmed', 'Completed'];
+  static const _tabs = ['tab_active_bids', 'tab_confirmed', 'tab_completed'];
   static const _statuses = [
     ['open'],
     ['deal_made'],
@@ -55,7 +56,7 @@ class _FarmerOrdersScreenState extends ConsumerState<FarmerOrdersScreen>
         surfaceTintColor: AppColors.matTransparent,
         elevation: 0,
         title: Text(
-          'My Orders',
+          context.tr('my_orders'),
           style: TextStyle(
             fontSize: 18.sp,
             fontWeight: FontWeight.w800,
@@ -84,7 +85,7 @@ class _FarmerOrdersScreenState extends ConsumerState<FarmerOrdersScreen>
               fontSize: 14.sp, fontWeight: FontWeight.w700),
           unselectedLabelStyle:
               TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w500),
-          tabs: _tabs.map((t) => Tab(text: t)).toList(),
+          tabs: _tabs.map((t) => Tab(text: context.tr(t))).toList(),
         ),
       ),
       body: ref.watch(myThreadsProvider).when(
@@ -118,11 +119,11 @@ class _FarmerOrdersScreenState extends ConsumerState<FarmerOrdersScreen>
   String _emptyMessage(int tabIndex) {
     switch (tabIndex) {
       case 0:
-        return 'No active negotiations yet.';
+        return context.tr('no_active_neg_yet');
       case 1:
-        return 'No deals confirmed yet.';
+        return context.tr('no_deals_yet');
       default:
-        return 'No closed threads.';
+        return context.tr('no_closed');
     }
   }
 }
@@ -200,14 +201,14 @@ class _ThreadCard extends StatelessWidget {
   String get _statusLabel {
     switch (thread.status) {
       case 'deal_made':
-        return 'Deal Made';
+        return 'st_deal_made';
       case 'closed_by_buyer':
-        return 'Closed by Buyer';
+        return 'st_closed_buyer';
       case 'closed_by_seller':
-        return 'Closed by You';
+        return 'st_closed_you';
       case 'open':
       default:
-        return 'Negotiating';
+        return 'st_negotiating';
     }
   }
 
@@ -276,7 +277,7 @@ class _ThreadCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(20.r),
                         ),
                         child: Text(
-                          _statusLabel,
+                          context.tr(_statusLabel),
                           style: TextStyle(
                             fontSize: 10.sp,
                             fontWeight: FontWeight.w600,
@@ -291,7 +292,7 @@ class _ThreadCard extends StatelessWidget {
 
                   // Buyer name
                   Text(
-                    'Buyer: ${thread.otherPartyName}',
+                    context.tr('buyer_name', {'name': thread.otherPartyName}),
                     style: TextStyle(
                       fontSize: 12.sp,
                       color: AppColors.matGrey600,
@@ -338,7 +339,7 @@ class _ThreadCard extends StatelessWidget {
                             icon: Icon(Icons.chat_bubble_outline_rounded,
                                 size: 14.sp, color: AppColors.matWhite),
                             label: Text(
-                              'Chat',
+                              context.tr('chat'),
                               style: TextStyle(
                                 fontSize: 13.sp,
                                 fontWeight: FontWeight.w600,
@@ -379,7 +380,7 @@ class _ThreadCard extends StatelessWidget {
                                 size: 14.sp,
                                 color: AppColors.almostBlack),
                             label: Text(
-                              'View',
+                              context.tr('view'),
                               style: TextStyle(
                                 fontSize: 13.sp,
                                 fontWeight: FontWeight.w600,
@@ -451,7 +452,7 @@ class _ErrorView extends StatelessWidget {
             SizedBox(height: 16.h),
             TextButton(
               onPressed: onRetry,
-              child: const Text('Try Again'),
+              child: Text(context.tr('try_again')),
             ),
           ],
         ),

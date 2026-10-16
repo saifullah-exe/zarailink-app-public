@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -136,14 +137,14 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
   Future<void> _closeThread() async {
     final ok = await showDialog<bool>(context: context,
         builder: (_) => AlertDialog(
-          title: const Text('Close Negotiation?'),
-          content: const Text(
-              'This will close the chat. You won\'t be able to send messages or make offers in this thread.'),
+          title: Text(context.tr('close_neg_q')),
+          content: Text(
+              context.tr('close_chat_body')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel')),
+                child: Text(context.tr('cancel'))),
             TextButton(onPressed: () => Navigator.pop(context, true),
-                child: const Text('Close',
+                child: Text(context.tr('close'),
                     style: TextStyle(color: Colors.red))),
           ],
         ));
@@ -175,11 +176,11 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
             final price = double.tryParse(priceCtrl.text);
             final qty = double.tryParse(qtyCtrl.text);
             if (price == null || price <= 0) {
-              setModal(() => priceErr = 'Enter a valid price');
+              setModal(() => priceErr = context.tr('err_valid_price'));
               return;
             }
             if (qty == null || qty <= 0) {
-              setModal(() => qtyErr = 'Enter a valid quantity');
+              setModal(() => qtyErr = context.tr('err_valid_qty'));
               return;
             }
             Navigator.pop(ctx);
@@ -205,10 +206,10 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
                   decoration: BoxDecoration(color: AppColors.matGrey300,
                       borderRadius: BorderRadius.circular(4.r)))),
               SizedBox(height: 16.h),
-              Text('Make an Offer', style: TextStyle(fontSize: 18.sp,
+              Text(context.tr('make_offer'), style: TextStyle(fontSize: 18.sp,
                   fontWeight: FontWeight.w800, color: _textDark)),
               SizedBox(height: 16.h),
-              Text('Price per maund (Rs.)', style: TextStyle(
+              Text(context.tr('price_per_maund_rs'), style: TextStyle(
                   fontSize: 13.sp, fontWeight: FontWeight.w600,
                   color: AppColors.slate700)),
               SizedBox(height: 6.h),
@@ -218,13 +219,13 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
                       errorText: priceErr,
                       prefixIcon: Padding(padding: EdgeInsets.only(
                           left: 14.w, right: 8.w),
-                          child: Text('Rs', style: TextStyle(fontSize: 14.sp,
+                          child: Text(context.tr('rs'), style: TextStyle(fontSize: 14.sp,
                               color: _textDark,
                               fontWeight: FontWeight.w600))),
                       prefixIconConstraints: const BoxConstraints(
                           minWidth: 0, minHeight: 0))),
               SizedBox(height: 12.h),
-              Text('Quantity (maunds)', style: TextStyle(fontSize: 13.sp,
+              Text(context.tr('qty_maunds_label'), style: TextStyle(fontSize: 13.sp,
                   fontWeight: FontWeight.w600, color: AppColors.slate700)),
               SizedBox(height: 6.h),
               TextField(controller: qtyCtrl, keyboardType:
@@ -232,12 +233,12 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
                   decoration: InputDecoration(
                       hintText: 'e.g. 20', errorText: qtyErr)),
               SizedBox(height: 12.h),
-              Text('Note (optional)', style: TextStyle(fontSize: 13.sp,
+              Text(context.tr('note_optional'), style: TextStyle(fontSize: 13.sp,
                   color: _textGrey)),
               SizedBox(height: 6.h),
               TextField(controller: noteCtrl, maxLines: 2,
-                  decoration: const InputDecoration(
-                      hintText: 'Add a note to the other party...')),
+                  decoration: InputDecoration(
+                      hintText: context.tr('note_other_hint'))),
               SizedBox(height: 20.h),
               SizedBox(width: double.infinity, height: 50.h,
                   child: ElevatedButton(onPressed: submit,
@@ -245,7 +246,7 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
                           backgroundColor: AppColors.forestGreen, elevation: 0,
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12.r))),
-                      child: Text('Send Offer', style: TextStyle(
+                      child: Text(context.tr('send_offer'), style: TextStyle(
                           fontSize: 15.sp, fontWeight: FontWeight.w700,
                           color: AppColors.matWhite)))),
             ]),
@@ -279,7 +280,7 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
             color: AppColors.forestGreen)));
     if (_error != null) return Scaffold(body: Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error!), TextButton(onPressed: _load, child: const Text('Retry')),
+          Text(_error!), TextButton(onPressed: _load, child: Text(context.tr('retry'))),
         ])));
 
     final thread = _thread!;
@@ -344,8 +345,8 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert, color: _textDark, size: 22.sp),
             onSelected: (v) { if (v == 'close') _closeThread(); },
-            itemBuilder: (_) => [const PopupMenuItem(value: 'close',
-                child: Text('Close Negotiation',
+            itemBuilder: (_) => [PopupMenuItem(value: 'close',
+                child: Text(context.tr('close_neg'),
                     style: TextStyle(color: Colors.red)))],
           ),
       ],
@@ -419,12 +420,12 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
         IconButton(icon: Icon(Icons.local_offer_outlined,
             color: _textGrey, size: 22.sp),
             onPressed: _showMakeOfferSheet,
-            tooltip: 'Make Offer', padding: EdgeInsets.zero,
+            tooltip: context.tr('make_offer_short'), padding: EdgeInsets.zero,
             constraints: const BoxConstraints()),
         SizedBox(width: 10.w),
         Expanded(child: TextField(controller: _msgCtrl,
             style: TextStyle(fontSize: 14.sp, color: _textDark),
-            decoration: InputDecoration(hintText: 'Type a message...',
+            decoration: InputDecoration(hintText: context.tr('type_message'),
                 hintStyle: TextStyle(fontSize: 13.sp, color: _textGrey),
                 border: InputBorder.none, isDense: true,
                 contentPadding: EdgeInsets.zero),
@@ -445,9 +446,9 @@ class _NegotiationThreadScreenState extends State<NegotiationThreadScreen> {
     String label;
     IconData icon;
     if (status == 'deal_made') {
-      label = '🤝 Deal confirmed'; icon = Icons.check_circle_outline;
+      label = context.tr('chat_deal'); icon = Icons.check_circle_outline;
     } else {
-      label = '🔒 This negotiation is closed'; icon = Icons.lock_outline;
+      label = context.tr('chat_closed'); icon = Icons.lock_outline;
     }
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
@@ -480,13 +481,15 @@ class _AcceptedOfferBanner extends StatelessWidget {
       child: Row(children: [
         Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('✅ Offer Accepted! Ready to confirm?',
+          Text(context.tr('offer_accepted_confirm'),
               style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w700,
                   color: AppColors.forestGreen)),
           SizedBox(height: 2.h),
-          Text('Rs. ${offer.offeredPricePkr.toStringAsFixed(0)}/maund × '
-              '${offer.offeredQuantityMaund.toStringAsFixed(0)} maund — '
-              'Total: Rs. ${total.toStringAsFixed(0)}',
+          Text(context.tr('offer_line', {
+                'price': offer.offeredPricePkr.toStringAsFixed(0),
+                'qty': offer.offeredQuantityMaund.toStringAsFixed(0),
+                'total': total.toStringAsFixed(0),
+              }),
               style: TextStyle(fontSize: 12.sp, color: AppColors.seaGreen)),
         ])),
         ElevatedButton(onPressed: onConfirm,
@@ -495,7 +498,7 @@ class _AcceptedOfferBanner extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8.r))),
-            child: Text('Confirm Deal →',
+            child: Text(context.tr('confirm_deal_arrow'),
                 style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w700,
                     color: AppColors.matWhite))),
       ]),
@@ -525,9 +528,9 @@ class _OfferCard extends StatelessWidget {
 
   String get _statusBadge {
     switch (offer.status) {
-      case 'accepted': return '✓ Accepted';
-      case 'rejected': return '✗ Rejected';
-      case 'superseded': return 'Superseded';
+      case 'accepted': return 'st_offer_accepted';
+      case 'rejected': return 'st_offer_rejected';
+      case 'superseded': return 'st_superseded';
       default: return '';
     }
   }
@@ -552,22 +555,22 @@ class _OfferCard extends StatelessWidget {
           Row(children: [
             Icon(Icons.local_offer_rounded, size: 13.sp, color: _borderColor),
             SizedBox(width: 5.w),
-            Text(isMe ? 'Your Offer' : 'Counter Offer',
+            Text(isMe ? context.tr('your_offer') : context.tr('counter_offer'),
                 style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w700,
                     color: _borderColor)),
             if (_statusBadge.isNotEmpty) ...[
               const Spacer(),
-              Text(_statusBadge, style: TextStyle(fontSize: 11.sp,
+              Text(context.tr(_statusBadge), style: TextStyle(fontSize: 11.sp,
                   color: _borderColor, fontWeight: FontWeight.w600)),
             ],
           ]),
           SizedBox(height: 6.h),
-          Text('Rs. ${offer.offeredPricePkr.toStringAsFixed(0)}/maund',
+          Text(context.tr('price_per_maund_short', {'price': offer.offeredPricePkr.toStringAsFixed(0)}),
               style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w800,
                   color: AppColors.almostBlack)),
-          Text('Quantity: ${offer.offeredQuantityMaund.toStringAsFixed(0)} maund',
+          Text(context.tr('qty_label_maund', {'qty': offer.offeredQuantityMaund.toStringAsFixed(0)}),
               style: TextStyle(fontSize: 12.sp, color: AppColors.matGrey600)),
-          Text('Total: Rs. ${total.toStringAsFixed(0)}',
+          Text(context.tr('total_rs', {'total': total.toStringAsFixed(0)}),
               style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w600,
                   color: AppColors.seaGreen)),
           if (_canRespond) ...[
@@ -579,7 +582,7 @@ class _OfferCard extends StatelessWidget {
                       padding: EdgeInsets.symmetric(vertical: 6.h),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8.r))),
-                  child: Text('Reject', style: TextStyle(fontSize: 13.sp,
+                  child: Text(context.tr('reject'), style: TextStyle(fontSize: 13.sp,
                       color: AppColors.red800, fontWeight: FontWeight.w600)))),
               SizedBox(width: 10.w),
               Expanded(child: ElevatedButton(onPressed: isBusy ? null : onAccept,
@@ -588,7 +591,7 @@ class _OfferCard extends StatelessWidget {
                       padding: EdgeInsets.symmetric(vertical: 6.h),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8.r))),
-                  child: Text('Accept', style: TextStyle(fontSize: 13.sp,
+                  child: Text(context.tr('accept'), style: TextStyle(fontSize: 13.sp,
                       color: AppColors.matWhite, fontWeight: FontWeight.w600)))),
             ]),
           ],
@@ -603,12 +606,12 @@ class _SystemMsg extends StatelessWidget {
   final ThreadMessage msg;
   const _SystemMsg({required this.msg});
 
-  String get _text {
+  String _text(BuildContext context) {
     switch (msg.messageType) {
-      case 'offer_accepted': return '✅ Offer accepted. Complete the deal.';
-      case 'offer_rejected': return '❌ Offer declined. You can continue negotiating.';
-      case 'deal_confirmed': return '🤝 Deal confirmed!';
-      case 'thread_closed': return '🔒 This negotiation has been closed.';
+      case 'offer_accepted': return context.tr('sys_offer_accepted');
+      case 'offer_rejected': return context.tr('sys_offer_rejected');
+      case 'deal_confirmed': return context.tr('sys_deal_confirmed');
+      case 'thread_closed': return context.tr('sys_thread_closed');
       default: return msg.textContent ?? '—';
     }
   }
@@ -622,7 +625,7 @@ class _SystemMsg extends StatelessWidget {
         decoration: BoxDecoration(color: AppColors.mintCream,
             borderRadius: BorderRadius.circular(12.r),
             border: Border.all(color: AppColors.lightMint)),
-        child: Text(_text,
+        child: Text(_text(context),
             style: TextStyle(fontSize: 12.sp, color: AppColors.pineGreen,
                 fontStyle: FontStyle.italic),
             textAlign: TextAlign.center),

@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,7 +75,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
         () => setState(() {
           _passwordError =
               _confCtrl.text.isNotEmpty && _passCtrl.text != _confCtrl.text
-              ? 'Passwords do not match'
+              ? context.tr('passwords_mismatch')
               : null;
         }),
       );
@@ -225,7 +226,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                         SizedBox(height: 16.h),
 
                         Text(
-                          'Create Buyer Account',
+                          context.tr('create_buyer_account'),
                           style: GoogleFonts.inter(
                             fontSize: 24.sp,
                             fontWeight: FontWeight.w700,
@@ -234,7 +235,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                         ),
                         SizedBox(height: 6.h),
                         Text(
-                          'Buy fresh produce directly from farmers',
+                          context.tr('buyer_signup_sub'),
                           style: GoogleFonts.inter(
                             fontSize: 13.sp,
                             color: AppColors.textSecondary,
@@ -246,7 +247,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                         SizedBox(height: 28.h),
 
                         // ── Full Name
-                        _label('Full Name'),
+                        _label(context.tr('full_name')),
                         SizedBox(height: 8.h),
                         SizedBox(
                           height: 52.h,
@@ -258,7 +259,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                               color: AppColors.textPrimary,
                             ),
                             decoration: _deco(
-                              hint: 'Your full name',
+                              hint: context.tr('your_full_name'),
                               prefix: Icons.person_outline_rounded,
                             ),
                           ),
@@ -267,14 +268,14 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                         SizedBox(height: 14.h),
 
                         // ── Phone
-                        _label('Phone Number'),
+                        _label(context.tr('phone_number')),
                         SizedBox(height: 8.h),
                         _phoneRow(),
 
                         SizedBox(height: 14.h),
 
                         // ── Password
-                        _label('Password'),
+                        _label(context.tr('password')),
                         SizedBox(height: 8.h),
                         SizedBox(
                           height: 52.h,
@@ -287,7 +288,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                               color: AppColors.textPrimary,
                             ),
                             decoration: _deco(
-                              hint: 'Min. 6 characters',
+                              hint: context.tr('min_6'),
                               prefix: Icons.lock_outline_rounded,
                               suffix: IconButton(
                                 icon: Icon(
@@ -308,7 +309,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                         SizedBox(height: 14.h),
 
                         // ── Confirm Password
-                        _label('Confirm Password'),
+                        _label(context.tr('confirm_password')),
                         SizedBox(height: 8.h),
                         SizedBox(
                           height: 52.h,
@@ -321,7 +322,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                               color: AppColors.textPrimary,
                             ),
                             decoration: _deco(
-                              hint: 'Repeat password',
+                              hint: context.tr('repeat_password'),
                               prefix: Icons.lock_outline_rounded,
                               suffix: IconButton(
                                 icon: Icon(
@@ -391,7 +392,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                                           MainAxisAlignment.center,
                                       children: [
                                         Text(
-                                          'Create Account',
+                                          context.tr('create_account'),
                                           style: GoogleFonts.inter(
                                             fontSize: 15.sp,
                                             fontWeight: FontWeight.w600,
@@ -417,7 +418,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Already have an account? ',
+                              context.tr('have_account'),
                               style: GoogleFonts.inter(
                                 fontSize: 13.sp,
                                 color: AppColors.textSecondary,
@@ -431,7 +432,7 @@ class _BuyerSignupScreenState extends ConsumerState<BuyerSignupScreen>
                                 ),
                               ),
                               child: Text(
-                                'Login',
+                                context.tr('login'),
                                 style: GoogleFonts.inter(
                                   fontSize: 13.sp,
                                   fontWeight: FontWeight.w700,

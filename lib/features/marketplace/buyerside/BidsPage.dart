@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -50,10 +51,10 @@ class BidsState extends ConsumerState<BidsPage> with SingleTickerProviderStateMi
           labelColor: _textDark,
           unselectedLabelColor: AppColors.matGrey500,
           indicatorColor: AppColors.forestGreen,
-          tabs: const [
-            Tab(text: 'Active Bids'),
-            Tab(text: 'Confirmed'),
-            Tab(text: 'Completed'),
+          tabs: [
+            Tab(text: context.tr('active_bids')),
+            Tab(text: context.tr('confirmed')),
+            Tab(text: context.tr('tab_completed')),
           ],
         ),
       ),
@@ -64,8 +65,8 @@ class BidsState extends ConsumerState<BidsPage> with SingleTickerProviderStateMi
             onRefresh: _refresh,
             child: TabBarView(controller: _tab, children: [
               _BidList(bids: data.activeBids),
-              _OrderList(orders: data.confirmedOrders, label: 'No confirmed orders yet.'),
-              _OrderList(orders: data.completedOrders, label: 'No completed orders yet.'),
+              _OrderList(orders: data.confirmedOrders, label: context.tr('no_confirmed_orders')),
+              _OrderList(orders: data.completedOrders, label: context.tr('no_completed_orders')),
             ]),
           );
         },
@@ -83,7 +84,7 @@ class BidsState extends ConsumerState<BidsPage> with SingleTickerProviderStateMi
                 child: Text(err.toString(), textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600)),
               ),
-              TextButton(onPressed: _refresh, child: const Text('Retry')),
+              TextButton(onPressed: _refresh, child: Text(context.tr('retry'))),
             ],
           ),
         ),
@@ -99,7 +100,7 @@ class _BidList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (bids.isEmpty) return _empty('No active bids right now.');
+    if (bids.isEmpty) return _empty(context.tr('no_active_bids'));
     return ListView.builder(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
       itemCount: bids.length,
@@ -164,7 +165,7 @@ class _BidCard extends StatelessWidget {
             SizedBox(width: 12.w),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-              Text('Bid Round ${bid.roundNumber}', style: TextStyle(
+              Text(context.tr('bid_round', {'n': '${bid.roundNumber}'}), style: TextStyle(
                   fontSize: 15.sp, fontWeight: FontWeight.w700,
                   color: AppColors.almostBlack)),
               Text('#${bid.id.length > 8 ? bid.id.substring(0, 8).toUpperCase() : bid.id}',
@@ -178,10 +179,10 @@ class _BidCard extends StatelessWidget {
           ]),
           SizedBox(height: 12.h),
           Row(children: [
-            Expanded(child: _cell('Your Offer', 'Rs. $price')),
+            Expanded(child: _cell(context.tr('your_offer'), 'Rs. $price')),
             if (bid.agentCounterPrice != null) ...[
               Container(width: 1, height: 36.h, color: AppColors.matGrey200),
-              Expanded(child: _cell('Agent Counter',
+              Expanded(child: _cell(context.tr('agent_counter'),
                   'Rs. ${bid.agentCounterPrice!.toStringAsFixed(0)}',
                   highlight: true)),
             ],
@@ -204,7 +205,7 @@ class _BidCard extends StatelessWidget {
           SizedBox(height: 14.h),
           Divider(color: AppColors.matGrey100),
           SizedBox(height: 10.h),
-          StepTracker(stepLabels: _stepLabels, stepsDone: _steps,
+          StepTracker(stepLabels: _stepLabels.map(context.trValue).toList(), stepsDone: _steps,
               isRejected: bid.status == 'rejected'),
         ]),
       ),
@@ -273,12 +274,12 @@ class _OrderCard extends StatelessWidget {
             Container(padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                 decoration: BoxDecoration(color: AppColors.green50,
                     borderRadius: BorderRadius.circular(20.r)),
-                child: Text('Confirmed', style: TextStyle(fontSize: 11.sp,
+                child: Text(context.tr('confirmed'), style: TextStyle(fontSize: 11.sp,
                     fontWeight: FontWeight.w600, color: AppColors.forestGreen))),
           ]),
           SizedBox(height: 8.h),
           if (order.farmerName.isNotEmpty)
-            Text('Farmer: ${order.farmerName}',
+            Text(context.tr('farmer_name', {'name': order.farmerName}),
                 style: TextStyle(fontSize: 12.sp, color: AppColors.matGrey600)),
           SizedBox(height: 6.h),
           Row(children: [
@@ -291,13 +292,13 @@ class _OrderCard extends StatelessWidget {
             Icon(Icons.inventory_2_outlined, size: 14.sp,
                 color: AppColors.matGrey500),
             SizedBox(width: 4.w),
-            Text('${order.agreedQuantity.toStringAsFixed(0)} maund',
+            Text(context.tr('qty_maund', {'qty': order.agreedQuantity.toStringAsFixed(0)}),
                 style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600)),
           ]),
           if (order.threadId?.isNotEmpty == true) ...[
             SizedBox(height: 8.h),
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              Text('View Thread →', style: TextStyle(fontSize: 12.sp,
+              Text(context.tr('view_thread'), style: TextStyle(fontSize: 12.sp,
                   color: AppColors.forestGreen, fontWeight: FontWeight.w600)),
             ]),
           ],

@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -18,7 +19,7 @@ class _NegotiationInboxScreenState extends ConsumerState<NegotiationInboxScreen>
   late TabController _tab;
   late Future<List<ThreadSummary>> _future;
 
-  static const _tabs = ['Active', 'Deals', 'Closed'];
+  static const _tabs = ['tab_active', 'tab_deals', 'tab_closed'];
   static const _statuses = [
     ['open', 'active'],
     ['deal_made'],
@@ -61,7 +62,7 @@ class _NegotiationInboxScreenState extends ConsumerState<NegotiationInboxScreen>
                 unselectedLabelColor: AppColors.matGrey500,
                 indicatorColor: AppColors.forestGreen,
                 indicatorWeight: 2.5,
-                tabs: _tabs.map((t) => Tab(text: t)).toList(),
+                tabs: _tabs.map((t) => Tab(text: context.tr(t))).toList(),
               ),
             ),
             Expanded(
@@ -88,7 +89,7 @@ class _NegotiationInboxScreenState extends ConsumerState<NegotiationInboxScreen>
                       SizedBox(height: 10.h),
                       Text(err.toString(), textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600)),
-                      TextButton(onPressed: _refresh, child: const Text('Retry')),
+                      TextButton(onPressed: _refresh, child: Text(context.tr('retry'))),
                     ],
                   ),
                 ),
@@ -109,7 +110,7 @@ class _ThreadList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (threads.isEmpty) {
-      final msgs = ['No active negotiations.', 'No confirmed deals.', 'No closed threads.'];
+      final msgs = [context.tr('no_active_neg'), context.tr('no_deals'), context.tr('no_closed')];
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.forum_outlined, size: 52.sp, color: AppColors.matGrey300),
         SizedBox(height: 12.h),
@@ -149,12 +150,12 @@ class _ThreadCard extends StatelessWidget {
 
   String get _statusLabel {
     switch (thread.status) {
-      case 'deal_made': return '🤝 Deal Made';
-      case 'closed_by_buyer': return 'Closed';
-      case 'closed_by_seller': return 'Closed by Seller';
+      case 'deal_made': return 'st_inbox_deal';
+      case 'closed_by_buyer': return 'st_inbox_closed';
+      case 'closed_by_seller': return 'st_inbox_closed_seller';
       case 'open':
       case 'active':
-      default: return '💬 Negotiating';
+      default: return 'st_inbox_negotiating';
     }
   }
 
@@ -203,7 +204,7 @@ class _ThreadCard extends StatelessWidget {
                           horizontal: 8.w, vertical: 3.h),
                       decoration: BoxDecoration(color: _statusBg,
                           borderRadius: BorderRadius.circular(20.r)),
-                      child: Text(_statusLabel,
+                      child: Text(context.tr(_statusLabel),
                           style: TextStyle(fontSize: 10.sp,
                               fontWeight: FontWeight.w600,
                               color: _statusColor)),

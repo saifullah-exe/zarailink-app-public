@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -161,7 +162,7 @@ class _FarmPlotRegistrationScreenState
                       SizedBox(height: 20.h),
 
                       // Plot Name
-                      _FieldLabel('Plot Name'),
+                      _FieldLabel(context.tr('plot_name')),
                       SizedBox(height: 6.h),
                       TextField(
                         controller: _plotNameController,
@@ -169,7 +170,7 @@ class _FarmPlotRegistrationScreenState
                         style: GoogleFonts.inter(
                             fontSize: 14.sp, color: AppColors.textPrimary),
                         decoration: InputDecoration(
-                          hintText: 'e.g., Main Wheat Field',
+                          hintText: context.tr('plot_name_hint'),
                           hintStyle: GoogleFonts.inter(
                               fontSize: 14.sp, color: AppColors.textHint),
                         ),
@@ -183,7 +184,7 @@ class _FarmPlotRegistrationScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _FieldLabel('Area (Acres)'),
+                                _FieldLabel(context.tr('area_acres')),
                                 SizedBox(height: 6.h),
                                 TextField(
                                   controller: _areaController,
@@ -208,7 +209,7 @@ class _FarmPlotRegistrationScreenState
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _FieldLabel('Soil Type'),
+                                _FieldLabel(context.tr('soil_type')),
                                 SizedBox(height: 6.h),
                                 _SoilDropdown(
                                   value: _soilType,
@@ -273,7 +274,7 @@ class _FarmPlotRegistrationScreenState
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text('Register Plot',
+                                Text(context.tr('register_plot'),
                                     style: GoogleFonts.inter(
                                         fontSize: 15.sp,
                                         fontWeight: FontWeight.w600,
@@ -309,7 +310,7 @@ class _FarmPlotRegistrationScreenState
       actions: [
         TextButton(
           onPressed: _skip,
-          child: Text('Skip',
+          child: Text(context.tr('skip'),
               style: GoogleFonts.inter(
                   fontSize: 14.sp,
                   fontWeight: FontWeight.w600,
@@ -337,14 +338,14 @@ class _InfoCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('New Field Entry',
+                Text(context.tr('new_field'),
                     style: GoogleFonts.inter(
                         fontSize: 16.sp,
                         fontWeight: FontWeight.w700,
                         color: Colors.white)),
                 SizedBox(height: 6.h),
                 Text(
-                  'Accurate plot details help us provide better yield predictions and soil health insights.',
+                  context.tr('plot_help'),
                   style: GoogleFonts.inter(
                       fontSize: 12.sp,
                       color: Colors.white.withValues(alpha: 0.80),
@@ -392,7 +393,7 @@ class _GpsCard extends StatelessWidget {
                 Icon(Icons.location_on_rounded,
                     size: 18.sp, color: AppColors.primaryDark),
                 SizedBox(width: 6.w),
-                Text('GPS\nCoordinates',
+                Text(context.tr('gps_coords'),
                     style: GoogleFonts.inter(
                         fontSize: 13.sp,
                         fontWeight: FontWeight.w600,
@@ -419,7 +420,7 @@ class _GpsCard extends StatelessWidget {
                               Icon(Icons.my_location_rounded,
                                   size: 14.sp, color: AppColors.orange800),
                               SizedBox(width: 6.w),
-                              Text('Detect My\nLocation',
+                              Text(context.tr('detect_loc_short'),
                                   style: GoogleFonts.inter(
                                       fontSize: 12.sp,
                                       fontWeight: FontWeight.w600,
@@ -466,12 +467,12 @@ class _GpsCard extends StatelessWidget {
               children: [
                 Expanded(
                     child: _CoordBox(
-                        label: 'LATITUDE',
+                        label: context.tr('latitude'),
                         value: latitude?.toStringAsFixed(4))),
                 SizedBox(width: 12.w),
                 Expanded(
                     child: _CoordBox(
-                        label: 'LONGITUDE',
+                        label: context.tr('longitude'),
                         value: longitude?.toStringAsFixed(4))),
               ],
             ),
@@ -506,7 +507,7 @@ class _CoordBox extends StatelessWidget {
               color: AppColors.slate50,
               borderRadius: BorderRadius.circular(6.r)),
           child: Text(
-            value ?? 'Not detected',
+            value ?? context.tr('not_detected'),
             style: GoogleFonts.inter(
                 fontSize: 12.sp,
                 color: value != null

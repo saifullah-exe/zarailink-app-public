@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -60,7 +61,7 @@ class MarketState extends ConsumerState<MarketPage> {
             controller: _searchController,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Search crops...',
+              hintText: context.tr('search_crops'),
               hintStyle: TextStyle(color: _textGrey, fontSize: 14.sp),
               prefixIcon: Icon(Icons.search, color: _textGrey, size: 20.sp),
               suffixIcon: _searchController.text.isNotEmpty
@@ -97,7 +98,7 @@ class MarketState extends ConsumerState<MarketPage> {
                       borderRadius: BorderRadius.circular(20.r),
                       border: Border.all(color: selected ? _green : _border),
                     ),
-                    child: Text(_categories[i], style: TextStyle(fontSize: 13.sp,
+                    child: Text(context.trValue(_categories[i]), style: TextStyle(fontSize: 13.sp,
                         fontWeight: FontWeight.w600,
                         color: selected ? AppColors.matWhite : _textGrey)),
                   ),
@@ -116,7 +117,7 @@ class MarketState extends ConsumerState<MarketPage> {
                   Icon(Icons.storefront_outlined, size: 52.sp,
                       color: AppColors.matGrey300),
                   SizedBox(height: 12.h),
-                  Text('No listings found', style: TextStyle(fontSize: 15.sp,
+                  Text(context.tr('no_listings_found'), style: TextStyle(fontSize: 15.sp,
                       color: AppColors.matGrey500)),
                 ]));
               }
@@ -148,7 +149,7 @@ class MarketState extends ConsumerState<MarketPage> {
                         style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600)),
                   ),
                   SizedBox(height: 12.h),
-                  TextButton(onPressed: _refresh, child: const Text('Retry')),
+                  TextButton(onPressed: _refresh, child: Text(context.tr('retry'))),
                 ],
               ),
             ),
@@ -174,7 +175,7 @@ class _ListingCard extends StatelessWidget {
             'id': listing.id,
             'name': listing.displayName,
             'price': price,
-            'quantity': '${listing.quantityMaund.toStringAsFixed(0)} maund',
+            'quantity': context.tr('qty_maund', {'qty': listing.quantityMaund.toStringAsFixed(0)}),
             'photo': listing.imageUrl ?? '',
             'location': listing.pickupLocation ?? '',
             'farmer': listing.farmerName ?? '',
@@ -210,13 +211,13 @@ class _ListingCard extends StatelessWidget {
                 Text(listing.variety!, style: TextStyle(fontSize: 11.sp,
                     color: AppColors.slate500), maxLines: 1,
                     overflow: TextOverflow.ellipsis),
-              Text('Rs. $price/maund', style: TextStyle(fontSize: 13.sp,
+              Text(context.tr('price_per_maund_short', {'price': '$price'}), style: TextStyle(fontSize: 13.sp,
                   fontWeight: FontWeight.w800, color: AppColors.pineGreen)),
               Row(children: [
                 Icon(Icons.inventory_2_outlined, size: 11.sp,
                     color: AppColors.slate500),
                 SizedBox(width: 3.w),
-                Text('${listing.quantityMaund.toStringAsFixed(0)} maund',
+                Text(context.tr('qty_maund', {'qty': listing.quantityMaund.toStringAsFixed(0)}),
                     style: TextStyle(fontSize: 11.sp,
                         color: AppColors.slate500)),
               ]),
@@ -225,7 +226,7 @@ class _ListingCard extends StatelessWidget {
                     horizontal: 6.w, vertical: 2.h),
                     decoration: BoxDecoration(color: AppColors.green50,
                         borderRadius: BorderRadius.circular(6.r)),
-                    child: Text('🤖 Auto-Negotiate', style: TextStyle(
+                    child: Text(context.tr('auto_negotiate'), style: TextStyle(
                         fontSize: 9.sp, color: AppColors.forestGreen,
                         fontWeight: FontWeight.w600))),
             ]),

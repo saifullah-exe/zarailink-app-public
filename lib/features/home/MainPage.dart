@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/features/disease_detection/screens/dieasedetection.dart';
 import 'package:zarailink_app/features/home/HomeScreen.dart';
@@ -6,8 +9,15 @@ import 'package:zarailink_app/features/profile/screens/farmer_profile_screen.dar
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
 import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/voice/intent_router.dart';
+import '../../../core/voice/voice_confirm.dart';
+import '../../../core/voice/voice_mic_button.dart';
+import '../../../core/voice/voice_service.dart';
 import '../marketplace/screens/MarketPlacePage.dart';
+import '../marketplace/screens/InsightsScreen.dart';
+import 'voice_understanding.dart';
 
 class MainPage extends StatefulWidget {
   @override
@@ -25,8 +35,56 @@ class MainState extends State<MainPage> {
     FarmerProfileScreen(),
   ];
 
+  static const _tabFor = {
+    VoiceIntent.home: 0,
+    VoiceIntent.soil: 1,
+    VoiceIntent.disease: 2,
+    VoiceIntent.aiHelp: 3,
+    VoiceIntent.profile: 4,
+  };
+
+  void _onVoiceIntent(VoiceIntent intent, {String? crop}) {
+    final tab = _tabFor[intent];
+    if (tab != null) return setState(() => _currentIndex = tab);
+    final screen = switch (intent) {
+      // "my crops" = the farmer's listings (first tab of the marketplace)
+      VoiceIntent.marketplace || VoiceIntent.crop => Marketplacepage(),
+      _ => Insightscreen(spokenCrop: crop),
+    };
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  /// Mic transcript -> screen. Weak (fuzzy-only) matches are confirmed first,
+  /// and every outcome is spoken back (SDS FR11.1, FR11.2).
+  Future<void> _onTranscript(String text) async {
+    final voice = ProviderScope.containerOf(context).read(voiceServiceProvider);
+    final heard = understandCommand(text);
+    final intent = heard.intent;
+    if (intent == null) {
+      // not a screen name: a farming / app question goes to Zarai Madad
+      if (heard.faq != null) {
+        ProviderScope.containerOf(context).read(pendingQuestionProvider.notifier).state = text;
+        setState(() => _currentIndex = _tabFor[VoiceIntent.aiHelp]!);
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('${context.tr('not_understood')}: $text')));
+      unawaited(speakAloud(voice, context.tr('say_again')));
+      return;
+    }
+    final screen = context.tr('screen_${intent.name}');
+    if (!heard.exact) {
+      final yes = await confirmByVoice(context, context.tr('did_you_mean', {'screen': screen}));
+      if (!yes || !mounted) return;
+    }
+    // the rates screen speaks the asked crop's rate itself
+    final crop = heard.rateCrop;
+    if (crop == null) unawaited(speakAloud(voice, context.tr('opening', {'screen': screen})));
+    _onVoiceIntent(intent, crop: crop);
+  }
+
   // Labels synced with bottom nav
-  static const _titles = ['Home', 'Soil', 'Disease', 'AI Assistant', 'Profile'];
+  static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_ai_assistant', 'nav_profile'];
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +97,7 @@ class MainState extends State<MainPage> {
         title: Padding(
           padding: const EdgeInsets.all(8.0),
           child: Text(
-            _titles[_currentIndex],
+            context.tr(_titleKeys[_currentIndex]),
             style: TextStyle(
               fontSize: 18.sp,
               color: AppColors.textPrimary,
@@ -48,6 +106,8 @@ class MainState extends State<MainPage> {
           ),
         ),
       ),
+
+      floatingActionButton: VoiceMicButton(onTranscript: _onTranscript),
 
       body: IndexedStack(
         index: _currentIndex,
@@ -76,31 +136,31 @@ class MainState extends State<MainPage> {
           ),
           unselectedLabelStyle: TextStyle(fontSize: 11.sp),
           onTap: (index) => setState(() => _currentIndex = index),
-          items: const [
+          items: [
             BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
+              icon: const Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home_rounded),
-              label: 'Home',
+              label: context.tr('nav_home'),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.landscape_outlined),
+              icon: const Icon(Icons.landscape_outlined),
               activeIcon: Icon(Icons.landscape_rounded),
-              label: 'Soil',
+              label: context.tr('nav_soil'),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.eco_outlined),
+              icon: const Icon(Icons.eco_outlined),
               activeIcon: Icon(Icons.eco_rounded),
-              label: 'Disease',
+              label: context.tr('nav_disease'),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.smart_toy_outlined),
+              icon: const Icon(Icons.smart_toy_outlined),
               activeIcon: Icon(Icons.smart_toy_rounded),
-              label: 'AI',
+              label: context.tr('nav_ai'),
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline_rounded),
+              icon: const Icon(Icons.person_outline_rounded),
               activeIcon: Icon(Icons.person_rounded),
-              label: 'Profile',
+              label: context.tr('nav_profile'),
             ),
           ],
         ),

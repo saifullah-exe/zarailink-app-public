@@ -1,0 +1,10 @@
+# torch comes first and separately: see setup.bat
+fastapi
+uvicorn[standard]
+python-multipart
+faster-whisper
+av<16              # faster-whisper 1.2.1 breaks with newer PyAV
+transformers
+soundfile
+edge-tts
+cryptography       # share.bat: HTTPS certificate so phone microphones work

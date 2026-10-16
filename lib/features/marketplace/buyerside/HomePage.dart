@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -65,12 +66,12 @@ class HomeState extends ConsumerState<HomePage> {
   // ─────────────────────────────────────────────
   Widget _buildGreeting() {
     final hour = DateTime.now().hour;
-    final greeting = hour < 12 ? 'Good morning' :
-                     hour < 17 ? 'Good afternoon' : 'Good evening';
+    final greeting = hour < 12 ? context.tr('good_morning') :
+                     hour < 17 ? context.tr('good_afternoon') : context.tr('good_evening');
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(greeting, style: TextStyle(fontSize: 14.sp, color: _textGrey)),
       SizedBox(height: 2.h),
-      Text('Welcome back, $_userName!', style: TextStyle(fontSize: 24.sp,
+      Text(context.tr('welcome_back_name', {'name': _userName}), style: TextStyle(fontSize: 24.sp,
           color: _textDark, fontWeight: FontWeight.w700)),
     ]);
   }
@@ -93,7 +94,7 @@ class HomeState extends ConsumerState<HomePage> {
                 iconBg: AppColors.mintCream,
                 iconColor: _green,
                 value: '$activeBids',
-                label: 'Active Bids',
+                label: context.tr('active_bids'),
               ),
             ),
             SizedBox(width: 12.w),
@@ -103,7 +104,7 @@ class HomeState extends ConsumerState<HomePage> {
                 iconBg: AppColors.orange50,
                 iconColor: AppColors.orange800,
                 value: '$pendingOrders',
-                label: 'Confirmed Orders',
+                label: context.tr('confirmed_orders'),
               ),
             ),
           ],
@@ -111,16 +112,16 @@ class HomeState extends ConsumerState<HomePage> {
       },
       loading: () => Row(
         children: [
-          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '...', label: 'Active Bids')),
+          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '...', label: context.tr('active_bids'))),
           SizedBox(width: 12.w),
-          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '...', label: 'Confirmed Orders')),
+          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '...', label: context.tr('confirmed_orders'))),
         ],
       ),
       error: (_, __) => Row(
         children: [
-          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '-', label: 'Active Bids')),
+          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '-', label: context.tr('active_bids'))),
           SizedBox(width: 12.w),
-          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '-', label: 'Confirmed Orders')),
+          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '-', label: context.tr('confirmed_orders'))),
         ],
       ),
     );
@@ -253,7 +254,7 @@ class HomeState extends ConsumerState<HomePage> {
                   ),
                 ),
                 Text(
-                  'Total Spent (All Time)',
+                  context.tr('total_spent'),
                   style: TextStyle(fontSize: 12.sp, color: _textGrey),
                 ),
               ],
@@ -271,7 +272,7 @@ class HomeState extends ConsumerState<HomePage> {
     final listingsAsync = ref.watch(marketListingsProvider);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Recommended for You', style: TextStyle(fontSize: 18.sp,
+      Text(context.tr('recommended'), style: TextStyle(fontSize: 18.sp,
           fontWeight: FontWeight.w700, color: _textDark)),
       SizedBox(height: 14.h),
       listingsAsync.when(
@@ -279,7 +280,7 @@ class HomeState extends ConsumerState<HomePage> {
           final items = data.items;
           if (items.isEmpty) {
             return SizedBox(height: 100.h, child: Center(
-                child: Text('No listings yet', style: TextStyle(
+                child: Text(context.tr('no_listings'), style: TextStyle(
                     fontSize: 13.sp, color: _textGrey))));
           }
           return SizedBox(height: 220.h,
@@ -294,7 +295,7 @@ class HomeState extends ConsumerState<HomePage> {
             child: const Center(child: CircularProgressIndicator(
                 color: AppColors.forestGreen))),
         error: (_, __) => SizedBox(height: 100.h, child: Center(
-            child: Text('Failed to load listings', style: TextStyle(
+            child: Text(context.tr('listings_failed'), style: TextStyle(
                 fontSize: 13.sp, color: AppColors.errorColor)))),
       ),
     ]);
@@ -318,7 +319,7 @@ class _LiveCard extends StatelessWidget {
             'id': listing.id,
             'name': listing.displayName,
             'price': price,
-            'quantity': '${listing.quantityMaund.toStringAsFixed(0)} maund',
+            'quantity': context.tr('qty_maund', {'qty': listing.quantityMaund.toStringAsFixed(0)}),
             'photo': listing.imageUrl ?? '',
             'location': listing.pickupLocation ?? '',
             'farmer': listing.farmerName ?? '',
@@ -358,7 +359,7 @@ class _LiveCard extends StatelessWidget {
                         color: AppColors.slate500))),
               ]),
             SizedBox(height: 5.h),
-            Text('Rs. $price/maund', style: TextStyle(fontSize: 13.sp,
+            Text(context.tr('price_per_maund_short', {'price': '$price'}), style: TextStyle(fontSize: 13.sp,
                 fontWeight: FontWeight.w700, color: AppColors.pineGreen)),
           ])),
         ]),

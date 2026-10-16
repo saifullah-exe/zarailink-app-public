@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/core/services/storage_service.dart';
@@ -54,13 +55,13 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
         title: Row(children: [
           Icon(Icons.logout_rounded, color: AppColors.errorColor, size: 22.sp),
           SizedBox(width: 8.w),
-          const Text('Logout'),
+          Text(context.tr('logout')),
         ]),
-        content: const Text('Are you sure you want to log out of ZaraiLink?'),
+        content: Text(context.tr('logout_q')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel',
+            child: Text(context.tr('cancel'),
                 style: TextStyle(color: AppColors.matGrey600, fontSize: 14.sp)),
           ),
           ElevatedButton(
@@ -74,7 +75,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
               elevation: 0,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: Text('Logout', style: TextStyle(fontSize: 14.sp)),
+            child: Text(context.tr('logout'), style: TextStyle(fontSize: 14.sp)),
           ),
         ],
       ),
@@ -182,7 +183,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Account Information',
+                          context.tr('account_info'),
                           style: TextStyle(
                             fontSize: 13.sp,
                             fontWeight: FontWeight.w700,
@@ -210,19 +211,19 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
                             children: [
                               _InfoRow(
                                 icon: Icons.person_outline_rounded,
-                                label: 'Full Name',
+                                label: context.tr('full_name'),
                                 value: _name,
                               ),
                               _Divider(),
                               _InfoRow(
                                 icon: Icons.phone_outlined,
-                                label: 'Phone Number',
+                                label: context.tr('phone_number'),
                                 value: _phone,
                               ),
                               _Divider(),
                               _InfoRow(
                                 icon: Icons.badge_outlined,
-                                label: 'Role',
+                                label: context.tr('role'),
                                 value: _role,
                               ),
                             ],
@@ -235,7 +236,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
                         if (_roles.contains('buyer'))
                           _buildActionButton(
                             icon: Icons.swap_horiz_rounded,
-                            label: 'Switch to Buyer Dashboard',
+                            label: context.tr('switch_buyer'),
                             color: AppColors.deepGreen,
                             onTap: () {
                               Navigator.pushAndRemoveUntil(
@@ -248,17 +249,27 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
                         else
                           _buildActionButton(
                             icon: Icons.shopping_cart_outlined,
-                            label: 'Upgrade to Buyer Account',
+                            label: context.tr('upgrade_buyer_account'),
                             color: AppColors.deepGreen,
                             onTap: _upgradeToBuyer,
                           ),
 
                         SizedBox(height: 12.h),
 
+                        // ── Language: Urdu <-> English ─────────────────────
+                        _buildActionButton(
+                          icon: Icons.language_rounded,
+                          label: context.tr('switch_language'),
+                          color: AppColors.deepGreen,
+                          onTap: () => toggleAppLanguage(context),
+                        ),
+
+                        SizedBox(height: 12.h),
+
                         // ── Logout button ──────────────────────────────────
                         _buildActionButton(
                           icon: Icons.logout_rounded,
-                          label: 'Logout',
+                          label: context.tr('logout'),
                           color: AppColors.errorColor,
                           onTap: _logout,
                         ),
@@ -319,13 +330,13 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
-        title: Text('Upgrade to Buyer', style: TextStyle(fontSize: 18.sp)),
+        title: Text(context.tr('upgrade_buyer'), style: TextStyle(fontSize: 18.sp)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Set a password to secure your Buyer account (min 6 chars).',
+              context.tr('upgrade_buyer_body'),
               style: TextStyle(fontSize: 13.sp, color: AppColors.matGrey600),
             ),
             SizedBox(height: 16.h),
@@ -333,7 +344,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
               controller: passCtrl,
               obscureText: true,
               decoration: InputDecoration(
-                hintText: 'Password',
+                hintText: context.tr('password'),
                 filled: true,
                 fillColor: AppColors.matGrey100,
                 border: OutlineInputBorder(
@@ -347,7 +358,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel', style: TextStyle(color: AppColors.matGrey600)),
+            child: Text(context.tr('cancel'), style: TextStyle(color: AppColors.matGrey600)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -356,7 +367,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
                   borderRadius: BorderRadius.circular(10.r)),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Upgrade', style: TextStyle(color: Colors.white)),
+            child: Text(context.tr('upgrade'), style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -368,7 +379,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
     if (password.length < 6) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password must be at least 6 characters')),
+        SnackBar(content: Text(context.tr('password_short'))),
       );
       return;
     }
@@ -386,7 +397,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
       if (mounted) {
         Navigator.pop(context); // close loader
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Successfully upgraded to Buyer!')),
+          SnackBar(content: Text(context.tr('upgrade_ok'))),
         );
         _load(); // reload profile
       }
@@ -394,7 +405,7 @@ class _FarmerProfileScreenState extends State<FarmerProfileScreen> {
       if (mounted) {
         Navigator.pop(context); // close loader
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upgrade failed: $e')),
+          SnackBar(content: Text('${context.tr('upgrade_failed')}: $e')),
         );
       }
     }
