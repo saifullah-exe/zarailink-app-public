@@ -108,13 +108,49 @@ class _WeatherContextCardState extends State<WeatherContextCard> {
         children: [
           _header(),
           const SizedBox(height: 10),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))),
-            )
+          // One loading message until the final wording is ready (weather +
+          // optional AI rewording), so the text does not jump when the AI
+          // reply arrives. The backend call times out after 8 s and falls
+          // back to the standard wording.
+          if (_loading || _llmPending)
+            _loadingMessage()
           else
             ..._body(ctx!),
+        ],
+      ),
+    );
+  }
+
+  Widget _loadingMessage() {
+    final ur = _lang == 'ur';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.blue.shade700),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: ur ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ur ? 'آپ کے نتائج لوڈ ہو رہے ہیں...' : 'Your results are being loaded...',
+                  textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.slate700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  ur ? 'موسم دیکھا جا رہا ہے اور مشورہ تیار ہو رہا ہے' : 'Checking the weather and preparing advice',
+                  textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+                  style: const TextStyle(fontSize: 12, color: AppColors.slate500),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -225,9 +261,7 @@ class _WeatherContextCardState extends State<WeatherContextCard> {
 
   String _footer(DiseaseContext ctx) {
     final ur = _lang == 'ur';
-    final src = _llmPending
-        ? (ur ? 'بہتر الفاظ تیار ہو رہے ہیں...' : 'improving wording...')
-        : (ctx.textSource == 'llm' ? (ur ? 'الفاظ: AI' : 'wording: AI') : (ur ? 'الفاظ: معیاری' : 'wording: standard'));
+    final src = ctx.textSource == 'llm' ? (ur ? 'الفاظ: AI' : 'wording: AI') : (ur ? 'الفاظ: معیاری' : 'wording: standard');
     return ur
         ? 'موسم: Open-Meteo · قواعد ${ctx.rulesVersion} · $src · یہ مشورہ تشخیص نہیں بدلتا۔'
         : 'Weather: Open-Meteo · rules ${ctx.rulesVersion} · $src · This advice does not change the diagnosis.';

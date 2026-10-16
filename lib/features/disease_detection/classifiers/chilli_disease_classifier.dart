@@ -5,7 +5,8 @@
 // From chilli_config.json:
 //   - healthy_boost: Healthy probability is multiplied by it, then the scores
 //     are renormalised (1.0 = no change, chosen by the notebook).
-//   - unsure_threshold (0.77): below it the answer becomes kChilliNotSureLabel
+//   - unsure_threshold (0.60, re-picked for tiled scores; the notebook's 0.77
+//     was for whole-photo scores): below it the answer becomes kChilliNotSureLabel
 //     and the model's guesses are still listed under "Other possibilities".
 //
 // pubspec.yaml assets (already covered by "- assets/models/"):
@@ -22,7 +23,7 @@
 // curl, merged: they look the same), Leaf_Spot (Cercospora + bacterial spot,
 // both copper-sprayed), Nutrient_Deficiency, Powdery_Mildew.
 // Lab test 93.8%; held-out web photos (185, never trained on) with tiles
-// 81.1% (v2 on the same photos 77.8%), ~99% right when confident (>= 0.77);
+// 81.1% (v2 on the same photos 77.8%), 90.9% right when confident (>= 0.60);
 // diseased held-out photos called Healthy 3.0% (v2 7.9%).
 // Shown with care (kChilliPossible, orange "Possible Disease" badge):
 //   - Leaf_Curl: virus or mites/thrips; cure differs (whitefly control +
@@ -137,7 +138,7 @@ class ChilliDiseaseClassifier {
   late final Interpreter _interpreter;
   late final List<String> _labels;
   int _inputSize = 300;
-  double _unsureThreshold = 0.77; // overwritten from chilli_config.json
+  double _unsureThreshold = 0.60; // overwritten from chilli_config.json
   double _healthyBoost = 1.0; // overwritten from chilli_config.json
   bool _tiles = true; // overwritten from chilli_config.json ("tiles")
   double _tileMix = 0.5; // whole-photo weight, from chilli_config.json

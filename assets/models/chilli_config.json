@@ -7,7 +7,8 @@
     "Powdery_Mildew"
   ],
   "img_size": 300,
-  "unsure_threshold": 0.7700000000000004,
+  "unsure_threshold": 0.60,
+  "unsure_threshold_note": "2026-10-16: the notebook's 0.77 was chosen for whole-photo scores; tiled scores (averaged) are less confident, so with 0.77 the app said 'Not sure' for most Nutrient/Powdery photos. 0.60 = the notebook's own rule (lowest threshold with >= 98% right on answered images) applied to tiled scores on the test split: answers 90.5% of test photos (0.77: 71%). Held-out web: answered 71% (was 52%), 90.9% right, 0 confident diseased->Healthy.",
   "model_variant": "finetuned",
   "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255",
   "healthy_boost": 1.0,
