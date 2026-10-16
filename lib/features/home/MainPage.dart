@@ -27,14 +27,6 @@ class MainPage extends StatefulWidget {
 class MainState extends State<MainPage> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = [
-    HomeScreen(),
-    SoilAnalysis(),
-    const DiseaseScanScreen(showAppBar: false), // MainPage has its own app bar
-    Askaiscreen(),
-    FarmerProfileScreen(),
-  ];
-
   static const _tabFor = {
     VoiceIntent.home: 0,
     VoiceIntent.soil: 1,
@@ -83,86 +75,217 @@ class MainState extends State<MainPage> {
     _onVoiceIntent(intent, crop: crop);
   }
 
-  // Labels synced with bottom nav
+  // Titles for the top bar (Home draws its own header)
   static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_ai_assistant', 'nav_profile'];
+
+  void _openTab(int index) => setState(() => _currentIndex = index);
 
   @override
   Widget build(BuildContext context) {
+    final onProfile = _currentIndex == 4;
     return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
-
-      appBar: AppBar(
-        backgroundColor: AppColors.backgroundColor,
-        elevation: 0,
-        title: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Text(
-            context.tr(_titleKeys[_currentIndex]),
-            style: TextStyle(
-              fontSize: 18.sp,
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
+      backgroundColor: ZaraiColors.chuna,
+      appBar: _currentIndex == 0
+          ? null
+          : AppBar(
+              titleSpacing: 20.w,
+              title: Text(
+                context.tr(_titleKeys[_currentIndex]),
+                style: TextStyle(fontSize: 21.sp, fontWeight: FontWeight.w700, height: 1.6),
+              ),
+              actions: [
+                if (!onProfile) _ProfileButton(onTap: () => _openTab(4)),
+                SizedBox(width: 12.w),
+              ],
             ),
-          ),
-        ),
-      ),
-
-      floatingActionButton: VoiceMicButton(onTranscript: _onTranscript),
-
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
+        children: [
+          HomeScreen(onOpenTab: _openTab),
+          SoilAnalysis(),
+          const DiseaseScanScreen(showAppBar: false), // the top bar above is its app bar
+          Askaiscreen(),
+          FarmerProfileScreen(),
+        ],
       ),
+      bottomNavigationBar: _FarmNavBar(
+        current: _currentIndex,
+        onTap: _openTab,
+        mic: VoiceMicButton(
+          onTranscript: _onTranscript,
+          builder: (context, recording, busy, onTap) =>
+              _DockedMic(recording: recording, busy: busy, onTap: onTap),
+        ),
+      ),
+    );
+  }
+}
 
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.matBlack.withOpacity(0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -2),
+class _ProfileButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _ProfileButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onTap,
+      tooltip: context.tr('nav_profile'),
+      style: IconButton.styleFrom(
+        backgroundColor: ZaraiColors.surface,
+        side: const BorderSide(color: ZaraiColors.rule),
+      ),
+      icon: Icon(Icons.person_rounded, color: ZaraiColors.nehar, size: 22.sp),
+    );
+  }
+}
+
+/// Four destinations around the voice button. Profile lives in the top bar.
+class _FarmNavBar extends StatelessWidget {
+  final int current;
+  final ValueChanged<int> onTap;
+  final Widget mic;
+  const _FarmNavBar({required this.current, required this.onTap, required this.mic});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(int index, IconData icon, IconData active, String key) => Expanded(
+          child: _NavItem(
+            selected: current == index,
+            icon: current == index ? active : icon,
+            label: context.tr(key),
+            onTap: () => onTap(index),
+          ),
+        );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: ZaraiColors.surface,
+        border: Border(top: BorderSide(color: ZaraiColors.rule)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 70.h,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              item(0, Icons.home_outlined, Icons.home_rounded, 'nav_home'),
+              item(1, Icons.landscape_outlined, Icons.landscape_rounded, 'nav_soil'),
+              Expanded(child: mic),
+              item(2, Icons.eco_outlined, Icons.eco_rounded, 'nav_disease'),
+              item(3, Icons.forum_outlined, Icons.forum_rounded, 'nav_ai'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _NavItem({required this.selected, required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? ZaraiColors.nehar : AppColors.textSecondary;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          children: [
+            // A short canal-coloured mark on the bar's top edge, like a tab
+            // pulled up from a ledger.
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 3,
+              width: selected ? 28.w : 0,
+              decoration: const BoxDecoration(
+                color: ZaraiColors.nehar,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+              ),
             ),
+            const Spacer(),
+            Icon(icon, color: color, size: 24.sp),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.sp,
+                height: 1.7,
+                color: color,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+            const Spacer(),
           ],
         ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          backgroundColor: AppColors.matWhite,
-          selectedItemColor: AppColors.forestGreen,
-          unselectedItemColor: AppColors.gray700,
-          type: BottomNavigationBarType.fixed,
-          selectedLabelStyle: TextStyle(
-            fontSize: 11.sp,
-            fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+}
+
+/// The voice button, raised out of the bar: mustard at rest, blight-red with a
+/// stop icon while listening.
+class _DockedMic extends StatelessWidget {
+  final bool recording, busy;
+  final VoidCallback onTap;
+  const _DockedMic({required this.recording, required this.busy, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = recording ? ZaraiColors.blight : ZaraiColors.sarson;
+    final ink = recording ? Colors.white : ZaraiColors.sarsonInk;
+    return Semantics(
+      button: true,
+      label: context.tr(recording ? 'tap_to_stop' : 'speak'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: OverflowBox(
+          maxHeight: double.infinity,
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: 10.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 62.w,
+                  height: 62.w,
+                  decoration: BoxDecoration(
+                    color: fill,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ZaraiColors.surface, width: 4),
+                  ),
+                  child: Center(
+                    child: busy
+                        ? SizedBox(
+                            width: 22.w,
+                            height: 22.w,
+                            child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
+                          )
+                        : Icon(recording ? Icons.stop_rounded : Icons.mic_rounded, color: ink, size: 28.sp),
+                  ),
+                ),
+                Text(
+                  context.tr(recording ? 'listening' : 'speak'),
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    height: 1.7,
+                    fontWeight: FontWeight.w600,
+                    color: recording ? ZaraiColors.blight : ZaraiColors.ink,
+                  ),
+                ),
+              ],
+            ),
           ),
-          unselectedLabelStyle: TextStyle(fontSize: 11.sp),
-          onTap: (index) => setState(() => _currentIndex = index),
-          items: [
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: context.tr('nav_home'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.landscape_outlined),
-              activeIcon: Icon(Icons.landscape_rounded),
-              label: context.tr('nav_soil'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.eco_outlined),
-              activeIcon: Icon(Icons.eco_rounded),
-              label: context.tr('nav_disease'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.smart_toy_outlined),
-              activeIcon: Icon(Icons.smart_toy_rounded),
-              label: context.tr('nav_ai'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.person_outline_rounded),
-              activeIcon: Icon(Icons.person_rounded),
-              label: context.tr('nav_profile'),
-            ),
-          ],
         ),
       ),
     );

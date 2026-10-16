@@ -34,14 +34,22 @@ class SilenceDetector {
 /// Tap to record; it stops by itself when the farmer goes quiet (or tap again,
 /// or after [maxRecording]); the audio goes
 /// to STT and the transcript to [onTranscript]. A round FAB by default, a
-/// labelled button when [label] is given, a plain icon when [compact].
+/// labelled button when [label] is given, a plain icon when [compact], or
+/// whatever [builder] draws (the docked button in the farmer's nav bar).
 class VoiceMicButton extends ConsumerStatefulWidget {
   final Future<void> Function(String transcript) onTranscript;
   final String? label;
   final bool compact;
   final String? tooltip;
+  final Widget Function(BuildContext context, bool recording, bool busy, VoidCallback onTap)?
+      builder;
   const VoiceMicButton(
-      {super.key, required this.onTranscript, this.label, this.compact = false, this.tooltip});
+      {super.key,
+      required this.onTranscript,
+      this.label,
+      this.compact = false,
+      this.tooltip,
+      this.builder});
 
   @override
   ConsumerState<VoiceMicButton> createState() => _VoiceMicButtonState();
@@ -114,6 +122,7 @@ class _VoiceMicButtonState extends ConsumerState<VoiceMicButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.builder != null) return widget.builder!(context, _recording, _busy, _toggle);
     final icon = _busy
         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
         : Icon(_recording ? Icons.stop : Icons.mic);

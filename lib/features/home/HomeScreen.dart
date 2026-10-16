@@ -1,902 +1,744 @@
-import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
-import 'package:zarailink_app/features/marketplace/screens/InsightsScreen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
-import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
-import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
-import 'package:zarailink_app/features/marketplace/services/listing_services.dart';
-import 'package:zarailink_app/features/marketplace/screens/MarketPlacePage.dart';
-import '../../../core/theme/app_theme.dart';
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+
+import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_theme.dart';
+import '../disease_detection/context/weather_cache.dart';
+import '../marketplace/mandi_rates.dart';
+import '../marketplace/models/listing_model.dart';
+import '../marketplace/providers/marketplace_providers.dart';
+import '../marketplace/screens/InsightsScreen.dart';
+import '../marketplace/screens/MarketPlacePage.dart';
+import 'home_weather.dart';
+
+/// Farmer home: today's weather over their land, the mandi board, the tools,
+/// and what they have for sale. [onOpenTab] switches the shell's tabs
+/// (1 soil, 2 disease, 3 help, 4 profile).
+class HomeScreen extends ConsumerStatefulWidget {
+  final ValueChanged<int>? onOpenTab;
+  const HomeScreen({super.key, this.onOpenTab});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  static const Color _bg = AppColors.floralWhite;
-  static const Color _green = AppColors.pineGreen;
-  static const Color _textDark = AppColors.almostBlack;
-  static const Color _textGrey = AppColors.slate500;
-  static const Color _border = AppColors.slate200;
-  static const Color _alertBg = AppColors.red50;
-  static const Color _alertText = AppColors.red800;
-  static const Color _orangeLight = AppColors.orange50;
-  static const Color _orangeDark = AppColors.orange800;
-
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _userName = '';
-  List<ListingModel> _listings = [];
-  bool _listingsLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _loadName();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadName() async {
     final prefs = await SharedPreferences.getInstance();
-    // Guard against empty string — only use the value if it's non-blank
-    final rawName = prefs.getString('user_name')?.trim() ??
-                    prefs.getString('full_name')?.trim() ?? '';
-    setState(() => _userName = rawName.isNotEmpty ? rawName : 'Farmer');
+    final raw = prefs.getString('user_name')?.trim() ?? prefs.getString('full_name')?.trim() ?? '';
+    if (mounted) setState(() => _userName = raw);
+  }
 
+  Future<void> _refresh() async {
+    ref.invalidate(homeWeatherProvider);
+    ref.invalidate(mandiRatesProvider);
+    ref.invalidate(myListingsProvider);
+    await ref.read(mandiRatesProvider.future).catchError((_) => <CropRate>[]);
+  }
+
+  void _push(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context) {
+    final gutter = 20.w;
+    return ColoredBox(
+      color: ZaraiColors.chuna,
+      child: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(gutter, 12.h, gutter, 28.h),
+            children: [
+              _Header(name: _userName, onProfile: () => widget.onOpenTab?.call(4)),
+              SizedBox(height: 20.h),
+              const _WeatherPanel(),
+              SizedBox(height: 16.h),
+              _ScanTile(onTap: () => widget.onOpenTab?.call(2)),
+              SizedBox(height: 12.h),
+              Row(
+                children: [
+                  _ToolTile(
+                    icon: Icons.landscape_rounded,
+                    label: context.tr('tool_soil'),
+                    onTap: () => widget.onOpenTab?.call(1),
+                  ),
+                  SizedBox(width: 10.w),
+                  _ToolTile(
+                    icon: Icons.forum_rounded,
+                    label: context.tr('nav_ai_assistant'),
+                    onTap: () => widget.onOpenTab?.call(3),
+                  ),
+                  SizedBox(width: 10.w),
+                  _ToolTile(
+                    icon: Icons.storefront_rounded,
+                    label: context.tr('tool_sell'),
+                    onTap: () => _push(Marketplacepage()),
+                  ),
+                ],
+              ),
+              SizedBox(height: 28.h),
+              _MandiBoard(onAll: () => _push(const Insightscreen())),
+              SizedBox(height: 28.h),
+              _SectionTitle(
+                title: context.tr('my_crops'),
+                action: context.tr('view_all'),
+                onAction: () => _push(Marketplacepage()),
+              ),
+              SizedBox(height: 8.h),
+              _MyListings(onPost: () => _push(Marketplacepage())),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Header: greeting, season, language and profile
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _Header extends StatelessWidget {
+  final String name;
+  final VoidCallback onProfile;
+  const _Header({required this.name, required this.onProfile});
+
+  /// Rabi is sown from October and cut by April; the rest of the year is Kharif.
+  static String seasonKey(DateTime d) =>
+      d.month >= 10 || d.month <= 3 ? 'season_rabi' : 'season_kharif';
+
+  String _date(BuildContext context, DateTime d) {
     try {
-      final listings = await ListingService.getMyListings();
-      if (mounted) setState(() {
-        _listings = listings;
-        _listingsLoading = false;
-      });
+      return DateFormat.MMMMd(Localizations.localeOf(context).languageCode).format(d);
     } catch (_) {
-      if (mounted) setState(() => _listingsLoading = false);
+      return '${d.day}/${d.month}';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        backgroundColor: _bg,
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {},
-          backgroundColor: _green,
-          child: Icon(Icons.mic, color: Colors.white, size: 28.sp),
-        ),
-        body: SafeArea(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeader(),
-                  SizedBox(height: 24.h),
-                  _buildWeatherCard(),
-                  SizedBox(height: 16.h),
-                  _buildAlertBanner(),
-                  SizedBox(height: 24.h),
-                  _buildQuickActions(),
-                  SizedBox(height: 24.h),
-                  _buildMyCropsHeader(),
-                  SizedBox(height: 12.h),
-                  _buildDynamicCrops(),
-                  SizedBox(height: 24.h),
-                  _buildMarketSnapshot(),
-                  SizedBox(height: 80.h), // Spacing for FAB/BottomNav
-                ],
+    final now = DateTime.now();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('salaam'),
+                style: TextStyle(fontSize: 15.sp, height: 1.7, color: ZaraiColors.matti),
               ),
-            )
-        )
+              Text(
+                name.isEmpty ? context.tr('farmer') : name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 28.sp,
+                  height: 1.45,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: ZaraiColors.ink,
+                ),
+              ),
+              Text(
+                '${context.tr(seasonKey(now))}${_listSep(context)}${_date(context, now)}',
+                style: TextStyle(fontSize: 14.sp, height: 1.7, color: ZaraiColors.nehar, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+        _LanguageSwitch(),
+        SizedBox(width: 8.w),
+        IconButton(
+          onPressed: onProfile,
+          tooltip: context.tr('nav_profile'),
+          style: IconButton.styleFrom(
+            backgroundColor: ZaraiColors.surface,
+            side: const BorderSide(color: ZaraiColors.rule),
+            fixedSize: Size.square(44.w),
+          ),
+          icon: Icon(Icons.person_rounded, color: ZaraiColors.nehar, size: 22.sp),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shows the language you can switch to, written in that language.
+class _LanguageSwitch extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final urdu = Localizations.localeOf(context).languageCode == 'ur';
+    return Material(
+      color: ZaraiColors.surface,
+      shape: const StadiumBorder(side: BorderSide(color: ZaraiColors.rule)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => toggleAppLanguage(context),
+        child: Container(
+          height: 44.w,
+          padding: EdgeInsets.symmetric(horizontal: 14.w),
+          alignment: Alignment.center,
+          child: Text(
+            urdu ? 'English' : 'اردو',
+            style: TextStyle(
+              fontSize: urdu ? 14.sp : 16.sp,
+              height: 1.4,
+              fontWeight: FontWeight.w600,
+              color: ZaraiColors.nehar,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Weather: real conditions from the saved Open-Meteo data
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _WeatherPanel extends ConsumerWidget {
+  const _WeatherPanel();
+
+  static const _dayKeys = ['wx_today', 'wx_tomorrow', 'wx_day_after'];
+
+  Future<void> _allowLocation(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = context.tr('wx_failed');
+    final result = await WeatherCache.instance.refresh(askPermission: true);
+    if (result.status != WeatherFetchStatus.ok) {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    }
+    ref.invalidate(homeWeatherProvider);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final weather = ref.watch(homeWeatherProvider);
+    return _Panel(
+      child: weather.when(
+        loading: () => SizedBox(
+          height: 120.h,
+          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+        error: (_, __) => _noWeather(context, ref),
+        data: (w) => w == null ? _noWeather(context, ref) : _body(context, w),
+      ),
     );
   }
 
-  // ─────────────────────────────────────────────
-  // Header
-  // ─────────────────────────────────────────────
-  Widget _buildHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: EdgeInsets.all(2.w),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: _green.withOpacity(0.3), width: 2),
-              ),
-              child: CircleAvatar(
-                radius: 22.r,
-                backgroundColor: AppColors.matGreenaccent100 ?? Colors.green.shade50,
-                child: Icon(Icons.person, color: _green, size: 24.sp),
-              ),
-            ),
-            SizedBox(width: 12.w),
-            Column(
+  Widget _noWeather(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: EdgeInsets.all(18.w),
+      child: Row(
+        children: [
+          Icon(Icons.location_off_outlined, color: ZaraiColors.matti, size: 28.sp),
+          SizedBox(width: 14.w),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  context.tr('welcome_back'),
-                  style: TextStyle(
-                    fontSize: 13.sp,
-                    color: _textGrey,
-                    fontWeight: FontWeight.w500,
+                Text(context.tr('wx_none'),
+                    style: TextStyle(fontSize: 14.sp, height: 1.7, color: ZaraiColors.ink)),
+                SizedBox(height: 6.h),
+                TextButton(
+                  onPressed: () => _allowLocation(context, ref),
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
+                  child: Text(context.tr('wx_allow')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, WeatherNow w) {
+    final rain = w.rainAhead;
+    String n(double? v) => v == null ? '–' : v.round().toString();
+    final age = w.ageHours < 1
+        ? context.tr('wx_updated_now')
+        : context.tr('wx_updated', {'h': '${w.ageHours.floor()}'});
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(18.w, 16.h, 18.w, 12.h),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${n(w.temp)}°',
+                textDirection: TextDirection.ltr,
+                style: ZaraiTextStyles.figure.copyWith(fontSize: 64.sp, color: ZaraiColors.ink),
+              ),
+              SizedBox(width: 16.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _meta(context.tr('wx_humidity', {'n': n(w.humidity)})),
+                    _meta(context.tr('wx_wind', {'n': n(w.wind)})),
+                    _meta(age, faint: true),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 12.h),
+          child: Row(
+            children: [
+              for (final d in w.days)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.tr(_dayKeys[d.offset]),
+                          style: TextStyle(fontSize: 13.sp, height: 1.7, color: ZaraiColors.matti)),
+                      Text(
+                        '${n(d.maxTemp)}°',
+                        textDirection: TextDirection.ltr,
+                        style: ZaraiTextStyles.figure.copyWith(fontSize: 24.sp, color: ZaraiColors.ink),
+                      ),
+                      SizedBox(height: 2.h),
+                      Text(
+                        d.rainMm >= 0.5
+                            ? context.tr('wx_rain_mm', {'mm': d.rainMm.toStringAsFixed(d.rainMm < 10 ? 1 : 0)})
+                            : context.tr('wx_dry'),
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          height: 1.7,
+                          fontWeight: d.rainMm >= 0.5 ? FontWeight.w600 : FontWeight.w400,
+                          color: d.rainMm >= 0.5 ? ZaraiColors.rain : ZaraiColors.matti,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  _userName.isNotEmpty ? _userName : context.tr('farmer'),
-                  style: TextStyle(
-                    fontSize: 20.sp,
-                    color: _textDark,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
+            ],
+          ),
+        ),
+        if (rain != null)
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 10.h),
+            decoration: const BoxDecoration(
+              color: Color(0xFFDDEAF1),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(ZaraiRadius.card - 1)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.water_drop_rounded, color: ZaraiColors.rain, size: 18.sp),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: Text(
+                    context.tr(rain.offset == 0 ? 'wx_rain_warn_0' : 'wx_rain_warn_1'),
+                    style: TextStyle(
+                      fontSize: 13.sp,
+                      height: 1.7,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF1F4F69),
+                    ),
                   ),
                 ),
               ],
             ),
-          ],
-        ),
-        Container(
-          padding: EdgeInsets.all(10.w),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: Border.all(color: _border.withOpacity(0.5)),
           ),
-          child: Icon(Icons.notifications_none_rounded, color: _textDark, size: 22.sp),
-        ),
       ],
     );
   }
 
-  // ─────────────────────────────────────────────
-  // Weather Card
-  // ─────────────────────────────────────────────
-  Widget _buildWeatherCard() {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.pineGreen, AppColors.forestGreen],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+  Widget _meta(String text, {bool faint = false}) => Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: faint ? 12.sp : 14.sp,
+          height: 1.6,
+          color: faint ? ZaraiColors.matti : ZaraiColors.ink,
         ),
-        borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.pineGreen.withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Location & Icon
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.location_on, color: Colors.white70, size: 16.sp),
-                  SizedBox(width: 4.w),
-                  Text(
-                    context.tr('demo_city'),
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-              Icon(Icons.cloud_queue, color: Colors.white, size: 36.sp),
-            ],
-          ),
-          SizedBox(height: 8.h),
-          // Temp
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '28',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 48.sp,
-                  fontWeight: FontWeight.w600,
-                  height: 1.0,
-                ),
-              ),
-              Text(
-                '°',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 40.sp,
-                  fontWeight: FontWeight.w300,
-                  height: 1.0,
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.only(top: 8.h, left: 4.w),
-                child: Text(
-                  'C',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16.sp,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            context.tr('demo_weather'),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          SizedBox(height: 16.h),
-          Divider(color: Colors.white24, thickness: 1),
-          SizedBox(height: 12.h),
-          // Weekly Forecast
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildForecastDay(context.tr('day_mon'), Icons.wb_sunny, '30°'),
-              _buildForecastDay(context.tr('day_tue'), Icons.grain, '26°'),
-              _buildForecastDay(context.tr('day_wed'), Icons.cloud, '28°'),
-              _buildForecastDay(context.tr('day_thu'), Icons.wb_sunny, '31°'),
-              _buildForecastDay(context.tr('day_fri'), Icons.wb_sunny, '32°'),
-            ],
-          )
-        ],
-      ),
-    );
-  }
+      );
+}
 
-  Widget _buildForecastDay(String day, IconData icon, String temp) {
-    return Column(
-      children: [
-        Text(
-          day,
-          style: TextStyle(color: Colors.white70, fontSize: 12.sp),
-        ),
-        SizedBox(height: 8.h),
-        Icon(icon, color: Colors.white, size: 20.sp),
-        SizedBox(height: 8.h),
-        Text(
-          temp,
-          style: TextStyle(color: Colors.white, fontSize: 13.sp, fontWeight: FontWeight.w600),
-        ),
-      ],
-    );
-  }
+// ─────────────────────────────────────────────────────────────────────────────
+// Tools
+// ─────────────────────────────────────────────────────────────────────────────
 
-  // ─────────────────────────────────────────────
-  // Alert Banner
-  // ─────────────────────────────────────────────
-  Widget _buildAlertBanner() {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-      decoration: BoxDecoration(
-        color: _alertBg,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: _alertText.withOpacity(0.2), width: 1),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, color: _alertText, size: 24.sp),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Text(
-              context.tr('demo_alert'),
-              style: TextStyle(
-                color: _alertText,
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+/// Disease scanning gets the wide tile: it is the job most farmers open the
+/// app for.
+class _ScanTile extends StatelessWidget {
+  final VoidCallback onTap;
+  const _ScanTile({required this.onTap});
 
-  // ─────────────────────────────────────────────
-  // Quick Actions
-  // ─────────────────────────────────────────────
-  Widget _buildQuickActions() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          context.tr('quick_actions'),
-          style: TextStyle(
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
-          ),
-        ),
-        SizedBox(height: 16.h),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildActionItem(
-              context.tr('scan_soil'),
-              Icons.qr_code_scanner,
-              AppColors.platinum,
-              _textDark,
-                  () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => SoilAnalysis()),
-                );
-              },
-            ),
-            _buildActionItem(
-              context.tr('detect_disease'),
-              Icons.eco,
-              AppColors.platinum,
-              _textDark,
-                  () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const DiseaseScanScreen()),
-                );
-              },
-            ),
-            _buildActionItem(
-              context.tr('ask_ai'),
-              Icons.smart_toy,
-              AppColors.platinum,
-              _textDark,
-                  () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => Askaiscreen()),
-                );
-              },
-            ),
-            _buildActionItem(
-              context.tr('market'),
-              Icons.storefront_outlined,
-              AppColors.platinum,
-              _textDark,
-                  () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => Marketplacepage()),
-                );
-              },
-            ),
-
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionItem(
-      String title,
-      IconData icon,
-      Color bgColor,
-      Color iconColor,
-      VoidCallback onTap,
-      ) {
-    return InkWell(
+  @override
+  Widget build(BuildContext context) {
+    return _Panel(
       onTap: onTap,
-      child: SizedBox(
-        width: 72.w,
-        child: Column(
+      child: Padding(
+        padding: EdgeInsets.all(14.w),
+        child: Row(
           children: [
-              Container(
-                height: 60.w,
-                width: 60.w,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16.r),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.matBlack.withOpacity(0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                  border: Border.all(color: _border.withOpacity(0.5)),
-                ),
-                child: Center(
-                  child: Icon(icon, color: iconColor, size: 28.sp),
-                ),
-              ),
-              SizedBox(height: 8.h),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.sp,
-                color: _textDark,
-                fontWeight: FontWeight.w500,
-                height: 1.2,
-              ),
+            Container(
+              width: 52.w,
+              height: 52.w,
+              decoration: const BoxDecoration(color: ZaraiColors.nehar, shape: BoxShape.circle),
+              child: Icon(Icons.photo_camera_rounded, color: Colors.white, size: 24.sp),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-  // ─────────────────────────────────────────────
-  // My Crops Header
-  // ─────────────────────────────────────────────
-  Widget _buildMyCropsHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          context.tr('my_crops'),
-          style: TextStyle(
-            fontSize: 18.sp,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
-          ),
-        ),
-        Text(
-          context.tr('view_all'),
-          style: TextStyle(
-            fontSize: 13.sp,
-            fontWeight: FontWeight.w600,
-            color: AppColors.soilBrown,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Dynamic Crop Listings from API
-  // ─────────────────────────────────────────────
-  Widget _buildDynamicCrops() {
-    if (_listingsLoading) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 24.h),
-          child: CircularProgressIndicator(color: _green, strokeWidth: 2),
-        ),
-      );
-    }
-
-    if (_listings.isEmpty) {
-      return Container(
-        padding: EdgeInsets.symmetric(vertical: 24.h, horizontal: 16.w),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(color: _border),
-        ),
-        child: Column(
-          children: [
-            Icon(Icons.eco_outlined, size: 36.sp, color: _textGrey),
-            SizedBox(height: 8.h),
-            Text(
-              context.tr('no_listings'),
-              style: TextStyle(fontSize: 14.sp, color: _textGrey, fontWeight: FontWeight.w600),
-            ),
-            SizedBox(height: 4.h),
-            Text(
-              context.tr('no_listings_home'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.sp, color: _textGrey),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      children: _listings.map((l) => Padding(
-        padding: EdgeInsets.only(bottom: 12.h),
-        child: _buildListingCard(l),
-      )).toList(),
-    );
-  }
-
-  Widget _buildListingCard(ListingModel listing) {
-    final isActive = listing.status == 'active';
-    final statusLabel = listing.status.toUpperCase();
-    final statusColor = isActive ? AppColors.matGreenaccent100 : AppColors.orange50;
-    final statusTextColor = isActive ? AppColors.green800 : AppColors.orange800;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          // Thumbnail
-          ClipRRect(
-            borderRadius: BorderRadius.horizontal(left: Radius.circular(12.r)),
-            child: listing.imageUrl != null
-                ? Image.network(
-                    listing.imageUrl!,
-                    width: 96.w,
-                    height: 96.h,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _cropFallback(),
-                  )
-                : _cropFallback(),
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.all(12.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          listing.variety != null
-                              ? '${context.trValue(listing.cropType)} (${listing.variety})'
-                              : context.trValue(listing.cropType),
-                          style: TextStyle(
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w700,
-                            color: _textDark,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      SizedBox(width: 6.w),
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 3.h),
-                        decoration: BoxDecoration(
-                          color: statusColor,
-                          borderRadius: BorderRadius.circular(20.r),
-                        ),
-                        child: Text(
-                          statusLabel,
-                          style: TextStyle(
-                            fontSize: 8.sp,
-                            fontWeight: FontWeight.w700,
-                            color: statusTextColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    context.tr('price_per_maund', {'price': listing.unitPricePkr.toStringAsFixed(0)}),
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      color: _green,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    '${context.tr('qty_maunds', {'qty': listing.quantityMaund.toStringAsFixed(0)})} • ${context.trValue(listing.qualityGrade)}',
-                    style: TextStyle(fontSize: 11.sp, color: _textGrey),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cropFallback() => Container(
-    width: 96.w,
-    height: 96.h,
-    color: AppColors.green50,
-    child: Icon(Icons.eco_rounded, color: _green, size: 32.sp),
-  );
-
-
-
-  // ─────────────────────────────────────────────
-  // Crop Card
-  // ─────────────────────────────────────────────
-  Widget _buildCropCard({
-    required String name,
-    required String stage,
-    required String imagePath,
-    required String status,
-    required Color statusColor,
-    required Color statusTextColor,
-    required double progress,
-    required Color progressColor,
-  }) {
-    return Container(
-      height: 96.h,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.horizontal(left: Radius.circular(12.r)),
-            child: Image.asset(
-              imagePath,
-              width: 96.w,
-              height: 96.h,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 96.w,
-                height: 96.h,
-                color: AppColors.bone,
-                child: Icon(Icons.image, color: _textGrey),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.all(12.w),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: 16.sp,
-                          fontWeight: FontWeight.w600,
-                          color: _textDark,
-                        ),
-                      ),
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                        decoration: BoxDecoration(
-                          color: statusColor,
-                          borderRadius: BorderRadius.circular(20.r),
-                        ),
-                        child: Text(
-                          status,
-                          style: TextStyle(
-                            fontSize: 9.sp,
-                            fontWeight: FontWeight.w700,
-                            color: statusTextColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 4.h),
-                  Text(
-                    stage,
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      color: _textGrey,
-                    ),
-                  ),
-                  Spacer(),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4.r),
-                          child: LinearProgressIndicator(
-                            value: progress,
-                            backgroundColor: AppColors.borderColor,
-                            valueColor: AlwaysStoppedAnimation<Color>(progressColor),
-                            minHeight: 6.h,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 8.w),
-                      Text(
-                        '${(progress * 100).toInt()}%',
-                        style: TextStyle(
-                          fontSize: 11.sp,
-                          color: _textDark,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Market Insights
-  // ─────────────────────────────────────────────
-  Widget _buildMarketSnapshot() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
+            SizedBox(width: 14.w),
             Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.tr('tool_scan'),
+                      style: TextStyle(fontSize: 17.sp, height: 1.6, fontWeight: FontWeight.w700)),
+                  Text(context.tr('tool_scan_sub'),
+                      style: TextStyle(fontSize: 13.sp, height: 1.6, color: ZaraiColors.matti)),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: ZaraiColors.nehar, size: 26.sp),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _ToolTile({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: _Panel(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(10.w, 14.h, 10.w, 8.h),
+          child: Column(
+            children: [
+              Icon(icon, color: ZaraiColors.nehar, size: 26.sp),
+              SizedBox(height: 4.h),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(fontSize: 13.sp, height: 1.6, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Mandi board: rates painted like the board at the grain market
+// ─────────────────────────────────────────────────────────────────────────────
+
+final _rupees = NumberFormat.decimalPattern('en');
+
+class _MandiBoard extends ConsumerWidget {
+  final VoidCallback onAll;
+  const _MandiBoard({required this.onAll});
+
+  static const _onBoard = ZaraiColors.chuna;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rates = ref.watch(mandiRatesProvider);
+    return Material(
+      color: ZaraiColors.neharDeep,
+      borderRadius: BorderRadius.circular(ZaraiRadius.card),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(18.w, 16.h, 18.w, 6.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.tr('screen_insights'),
+                    style: TextStyle(fontSize: 21.sp, height: 1.55, fontWeight: FontWeight.w700, color: _onBoard)),
+                Text(context.tr('board_sub'),
+                    style: TextStyle(fontSize: 12.sp, height: 1.7, color: _onBoard.withValues(alpha: 0.65))),
+              ],
+            ),
+          ),
+          rates.when(
+            loading: () => Padding(
+              padding: EdgeInsets.symmetric(vertical: 28.h),
+              child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: ZaraiColors.sarson)),
+            ),
+            error: (_, __) => _message(
+              context,
+              context.tr('board_failed'),
+              action: TextButton(
+                onPressed: () => ref.invalidate(mandiRatesProvider),
+                style: TextButton.styleFrom(foregroundColor: ZaraiColors.sarson),
+                child: Text(context.tr('retry')),
+              ),
+            ),
+            data: (list) => list.isEmpty
+                ? _message(context, context.tr('board_empty'))
+                : Column(children: [for (final r in list.take(4)) _row(context, r)]),
+          ),
+          InkWell(
+            onTap: onAll,
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(18.w, 12.h, 12.w, 12.h),
               child: Row(
                 children: [
-                  Container(
-                    padding: EdgeInsets.all(8.w),
-                    decoration: BoxDecoration(
-                      color: AppColors.green50,
-                      borderRadius: BorderRadius.circular(8.r),
-                    ),
-                    child: Icon(Icons.insights_rounded, color: _green, size: 20.sp),
+                  Expanded(
+                    child: Text(context.tr('board_all'),
+                        style: TextStyle(
+                            fontSize: 14.sp, height: 1.6, fontWeight: FontWeight.w600, color: ZaraiColors.sarson)),
                   ),
-                  SizedBox(width: 12.w),
-                  Flexible(
-                    child: Text(
-                      context.tr('market_insights'),
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
-                    ),
-                  ),
+                  Icon(Icons.chevron_right_rounded, color: ZaraiColors.sarson, size: 24.sp),
                 ],
               ),
             ),
-            GestureDetector(
-              onTap: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => const Insightscreen())),
-              child: Text(
-                context.tr('see_all'),
-                style: TextStyle(
-                  fontSize: 13.sp,
-                  fontWeight: FontWeight.w600,
-                  color: _green,
-                ),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 16.h),
-        SizedBox(
-          height: 150.h, // room for the card text on short screens
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            children: [
-              _buildEnhancedMarketCard('Wheat', 'Rs. 4,200', '+2.5%', true, 'maund', Icons.grass),
-              SizedBox(width: 16.w),
-              _buildEnhancedMarketCard('Rice (Basmati)', 'Rs. 8,500', '-1.2%', false, 'maund', Icons.eco),
-              SizedBox(width: 16.w),
-              _buildEnhancedMarketCard('Cotton', 'Rs. 9,000', '+5.0%', true, 'maund', Icons.cloud),
-              SizedBox(width: 16.w),
-              _buildEnhancedMarketCard('Sugarcane', 'Rs. 450', '+0.5%', true, '40kg', Icons.spa),
-            ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildEnhancedMarketCard(String cropName, String price, String trend, bool isUp, String unit, IconData icon) {
-    final title = context.trValue(cropName);
+  Widget _message(BuildContext context, String text, {Widget? action}) => Padding(
+        padding: EdgeInsets.fromLTRB(18.w, 10.h, 18.w, 4.h),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: TextStyle(fontSize: 14.sp, height: 1.7, color: _onBoard.withValues(alpha: 0.85))),
+            if (action != null) action,
+          ],
+        ),
+      );
+
+  Widget _row(BuildContext context, CropRate r) {
     return Container(
-      width: 160.w,
-      padding: EdgeInsets.all(16.w),
+      padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 10.h),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16.r),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: _border, width: 0.5),
+        border: Border(bottom: BorderSide(color: _onBoard.withValues(alpha: 0.14))),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: EdgeInsets.all(8.w),
-                decoration: BoxDecoration(
-                  color: AppColors.floralWhite,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: AppColors.soilBrown, size: 16.sp),
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                decoration: BoxDecoration(
-                  color: isUp ? AppColors.matGreenaccent100.withValues(alpha: 0.3) : AppColors.red50,
-                  borderRadius: BorderRadius.circular(20.r),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      isUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                      color: isUp ? AppColors.green800 : AppColors.red800,
-                      size: 12.sp,
-                    ),
-                    SizedBox(width: 2.w),
-                    Text(
-                      trend,
-                      style: TextStyle(
-                        fontSize: 10.sp,
-                        fontWeight: FontWeight.w700,
-                        color: isUp ? AppColors.green800 : AppColors.red800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.trValue(r.crop),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 19.sp, height: 1.6, fontWeight: FontWeight.w600, color: _onBoard)),
+                Text(context.tr('board_count', {'n': '${r.listings}'}),
+                    style: TextStyle(fontSize: 12.sp, height: 1.6, color: _onBoard.withValues(alpha: 0.6))),
+              ],
+            ),
           ),
           Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                title,
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  color: _textGrey,
-                  fontWeight: FontWeight.w500,
-                ),
+                _rupees.format(r.avg.round()),
+                textDirection: TextDirection.ltr,
+                style: ZaraiTextStyles.figure.copyWith(fontSize: 36.sp, color: ZaraiColors.sarson),
               ),
-              SizedBox(height: 4.h),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Flexible(
-                    child: Text(
-                      price,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 18.sp,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    ' / $unit',
-                    style: TextStyle(
-                      fontSize: 11.sp,
-                      fontWeight: FontWeight.w500,
-                      color: _textGrey,
-                    ),
-                  ),
-                ],
-              ),
+              Text(context.tr('rs'),
+                  style: TextStyle(fontSize: 11.sp, height: 1.6, color: _onBoard.withValues(alpha: 0.6))),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// My listings
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _MyListings extends ConsumerWidget {
+  final VoidCallback onPost;
+  const _MyListings({required this.onPost});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final listings = ref.watch(myListingsProvider);
+    return listings.when(
+      loading: () => Padding(
+        padding: EdgeInsets.symmetric(vertical: 24.h),
+        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      ),
+      error: (_, __) => _empty(context),
+      data: (list) => list.isEmpty
+          ? _empty(context)
+          : _Panel(
+              child: Column(
+                children: [
+                  for (var i = 0; i < list.length && i < 5; i++) ...[
+                    if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                    _ListingRow(listing: list[i]),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _empty(BuildContext context) => _Panel(
+        child: Padding(
+          padding: EdgeInsets.all(18.w),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.tr('home_listings_empty'),
+                  style: TextStyle(fontSize: 14.sp, height: 1.7, color: ZaraiColors.ink)),
+              SizedBox(height: 12.h),
+              FilledButton.icon(
+                onPressed: onPost,
+                icon: Icon(Icons.add_rounded, size: 20.sp),
+                label: Text(context.tr('post_crop')),
+                style: FilledButton.styleFrom(minimumSize: Size(0, 48.h)),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _ListingRow extends StatelessWidget {
+  final ListingModel listing;
+  const _ListingRow({required this.listing});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = listing;
+    final name = context.trValue(l.cropType);
+    final status = l.status.isEmpty ? '' : l.status[0].toUpperCase() + l.status.substring(1);
+    return Padding(
+      padding: EdgeInsets.all(12.w),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(ZaraiRadius.small),
+            child: SizedBox.square(
+              dimension: 56.w,
+              child: l.imageUrl != null
+                  ? Image.network(l.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallback())
+                  : _fallback(),
+            ),
+          ),
+          SizedBox(width: 12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l.variety == null ? name : '$name (${l.variety})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16.sp, height: 1.6, fontWeight: FontWeight.w700)),
+                Text(
+                  [
+                    context.tr('qty_maunds', {'qty': l.quantityMaund.toStringAsFixed(0)}),
+                    context.trValue(l.qualityGrade),
+                    if (l.status != 'active') context.trValue(status),
+                  ].join(_listSep(context)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.sp, height: 1.6, color: ZaraiColors.matti),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: 8.w),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                _rupees.format(l.unitPricePkr.round()),
+                textDirection: TextDirection.ltr,
+                style: ZaraiTextStyles.figure.copyWith(fontSize: 24.sp, color: ZaraiColors.nehar),
+              ),
+              Text(context.tr('rs'), style: TextStyle(fontSize: 11.sp, height: 1.6, color: ZaraiColors.matti)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fallback() => ColoredBox(
+        color: ZaraiColors.neharSoft,
+        child: Icon(Icons.grass_rounded, color: ZaraiColors.nehar, size: 26.sp),
+      );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared pieces
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SectionTitle extends StatelessWidget {
+  final String title, action;
+  final VoidCallback onAction;
+  const _SectionTitle({required this.title, required this.action, required this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(title, style: TextStyle(fontSize: 21.sp, height: 1.55, fontWeight: FontWeight.w700)),
+        ),
+        TextButton(onPressed: onAction, child: Text(action)),
+      ],
+    );
+  }
+}
+
+/// Urdu lists use the Arabic comma.
+String _listSep(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl ? '، ' : ', ';
+
+/// A flat panel on the limewash page: hairline border, nearly square corners.
+class _Panel extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  const _Panel({required this.child, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: ZaraiColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ZaraiRadius.card),
+        side: const BorderSide(color: ZaraiColors.rule),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? child : InkWell(onTap: onTap, child: child),
     );
   }
 }

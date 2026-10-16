@@ -48,9 +48,7 @@ class MyApp extends ConsumerWidget {
           locale: locale,
           supportedLocales: const [Locale('ur'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: ThemeData(
-            colorScheme: .fromSeed(seedColor: AppColors.matDeeppurple),
-          ),
+          theme: AppTheme.lightTheme,
           home: child,
         );
       },
