@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -14,7 +15,7 @@ class ConfirmedOrderCard extends StatelessWidget {
   const ConfirmedOrderCard({required this.order});
 
   static const _green = AppColors.forestGreen;
-  static const _stepLabels = ['Confirmed', 'Ready', 'Picked Up', 'Completed'];
+  static const _stepKeys = ['step_confirmed', 'step_ready', 'step_picked_up', 'step_completed'];
 
   int get _stepsDone => order.status == 'completed' ? 4 : 1;
 
@@ -27,7 +28,7 @@ class ConfirmedOrderCard extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Number copied: ${order.farmerContact}'),
+            content: Text(context.tr('number_copied', {'phone': order.farmerContact})),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -121,7 +122,7 @@ class ConfirmedOrderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Quantity',
+                      context.tr('quantity'),
                       style: TextStyle(
                         fontSize: 11.sp,
                         color: AppColors.matGrey500,
@@ -129,7 +130,7 @@ class ConfirmedOrderCard extends StatelessWidget {
                     ),
                     SizedBox(height: 2.h),
                     Text(
-                      '${order.agreedQuantity.toStringAsFixed(0)} maunds',
+                      context.tr('qty_maunds', {'qty': order.agreedQuantity.toStringAsFixed(0)}),
                       style: TextStyle(
                         fontSize: 15.sp,
                         fontWeight: FontWeight.w700,
@@ -142,7 +143,7 @@ class ConfirmedOrderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      'Total Price',
+                      context.tr('total_price'),
                       style: TextStyle(
                         fontSize: 11.sp,
                         color: AppColors.matGrey500,
@@ -167,7 +168,7 @@ class ConfirmedOrderCard extends StatelessWidget {
             SizedBox(height: 14.h),
 
             // ── Step tracker ─────────────────────────────────────────
-            StepTracker(stepLabels: _stepLabels, stepsDone: _stepsDone),
+            StepTracker(stepLabels: [for (final k in _stepKeys) context.tr(k)], stepsDone: _stepsDone),
 
             SizedBox(height: 14.h),
 
@@ -182,7 +183,7 @@ class ConfirmedOrderCard extends StatelessWidget {
                   color: AppColors.matWhite,
                 ),
                 label: Text(
-                  'Call Farmer  •  ${order.farmerContact}',
+                  context.tr('call_farmer', {'phone': order.farmerContact}),
                   style: TextStyle(
                     fontSize: 13.sp,
                     fontWeight: FontWeight.w600,

@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -11,7 +12,10 @@ class SoilState extends State<SoilAnalysis>{
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Text("Soil"),
+        child: Text(
+          '${context.tr('screen_soil')}\n${context.tr('coming_soon')}',
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }

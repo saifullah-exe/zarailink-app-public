@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -57,15 +58,15 @@ class CounterState extends State<CounterOffer> {
     final counterPrice = double.tryParse(raw);
 
     if (counterPrice == null || counterPrice <= 0) {
-      _showSnack('Please enter a valid counter price');
+      _showSnack(context.tr('err_counter_valid'));
       return;
     }
     if (counterPrice > widget.listedPrice) {
-      _showSnack('Counter price cannot exceed your listing price');
+      _showSnack(context.tr('err_counter_gt_list'));
       return;
     }
     if (counterPrice <= widget.bid.buyerOfferPrice) {
-      _showSnack('Counter price must be higher than the buyer\'s offer');
+      _showSnack(context.tr('err_counter_le_offer'));
       return;
     }
 
@@ -95,10 +96,10 @@ class CounterState extends State<CounterOffer> {
       }
 
       if (!mounted) return;
-      _showSnack('Counter offer sent ✓');
+      _showSnack(context.tr('counter_sent'));
       Navigator.pop(context, true);
     } catch (e) {
-      _showSnack('Error: $e');
+      if (mounted) _showSnack(context.tr('error_detail', {'error': '$e'}));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -122,7 +123,7 @@ class CounterState extends State<CounterOffer> {
             Text('🤝', style: TextStyle(fontSize: 18.sp)),
             SizedBox(width: 6.w),
             Text(
-              'Bid Negotiation',
+              context.tr('bid_negotiation'),
               style: TextStyle(
                 fontSize: 17.sp,
                 fontWeight: FontWeight.w700,
@@ -212,7 +213,7 @@ class CounterState extends State<CounterOffer> {
                   SizedBox(width: 3.w),
                   Text(
                     '${widget.bid.buyerRating.toStringAsFixed(1)} '
-                        '(${widget.bid.buyerReviewCount} reviews)',
+                        '${context.tr('reviews_count', {'n': '${widget.bid.buyerReviewCount}'})}',
                     style: TextStyle(
                       fontSize: 12.sp,
                       color: _textGrey,
@@ -222,7 +223,7 @@ class CounterState extends State<CounterOffer> {
                 ]),
                 SizedBox(height: 4.h),
                 Text(
-                  'Round ${widget.bid.roundNumber}',
+                  context.tr('round_n', {'n': '${widget.bid.roundNumber}'}),
                   style: TextStyle(fontSize: 11.sp, color: _textGrey),
                 ),
               ],
@@ -253,22 +254,22 @@ class CounterState extends State<CounterOffer> {
       child: Column(
         children: [
           _priceRow(
-            label: 'Your Listing Price',
-            value: 'Rs. ${_fmt(widget.listedPrice)}',
+            label: context.tr('your_listing_price'),
+            value: context.tr('rs_amount', {'amount': _fmt(widget.listedPrice)}),
             valueColor: _textDark,
           ),
           SizedBox(height: 10.h),
           _priceRow(
-            label: 'Buyer\'s Offer',
-            value: 'Rs. ${_fmt(widget.bid.buyerOfferPrice)}',
+            label: context.tr('buyers_offer'),
+            value: context.tr('rs_amount', {'amount': _fmt(widget.bid.buyerOfferPrice)}),
             valueColor: _amber,
           ),
           // Previous agent counter (if any)
           if (widget.bid.agentCounterPrice != null) ...[
             SizedBox(height: 10.h),
             _priceRow(
-              label: 'Previous Counter',
-              value: 'Rs. ${_fmt(widget.bid.agentCounterPrice!)}',
+              label: context.tr('previous_counter'),
+              value: context.tr('rs_amount', {'amount': _fmt(widget.bid.agentCounterPrice!)}),
               valueColor: _green,
             ),
           ],
@@ -327,7 +328,7 @@ class CounterState extends State<CounterOffer> {
           Text('💬', style: TextStyle(fontSize: 14.sp)),
           SizedBox(width: 6.w),
           Text(
-            'Your Counter Price (per maund)',
+            context.tr('your_counter_price'),
             style: TextStyle(
               fontSize: 13.5.sp,
               fontWeight: FontWeight.w600,
@@ -346,7 +347,7 @@ class CounterState extends State<CounterOffer> {
             children: [
               Padding(
                 padding: EdgeInsets.only(left: 14.w),
-                child: Text('Rs.',
+                child: Text(context.tr('rs_dot'),
                     style: TextStyle(
                         fontSize: 14.sp,
                         fontWeight: FontWeight.w600,
@@ -376,8 +377,10 @@ class CounterState extends State<CounterOffer> {
         SizedBox(height: 6.h),
         // Range hint
         Text(
-          'Must be between Rs. ${_fmt(widget.bid.buyerOfferPrice)} '
-              'and Rs. ${_fmt(widget.listedPrice)}',
+          context.tr('counter_range', {
+            'min': _fmt(widget.bid.buyerOfferPrice),
+            'max': _fmt(widget.listedPrice),
+          }),
           style: TextStyle(fontSize: 11.sp, color: _textGrey),
         ),
         SizedBox(height: 16.h),
@@ -386,7 +389,7 @@ class CounterState extends State<CounterOffer> {
           Text('📋', style: TextStyle(fontSize: 14.sp)),
           SizedBox(width: 6.w),
           Text(
-            'Message (optional)',
+            context.tr('message_optional'),
             style: TextStyle(
               fontSize: 13.5.sp,
               fontWeight: FontWeight.w600,
@@ -409,7 +412,7 @@ class CounterState extends State<CounterOffer> {
               contentPadding: EdgeInsets.symmetric(
                   horizontal: 14.w, vertical: 14.h),
               border: InputBorder.none,
-              hintText: 'Explain your terms to the buyer...',
+              hintText: context.tr('counter_terms_hint'),
               hintStyle:
               TextStyle(fontSize: 13.5.sp, color: _textGrey),
             ),
@@ -437,7 +440,7 @@ class CounterState extends State<CounterOffer> {
         child: _isSubmitting
             ? const CircularProgressIndicator(color: Colors.white)
             : Text(
-          '📨  Send Counter Offer',
+          context.tr('send_counter_btn'),
           style: TextStyle(
             fontSize: 15.sp,
             fontWeight: FontWeight.w700,

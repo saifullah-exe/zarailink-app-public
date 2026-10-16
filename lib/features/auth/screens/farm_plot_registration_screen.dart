@@ -110,7 +110,7 @@ class _FarmPlotRegistrationScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-              'Plot "${_plotNameController.text.trim()}" registered successfully!'),
+              context.tr('plot_registered', {'name': _plotNameController.text.trim()})),
           backgroundColor: AppColors.deepGreen,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -543,8 +543,12 @@ class _WarningBox extends StatelessWidget {
           SizedBox(width: 10.w),
           Expanded(
             child: Text(
-              'You can register up to 10 plots per account.'
-              '${plotCount > 0 ? ' You have $plotCount plot${plotCount > 1 ? 's' : ''} registered this session.' : ''}',
+              context.tr('plot_limit') +
+                  (plotCount == 0
+                      ? ''
+                      : plotCount == 1
+                          ? context.tr('plot_count_one')
+                          : context.tr('plot_count_many', {'n': '$plotCount'})),
               style: GoogleFonts.inter(
                   fontSize: 13.sp,
                   color: AppColors.orange800,
@@ -587,7 +591,7 @@ class _SoilDropdown extends StatelessWidget {
           borderRadius: BorderRadius.circular(10.r),
           onChanged: onChanged,
           items: _soilTypes
-              .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+              .map((t) => DropdownMenuItem(value: t, child: Text(context.trValue(t))))
               .toList(),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -106,7 +107,7 @@ class BuyState extends ConsumerState<Buyscreen> {
           border: InputBorder.none,
           contentPadding:
               EdgeInsets.symmetric(horizontal: 14.w, vertical: 13.h),
-          hintText: 'Search crops, fruits, livestock...',
+          hintText: context.tr('search_market_hint'),
           hintStyle: TextStyle(fontSize: 13.sp, color: _textGrey),
           prefixIcon:
               Icon(Icons.search_rounded, color: _textGrey, size: 20.sp),
@@ -148,7 +149,7 @@ class BuyState extends ConsumerState<Buyscreen> {
                   ),
                 ),
                 child: Text(
-                  _categories[i].label,
+                  context.trValue(_categories[i].label),
                   style: TextStyle(
                     fontSize: 13.sp,
                     fontWeight:
@@ -195,7 +196,7 @@ class BuyState extends ConsumerState<Buyscreen> {
                       size: 52.sp, color: AppColors.matGrey300),
                   SizedBox(height: 12.h),
                   Text(
-                    'No listings found',
+                    context.tr('no_listings_found'),
                     style: TextStyle(
                         fontSize: 16.sp,
                         fontWeight: FontWeight.w700,
@@ -203,7 +204,7 @@ class BuyState extends ConsumerState<Buyscreen> {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    'Try a different category or search term.',
+                    context.tr('try_other_filter'),
                     style: TextStyle(
                         fontSize: 13.sp, color: AppColors.matGrey400),
                   ),
@@ -257,7 +258,7 @@ class BuyState extends ConsumerState<Buyscreen> {
                   padding: EdgeInsets.symmetric(horizontal: 24.w),
                   child: Text(
                     isForbidden
-                        ? 'This marketplace is only available for Buyers. If you want to buy items, please register or switch to a Buyer profile.'
+                        ? context.tr('buyers_only')
                         : errStr,
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -268,7 +269,7 @@ class BuyState extends ConsumerState<Buyscreen> {
                 if (!isForbidden)
                   TextButton(
                     onPressed: _refresh,
-                    child: const Text('Try Again'),
+                    child: Text(context.tr('try_again')),
                   ),
               ],
             ),
@@ -368,7 +369,7 @@ class BuyState extends ConsumerState<Buyscreen> {
                           size: 11.sp, color: _textGrey),
                       SizedBox(width: 3.w),
                       Text(
-                        '${listing.quantityAvailableMaund.toStringAsFixed(0)} maunds',
+                        context.tr('qty_maunds', {'qty': listing.quantityAvailableMaund.toStringAsFixed(0)}),
                         style:
                             TextStyle(fontSize: 11.sp, color: _textGrey),
                       ),
@@ -427,7 +428,7 @@ class BuyState extends ConsumerState<Buyscreen> {
                         ),
                       ),
                       child: Text(
-                        'View',
+                        context.tr('view'),
                         style: TextStyle(
                           fontSize: 13.sp,
                           fontWeight: FontWeight.w600,

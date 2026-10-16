@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -78,7 +79,7 @@ class AcceptState extends State<Acceptpage>
       await showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('Failed to Accept'),
+          title: Text(context.tr('accept_failed')),
           content: Text(e.toString()),
           actions: [
             TextButton(
@@ -86,14 +87,14 @@ class AcceptState extends State<Acceptpage>
                 Navigator.pop(context);
                 Navigator.pop(context, false);
               },
-              child: const Text('Go Back'),
+              child: Text(context.tr('go_back')),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 _accept();
               },
-              child: const Text('Retry'),
+              child: Text(context.tr('retry')),
             ),
           ],
         ),
@@ -118,7 +119,7 @@ class AcceptState extends State<Acceptpage>
           onPressed: () => Navigator.pop(context, _isAccepted),
         ),
         title: Text(
-          'Order Confirmation',
+          context.tr('order_confirmation'),
           style: TextStyle(
             fontSize: 18.sp,
             fontWeight: FontWeight.w600,
@@ -136,7 +137,7 @@ class AcceptState extends State<Acceptpage>
             const CircularProgressIndicator(
                 color: Color(0xFF1B4332)),
             SizedBox(height: 16.h),
-            Text('Confirming bid...',
+            Text(context.tr('confirming_bid'),
                 style: TextStyle(
                     fontSize: 14.sp,
                     color: Colors.grey.shade500)),
@@ -161,7 +162,7 @@ class AcceptState extends State<Acceptpage>
 
               // Success label
               Text(
-                _isAccepted ? '🎉 Bid Accepted!' : 'Confirming...',
+                context.tr(_isAccepted ? 'bid_accepted' : 'confirming'),
                 style: TextStyle(
                   fontSize: 22.sp,
                   fontWeight: FontWeight.w800,
@@ -170,7 +171,7 @@ class AcceptState extends State<Acceptpage>
               ),
               SizedBox(height: 6.h),
               Text(
-                'The order has been confirmed and the buyer has been notified.',
+                context.tr('order_confirmed_body'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 13.sp,
@@ -197,31 +198,31 @@ class AcceptState extends State<Acceptpage>
                 ),
                 child: Column(
                   children: [
-                    _detailRow('Crop',
+                    _detailRow(context.tr('crop'),
                         listing.variety != null
-                            ? '${listing.cropType} (${listing.variety})'
-                            : listing.cropType),
+                            ? '${context.trValue(listing.cropType)} (${listing.variety})'
+                            : context.trValue(listing.cropType)),
                     _divider(),
-                    _detailRow('Buyer', bid.buyerName),
+                    _detailRow(context.tr('buyer'), bid.buyerName),
                     _divider(),
                     _detailRow(
-                      'Agreed Price',
-                      'Rs. ${_fmt(bid.buyerOfferPrice)} / maund',
+                      context.tr('agreed_price'),
+                      context.tr('price_per_maund', {'price': _fmt(bid.buyerOfferPrice)}),
                     ),
                     _divider(),
                     _detailRow(
-                      'Quantity',
-                      '${listing.quantityMaund.toStringAsFixed(0)} maunds',
+                      context.tr('quantity'),
+                      context.tr('qty_maunds', {'qty': listing.quantityMaund.toStringAsFixed(0)}),
                     ),
                     _divider(),
                     _detailRow(
-                      'Total Value',
-                      'Rs. ${_fmt(totalPrice)}',
+                      context.tr('total_value'),
+                      context.tr('rs_amount', {'amount': _fmt(totalPrice)}),
                       highlight: true,
                     ),
                     _divider(),
                     _detailRow(
-                        'Pickup', listing.pickupLocation ?? '—'),
+                        context.tr('pickup'), listing.pickupLocation ?? '—'),
                   ],
                 ),
               ),
@@ -248,7 +249,7 @@ class AcceptState extends State<Acceptpage>
                     );
                   },
                   child: Text(
-                    'Back to Home',
+                    context.tr('back_to_home'),
                     style: TextStyle(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.bold,
@@ -271,7 +272,7 @@ class AcceptState extends State<Acceptpage>
                         BorderRadius.circular(12.r)),
                   ),
                   child: Text(
-                    'Back to Listing',
+                    context.tr('back_to_listing'),
                     style: TextStyle(
                       fontSize: 15.sp,
                       fontWeight: FontWeight.w600,

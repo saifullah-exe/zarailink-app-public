@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../classifiers/cotton_disease_classifier.dart';
 import '../classifiers/sugarcane_disease_classifier.dart';
@@ -14,6 +15,8 @@ import '../classifiers/mango_disease_classifier.dart';
 import '../classifiers/chilli_disease_classifier.dart';
 import '../classifiers/wheat_combined_classifier.dart';
 import '../classifiers/tomato_combined_classifier.dart';
+import '../context/disease_names.dart';
+import '../context/disease_rules.dart';
 import '../context/weather_cache.dart';
 import '../widgets/weather_context_card.dart';
 
@@ -27,73 +30,88 @@ enum CropType {
     urduName: 'گندم',
     emoji: '🌾',
     modelDesc: 'Wheat: 2 models (alternate main + ours for Tan spot)',
+    modelDescUr: 'دو ماڈل مل کر جانچتے ہیں',
   ),
   tomato(
     name: 'Tomato',
     urduName: 'ٹماٹر',
     emoji: '🍅',
     modelDesc: 'Tomato: 2 models (ours main + alternate for Mosaic)',
+    modelDescUr: 'دو ماڈل مل کر جانچتے ہیں',
   ),
   cotton(
     name: 'Cotton',
     urduName: 'کپاس',
     emoji: '🌿',
     modelDesc: 'Cotton Disease Model (Quantized • 13 classes)',
+    modelDescUr: 'بیماری ماڈل • 13 اقسام',
   ),
   sugarcane(
     name: 'Sugarcane',
     urduName: 'گنا',
     emoji: '🎋',
     modelDesc: 'Sugarcane Disease Model (Quantized • 6 classes)',
+    modelDescUr: 'بیماری ماڈل • 6 اقسام',
   ),
   maize(
     name: 'Maize',
     urduName: 'مکئی',
     emoji: '🌽',
     modelDesc: 'Maize Disease Model (Quantized • 5 classes)',
+    modelDescUr: 'بیماری ماڈل • 5 اقسام',
   ),
   potato(
     name: 'Potato',
     urduName: 'آلو',
     emoji: '🥔',
     modelDesc: 'Potato Disease Model (Quantized • 3 classes)',
+    modelDescUr: 'بیماری ماڈل • 3 اقسام',
   ),
   apple(
     name: 'Apple',
     urduName: 'سیب',
     emoji: '🍎',
     modelDesc: 'Apple Disease Model (Quantized • 6 classes)',
+    modelDescUr: 'بیماری ماڈل • 6 اقسام',
   ),
   banana(
     name: 'Banana',
     urduName: 'کیلا',
     emoji: '🍌',
     modelDesc: 'Banana Disease Model (Quantized • 3 classes)',
+    modelDescUr: 'بیماری ماڈل • 3 اقسام',
   ),
   mango(
     name: 'Mango',
     urduName: 'آم',
     emoji: '🥭',
     modelDesc: 'Mango Disease Model (Quantized • 6 classes)',
+    modelDescUr: 'بیماری ماڈل • 6 اقسام',
   ),
   chilli(
     name: 'Chilli',
     urduName: 'مرچ',
     emoji: '🌶️',
     modelDesc: 'Chilli Disease Model (Quantized • 5 classes)',
+    modelDescUr: 'بیماری ماڈل • 5 اقسام',
   );
 
   final String name;
   final String urduName;
   final String emoji;
   final String modelDesc;
+  final String modelDescUr;
 
   const CropType({
     required this.name,
     required this.urduName,
     required this.emoji,
     required this.modelDesc,
+    required this.modelDescUr,
   });
+
+  /// Crop name in the app language.
+  String label(String lang) => lang == 'ur' ? urduName : name;
 }
 
 class DiseaseScanScreen extends StatefulWidget {
@@ -151,10 +169,16 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
   bool _isClassifying = false;
   String? _errorMessage;
 
+  /// Urdu disease names (from the weather rules file); null until loaded.
+  DiseaseRules? _rules;
+
   @override
   void initState() {
     super.initState();
     _initAllModels();
+    DiseaseRules.load().then((r) {
+      if (mounted) setState(() => _rules = r);
+    }).catchError((_) {}); // names then stay in English
     // Weather for the context card: refresh the saved copy in the background
     // (no permission pop-up here; the card asks when needed).
     WeatherCache.instance.warmUp();
@@ -436,7 +460,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
       await _classifyImage(imageFile);
     } catch (e) {
       if (mounted) {
-        setState(() => _errorMessage = 'Failed to select image: $e');
+        setState(() => _errorMessage = context.tr('ds_pick_failed', {'error': '$e'}));
       }
     }
   }
@@ -446,8 +470,10 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
 
     if (!_isCurrentModelReady) {
       setState(() {
-        _errorMessage =
-            '${activeCrop.name} model is not ready. ${_currentModelError ?? "Please wait for it to load."}';
+        _errorMessage = context.tr('ds_not_ready_error', {
+          'crop': _cropName(activeCrop),
+          'reason': _currentModelError ?? context.tr('ds_wait_load'),
+        });
       });
       return;
     }
@@ -502,7 +528,8 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Could not classify ${_selectedCrop.name} image: $e';
+          _errorMessage = context.tr('ds_classify_failed',
+              {'crop': _cropName(_selectedCrop), 'error': '$e'});
         });
       }
     } finally {
@@ -541,14 +568,32 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
     super.dispose();
   }
 
+  String get _lang => Localizations.localeOf(context).languageCode;
+
+  String _cropName(CropType crop) => crop.label(_lang);
+
+  /// "Wheat (گندم)" in English, "گندم (Wheat)" in Urdu.
+  String _cropOption(CropType crop) => _lang == 'ur'
+      ? '${crop.urduName} (${crop.name})'
+      : '${crop.name} (${crop.urduName})';
+
+  String _modelDesc(CropType crop) =>
+      _lang == 'ur' ? crop.modelDescUr : crop.modelDesc;
+
+  /// Classifier label in the app language.
+  String _diseaseText(String label) => diseaseLabel(
+      label, _rules?.crops[(_resultCrop ?? _selectedCrop).name.toLowerCase()], _lang);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F6),
       appBar: widget.showAppBar
           ? AppBar(
-              title: Text(
-                  '${_selectedCrop.emoji} ${_selectedCrop.name} Disease Scanner'),
+              title: Text(context.tr('ds_title', {
+                'emoji': _selectedCrop.emoji,
+                'crop': _cropName(_selectedCrop),
+              })),
               backgroundColor: AppColors.forestGreen,
               foregroundColor: Colors.white,
               elevation: 0,
@@ -627,21 +672,21 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Select Crop Model',
-                      style: TextStyle(
+                      context.tr('ds_select_crop'),
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: AppColors.almostBlack,
                       ),
                     ),
                     Text(
-                      'Choose a crop. 🧪 entries are test models for comparison',
-                      style: TextStyle(
+                      context.tr('ds_select_crop_sub'),
+                      style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.slate500,
                       ),
@@ -689,7 +734,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  '${crop.name} (${crop.urduName})',
+                                  _cropOption(crop),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -700,7 +745,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  crop.modelDesc,
+                                  _modelDesc(crop),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -737,7 +782,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  '${crop.name} (${crop.urduName})',
+                                  _cropOption(crop),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -748,7 +793,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  crop.modelDesc,
+                                  _modelDesc(crop),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -781,20 +826,20 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
 
   Widget _buildModelStatusIndicator() {
     if (_isInitializing) {
-      return const Row(
+      return Row(
         children: [
-          SizedBox(
+          const SizedBox(
             width: 14,
             height: 14,
             child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.seaGreen),
           ),
-          SizedBox(width: 8),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Loading TensorFlow models into memory...',
+              context.tr('ds_loading_models'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: AppColors.slate500),
+              style: const TextStyle(fontSize: 12, color: AppColors.slate500),
             ),
           ),
         ],
@@ -808,7 +853,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              '${_selectedCrop.name} model active and ready for scanning',
+              context.tr('ds_model_ready', {'crop': _cropName(_selectedCrop)}),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -828,7 +873,8 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
         const SizedBox(width: 6),
         Expanded(
           child: Text(
-            'Model not ready: ${_currentModelError ?? "Initialization failed"}',
+            context.tr('ds_model_not_ready',
+                {'error': _currentModelError ?? context.tr('ds_init_failed')}),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12, color: Colors.redAccent),
@@ -869,7 +915,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                 break;
             }
           },
-          child: const Text('Retry', style: TextStyle(fontSize: 12)),
+          child: Text(context.tr('retry'), style: const TextStyle(fontSize: 12)),
         ),
       ],
     );
@@ -937,7 +983,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Target: ${_selectedCrop.name}',
+                            context.tr('ds_target', {'crop': _cropName(_selectedCrop)}),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -967,7 +1013,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'No ${_selectedCrop.name} Image Selected',
+                    context.tr('ds_no_image', {'crop': _cropName(_selectedCrop)}),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -976,17 +1022,18 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _selectedCrop == CropType.maize
-                        ? 'Take a clear photo of one maize leaf. For armyworm, photograph the whole plant from above'
-                        : _selectedCrop == CropType.apple
-                        ? 'Take a close, clear photo of one apple leaf (top side), filling most of the picture'
-                        : _selectedCrop == CropType.banana
-                        ? 'Take a close photo of the spotted part of one banana leaf. For Panama wilt, photograph the yellowing leaves or the cut stem'
-                        : _selectedCrop == CropType.mango
-                        ? 'Pick one mango leaf and photograph it on plain white paper, close and clear, filling most of the picture'
-                        : _selectedCrop == CropType.chilli
-                        ? 'Take a close, clear photo of the affected leaves or the curled shoot tip, filling most of the picture (not the whole field)'
-                        :'Take a clear photo of the ${_selectedCrop.name.toLowerCase()} leaf or pick from gallery',
+                    switch (_selectedCrop) {
+                      CropType.maize => context.tr('ds_tip_maize'),
+                      CropType.apple => context.tr('ds_tip_apple'),
+                      CropType.banana => context.tr('ds_tip_banana'),
+                      CropType.mango => context.tr('ds_tip_mango'),
+                      CropType.chilli => context.tr('ds_tip_chilli'),
+                      _ => context.tr('ds_tip_default', {
+                          'crop': _lang == 'ur'
+                              ? _selectedCrop.urduName
+                              : _selectedCrop.name.toLowerCase(),
+                        }),
+                    },
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
@@ -1014,9 +1061,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
               elevation: 2,
             ),
             icon: const Icon(Icons.camera_alt_rounded),
-            label: const Text(
-              'Camera',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            label: Text(
+              context.tr('camera'),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             onPressed: _isClassifying ? null : () => _pickAndClassify(ImageSource.camera),
           ),
@@ -1035,9 +1082,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
               elevation: 0,
             ),
             icon: const Icon(Icons.photo_library_rounded),
-            label: const Text(
-              'Gallery',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            label: Text(
+              context.tr('gallery'),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
             onPressed: _isClassifying ? null : () => _pickAndClassify(ImageSource.gallery),
           ),
@@ -1067,7 +1114,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Analyzing ${_selectedCrop.name} Leaf with AI Model...',
+            context.tr('ds_analyzing', {'crop': _cropName(_selectedCrop)}),
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
@@ -1075,9 +1122,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Running inference on-device with TensorFlow Lite',
-            style: TextStyle(fontSize: 12, color: AppColors.slate500),
+          Text(
+            context.tr('ds_on_device'),
+            style: const TextStyle(fontSize: 12, color: AppColors.slate500),
           ),
         ],
       ),
@@ -1152,7 +1199,10 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '${_resultCrop?.emoji ?? ""} ${_resultCrop?.name ?? ""} Scan Result',
+                    context.tr('ds_scan_result', {
+                      'emoji': _resultCrop?.emoji ?? '',
+                      'crop': _resultCrop == null ? '' : _cropName(_resultCrop!),
+                    }),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1179,9 +1229,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      isHealthy
-                          ? 'Healthy Leaf'
-                          : (isNotSure ? 'Not Sure' : (isPossible ? 'Possible Disease' : 'Disease Detected')),
+                      context.tr(isHealthy
+                          ? 'ds_healthy_leaf'
+                          : (isNotSure ? 'ds_not_sure' : (isPossible ? 'ds_possible' : 'ds_detected'))),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -1197,7 +1247,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
 
           // Disease Name
           Text(
-            result.label,
+            _diseaseText(result.label),
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -1211,7 +1261,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '${confidencePct.toStringAsFixed(1)}% Confidence',
+                context.tr('ds_confidence', {'pct': confidencePct.toStringAsFixed(1)}),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -1219,9 +1269,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                 ),
               ),
               Text(
-                confidencePct >= 80
-                    ? 'High Confidence'
-                    : (confidencePct >= 50 ? 'Moderate' : 'Low Confidence'),
+                context.tr(confidencePct >= 80
+                    ? 'ds_conf_high'
+                    : (confidencePct >= 50 ? 'ds_conf_mid' : 'ds_conf_low')),
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppColors.slate500,
@@ -1245,9 +1295,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
             const SizedBox(height: 18),
             const Divider(),
             const SizedBox(height: 8),
-            const Text(
-              'Other Possibilities',
-              style: TextStyle(
+            Text(
+              context.tr('ds_other'),
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: AppColors.slate700,
@@ -1266,7 +1316,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            prediction.key,
+                            _diseaseText(prediction.key),
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppColors.almostBlack,
@@ -1313,7 +1363,7 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'To test another crop model, simply switch the dropdown above.',
+                    context.tr('ds_switch_tip'),
                     style: TextStyle(
                       fontSize: 11,
                       color: Colors.grey.shade700,

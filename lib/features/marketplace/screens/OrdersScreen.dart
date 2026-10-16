@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -66,10 +67,10 @@ class OrderState extends ConsumerState<OrderScreen>
             fontSize: 14.sp,
             fontWeight: FontWeight.w500,
           ),
-          tabs: const [
-            Tab(text: 'Active Bids'),
-            Tab(text: 'Confirmed'),
-            Tab(text: 'Completed'),
+          tabs: [
+            Tab(text: context.tr('tab_active_bids')),
+            Tab(text: context.tr('tab_confirmed')),
+            Tab(text: context.tr('tab_completed')),
           ],
         ),
       ),
@@ -92,9 +93,9 @@ class OrderState extends ConsumerState<OrderScreen>
           child: TabBarView(
             controller: _tabController,
             children: [
-              _buildFarmerBidList(pending, 'No pending bids from buyers yet.'),
-              _buildFarmerBidList(accepted, 'No confirmed orders yet.'),
-              _buildFarmerBidList(rest, 'No completed orders yet.'),
+              _buildFarmerBidList(pending, context.tr('no_pending_bids')),
+              _buildFarmerBidList(accepted, context.tr('no_confirmed_orders')),
+              _buildFarmerBidList(rest, context.tr('no_completed_orders')),
             ],
           ),
         );
@@ -111,7 +112,7 @@ class OrderState extends ConsumerState<OrderScreen>
             Text(err.toString(), textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14.sp, color: AppColors.matGrey600)),
             SizedBox(height: 16.h),
-            TextButton(onPressed: _refreshFarmer, child: const Text('Try Again')),
+            TextButton(onPressed: _refreshFarmer, child: Text(context.tr('try_again'))),
           ]),
         ),
       ),
@@ -156,7 +157,7 @@ class OrderState extends ConsumerState<OrderScreen>
             Text(err.toString(), textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14.sp, color: AppColors.matGrey600)),
             SizedBox(height: 16.h),
-            TextButton(onPressed: _refreshBuyer, child: const Text('Try Again')),
+            TextButton(onPressed: _refreshBuyer, child: Text(context.tr('try_again'))),
           ]),
         ),
       ),
@@ -164,7 +165,7 @@ class OrderState extends ConsumerState<OrderScreen>
   }
 
   Widget _buildActiveBidsList(List<ActiveBid> bids) {
-    if (bids.isEmpty) return _emptyState('No active bids right now.');
+    if (bids.isEmpty) return _emptyState(context.tr('no_active_bids'));
     return ListView.builder(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
       itemCount: bids.length,
@@ -173,7 +174,7 @@ class OrderState extends ConsumerState<OrderScreen>
   }
 
   Widget _buildConfirmedList(List<ConfirmedOrder> orders) {
-    if (orders.isEmpty) return _emptyState('Nothing here yet.');
+    if (orders.isEmpty) return _emptyState(context.tr('nothing_yet'));
     return ListView.builder(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
       itemCount: orders.length,
@@ -263,7 +264,7 @@ class FarmerIncomingBidCard extends StatelessWidget {
                     style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700,
                         color: AppColors.almostBlack)),
                   SizedBox(height: 2.h),
-                  Text('Round ${bid.roundNumber} • ${shortId(bid.id)}',
+                  Text('${context.tr('round_n', {'n': '${bid.roundNumber}'})} • ${shortId(bid.id)}',
                     style: TextStyle(fontSize: 11.sp, color: AppColors.matGrey500)),
                 ]),
               ),
@@ -273,18 +274,18 @@ class FarmerIncomingBidCard extends StatelessWidget {
                   color: _statusBg,
                   borderRadius: BorderRadius.circular(20.r),
                 ),
-                child: Text(_statusLabel,
+                child: Text(context.trValue(_statusLabel),
                   style: TextStyle(fontSize: 12.sp, fontWeight: FontWeight.w600,
                       color: _statusColor)),
               ),
             ]),
             SizedBox(height: 14.h),
             Row(children: [
-              Expanded(child: _PriceCell(label: 'Buyer\'s Offer',
+              Expanded(child: _PriceCell(label: context.tr('buyers_offer'),
                   value: fmt(bid.buyerOfferPrice))),
               if (bid.agentCounterPrice != null) ...[
                 Container(width: 1, height: 36.h, color: AppColors.matGrey200),
-                Expanded(child: _PriceCell(label: 'Your Counter',
+                Expanded(child: _PriceCell(label: context.tr('your_counter'),
                     value: fmt(bid.agentCounterPrice!), highlight: true)),
               ],
             ]),
@@ -307,7 +308,11 @@ class FarmerIncomingBidCard extends StatelessWidget {
             Divider(color: AppColors.matGrey100, thickness: 1),
             SizedBox(height: 14.h),
             StepTracker(
-              stepLabels: const ['Bid Placed', 'Reviewed', 'Resolved'],
+              stepLabels: [
+                context.tr('step_bid_placed'),
+                context.tr('step_reviewed'),
+                context.tr('step_resolved'),
+              ],
               stepsDone: bid.status == 'pending' ? 1 : bid.status == 'countered' ? 2 : 3,
               isRejected: bid.status == 'rejected',
             ),
@@ -342,7 +347,7 @@ class ActiveBidCard extends StatelessWidget {
     }
   }
 
-  static const _stepLabels = ['Placed', 'Countered', 'Resolved'];
+  static const _stepKeys = ['step_placed', 'step_countered', 'step_resolved'];
 
   Color get _statusColor {
     switch (bid.status) {
@@ -404,7 +409,7 @@ class ActiveBidCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Bid Round ${bid.roundNumber}',
+                        context.tr('bid_round', {'n': '${bid.roundNumber}'}),
                         style: TextStyle(
                           fontSize: 15.sp,
                           fontWeight: FontWeight.w800,
@@ -434,7 +439,7 @@ class ActiveBidCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20.r),
                   ),
                   child: Text(
-                    _statusLabel,
+                    context.trValue(_statusLabel),
                     style: TextStyle(
                       fontSize: 12.sp,
                       fontWeight: FontWeight.w600,
@@ -449,7 +454,7 @@ class ActiveBidCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _PriceCell(
-                    label: 'Your Offer',
+                    label: context.tr('your_offer'),
                     value: fmt(bid.buyerOfferPrice),
                   ),
                 ),
@@ -461,7 +466,7 @@ class ActiveBidCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: _PriceCell(
-                      label: 'Agent Counter',
+                      label: context.tr('agent_counter'),
                       value: fmt(bid.agentCounterPrice!),
                       highlight: true,
                     ),
@@ -506,7 +511,7 @@ class ActiveBidCard extends StatelessWidget {
 
             // ── Step tracker ─────────────────────────────────────────
             StepTracker(
-              stepLabels: _stepLabels,
+              stepLabels: [for (final k in _stepKeys) context.tr(k)],
               stepsDone: _stepsDone,
               isRejected: bid.status == 'rejected',
             ),
@@ -581,7 +586,7 @@ String fmt(double price) {
   final formatted = price
       .toStringAsFixed(0)
       .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
-  return 'Rs. $formatted';
+  return tr('rs_amount', {'amount': formatted});
 }
 
-String shortId(String id) => 'Order #${id.substring(0, 8).toUpperCase()}';
+String shortId(String id) => tr('order_no', {'id': id.substring(0, 8).toUpperCase()});

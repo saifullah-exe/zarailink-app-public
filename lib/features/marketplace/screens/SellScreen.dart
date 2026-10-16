@@ -44,7 +44,7 @@ class SellState extends ConsumerState<Sellscreen> {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    "Manage your marketplace offerings and\ntrack active bids.",
+                    context.tr('my_listings_sub'),
                     style: TextStyle(
                       fontSize: 13.sp,
                       color: AppColors.matGrey600,

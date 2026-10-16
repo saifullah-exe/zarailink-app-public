@@ -302,7 +302,7 @@ class _BuyerLoginScreenState extends ConsumerState<BuyerLoginScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              "Don't have an account? ",
+                              context.tr('no_account'),
                               style: GoogleFonts.inter(
                                 fontSize: 13.sp,
                                 color: AppColors.textSecondary,
