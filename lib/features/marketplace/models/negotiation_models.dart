@@ -107,6 +107,7 @@ class ThreadDetail {
   final String buyerName;
   final String farmerName;
   final String status;
+  /// Listing's own status (e.g. 'sold'); null if the API doesn't send it.
   final String? listingStatus;
   final List<ThreadMessage> messages;
   final OfferDetail? activeOffer;

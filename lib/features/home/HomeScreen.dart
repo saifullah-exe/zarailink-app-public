@@ -1,4 +1,6 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:zarailink_app/features/marketplace/screens/InsightsScreen.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
@@ -116,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Welcome back,',
+                  context.tr('welcome_back'),
                   style: TextStyle(
                     fontSize: 13.sp,
                     color: _textGrey,
@@ -124,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 Text(
-                  _userName.isNotEmpty ? _userName : 'Farmer',
+                  _userName.isNotEmpty ? _userName : context.tr('farmer'),
                   style: TextStyle(
                     fontSize: 20.sp,
                     color: _textDark,
@@ -189,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Icon(Icons.location_on, color: Colors.white70, size: 16.sp),
                   SizedBox(width: 4.w),
                   Text(
-                    'Multan, Pakistan',
+                    context.tr('demo_city'),
                     style: TextStyle(
                       color: Colors.white70,
                       fontSize: 13.sp,
@@ -238,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           SizedBox(height: 4.h),
           Text(
-            'Partly Cloudy • High 31°',
+            context.tr('demo_weather'),
             style: TextStyle(
               color: Colors.white,
               fontSize: 14.sp,
@@ -252,11 +254,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildForecastDay('Mon', Icons.wb_sunny, '30°'),
-              _buildForecastDay('Tue', Icons.grain, '26°'),
-              _buildForecastDay('Wed', Icons.cloud, '28°'),
-              _buildForecastDay('Thu', Icons.wb_sunny, '31°'),
-              _buildForecastDay('Fri', Icons.wb_sunny, '32°'),
+              _buildForecastDay(context.tr('day_mon'), Icons.wb_sunny, '30°'),
+              _buildForecastDay(context.tr('day_tue'), Icons.grain, '26°'),
+              _buildForecastDay(context.tr('day_wed'), Icons.cloud, '28°'),
+              _buildForecastDay(context.tr('day_thu'), Icons.wb_sunny, '31°'),
+              _buildForecastDay(context.tr('day_fri'), Icons.wb_sunny, '32°'),
             ],
           )
         ],
@@ -299,7 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SizedBox(width: 12.w),
           Expanded(
             child: Text(
-              'Heavy rain expected tomorrow. Check irrigation.',
+              context.tr('demo_alert'),
               style: TextStyle(
                 color: _alertText,
                 fontSize: 13.sp,
@@ -320,7 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Quick Actions',
+          context.tr('quick_actions'),
           style: TextStyle(
             fontSize: 18.sp,
             fontWeight: FontWeight.w700,
@@ -333,7 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _buildActionItem(
-              'Scan Soil',
+              context.tr('scan_soil'),
               Icons.qr_code_scanner,
               AppColors.platinum,
               _textDark,
@@ -345,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             _buildActionItem(
-              'Detect Disease',
+              context.tr('detect_disease'),
               Icons.eco,
               AppColors.platinum,
               _textDark,
@@ -357,7 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             _buildActionItem(
-              'Ask AI',
+              context.tr('ask_ai'),
               Icons.smart_toy,
               AppColors.platinum,
               _textDark,
@@ -369,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             _buildActionItem(
-              'Market',
+              context.tr('market'),
               Icons.storefront_outlined,
               AppColors.platinum,
               _textDark,
@@ -443,7 +445,7 @@ class _HomeScreenState extends State<HomeScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          'My Crops',
+          context.tr('my_crops'),
           style: TextStyle(
             fontSize: 18.sp,
             fontWeight: FontWeight.w700,
@@ -451,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         Text(
-          'View All',
+          context.tr('view_all'),
           style: TextStyle(
             fontSize: 13.sp,
             fontWeight: FontWeight.w600,
@@ -488,12 +490,12 @@ class _HomeScreenState extends State<HomeScreen> {
             Icon(Icons.eco_outlined, size: 36.sp, color: _textGrey),
             SizedBox(height: 8.h),
             Text(
-              'No listings yet',
+              context.tr('no_listings'),
               style: TextStyle(fontSize: 14.sp, color: _textGrey, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 4.h),
             Text(
-              'Go to Marketplace → Sell to create your first crop listing.',
+              context.tr('no_listings_home'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.sp, color: _textGrey),
             ),
@@ -550,8 +552,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: Text(
                           listing.variety != null
-                              ? '${listing.cropType} (${listing.variety})'
-                              : listing.cropType,
+                              ? '${context.trValue(listing.cropType)} (${listing.variety})'
+                              : context.trValue(listing.cropType),
                           style: TextStyle(
                             fontSize: 15.sp,
                             fontWeight: FontWeight.w700,
@@ -581,7 +583,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   SizedBox(height: 4.h),
                   Text(
-                    'Rs. ${listing.unitPricePkr.toStringAsFixed(0)} / maund',
+                    context.tr('price_per_maund', {'price': listing.unitPricePkr.toStringAsFixed(0)}),
                     style: TextStyle(
                       fontSize: 13.sp,
                       color: _green,
@@ -590,7 +592,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   SizedBox(height: 2.h),
                   Text(
-                    '${listing.quantityMaund.toStringAsFixed(0)} maunds • ${listing.qualityGrade}',
+                    '${context.tr('qty_maunds', {'qty': listing.quantityMaund.toStringAsFixed(0)})} • ${context.trValue(listing.qualityGrade)}',
                     style: TextStyle(fontSize: 11.sp, color: _textGrey),
                   ),
                 ],
@@ -735,40 +737,49 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: EdgeInsets.all(8.w),
-                  decoration: BoxDecoration(
-                    color: AppColors.green50,
-                    borderRadius: BorderRadius.circular(8.r),
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(8.w),
+                    decoration: BoxDecoration(
+                      color: AppColors.green50,
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Icon(Icons.insights_rounded, color: _green, size: 20.sp),
                   ),
-                  child: Icon(Icons.insights_rounded, color: _green, size: 20.sp),
-                ),
-                SizedBox(width: 12.w),
-                Text(
-                  'Market Insights',
-                  style: TextStyle(
-                    fontSize: 18.sp,
-                    fontWeight: FontWeight.w700,
-                    color: _textDark,
+                  SizedBox(width: 12.w),
+                  Flexible(
+                    child: Text(
+                      context.tr('market_insights'),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            Text(
-              'See All',
-              style: TextStyle(
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-                color: _green,
+            GestureDetector(
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const Insightscreen())),
+              child: Text(
+                context.tr('see_all'),
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: _green,
+                ),
               ),
             ),
           ],
         ),
         SizedBox(height: 16.h),
         SizedBox(
-          height: 140.h,
+          height: 150.h, // room for the card text on short screens
           child: ListView(
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
@@ -787,7 +798,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildEnhancedMarketCard(String title, String price, String trend, bool isUp, String unit, IconData icon) {
+  Widget _buildEnhancedMarketCard(String cropName, String price, String trend, bool isUp, String unit, IconData icon) {
+    final title = context.trValue(cropName);
     return Container(
       width: 160.w,
       padding: EdgeInsets.all(16.w),
@@ -860,12 +872,15 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    price,
-                    style: TextStyle(
-                      fontSize: 18.sp,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark,
+                  Flexible(
+                    child: Text(
+                      price,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18.sp,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
                     ),
                   ),
                   Text(

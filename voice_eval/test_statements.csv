@@ -1,0 +1,98 @@
+id,lang,feature,text,expect
+c001,ur,command,منڈی کھولو,action=marketplace
+c002,ur,command,مجھے منڈی لے چلو,action=marketplace
+c003,ur,command,مجھے اپنا مال بیچنا ہے,action=marketplace
+c004,ur,command,خریدار دیکھنے ہیں,action=marketplace
+c005,ur,command,گندم کا ریٹ کیا ہے,action=insights;crop=wheat
+c006,ur,command,آج کپاس کا بھاؤ بتاؤ,action=insights;crop=cotton
+c007,ur,command,آلو کی قیمت کتنی چل رہی ہے,action=insights;crop=potato
+c008,ur,command,چاول کے ریٹ دکھاؤ,action=insights;crop=rice
+c009,ur,command,مکئی کا بھاؤ,action=insights;crop=maize
+c010,ur,command,منڈی کے ریٹ دکھاؤ,action=insights
+c011,ur,command,مٹی کا تجزیہ کرنا ہے,action=soil
+c012,ur,command,زمین ٹیسٹ کرنی ہے,action=soil
+c013,ur,command,میری مٹی کیسی ہے,action=soil
+c014,ur,command,پتوں پر دھبے ہیں,action=disease
+c015,ur,command,فصل کو بیماری لگ گئی ہے,action=disease
+c016,ur,command,گندم کو کنگی لگ گئی,action=disease
+c017,ur,command,کپاس پر سنڈی آ گئی ہے,action=disease
+c018,ur,command,پتے پیلے ہو رہے ہیں,action=disease
+c019,ur,command,تصویر سے بیماری پہچانو,action=disease
+c020,ur,command,میری فصلیں دکھاؤ,action=crop
+c021,ur,command,میری لسٹنگ دکھاؤ,action=crop
+c022,ur,command,میرا پروفائل کھولو,action=profile
+c023,ur,command,اپنا اکاؤنٹ دیکھنا ہے,action=profile
+c024,ur,command,ہوم پر جاؤ,action=home
+c025,ur,command,ہوم پیج کھولو,action=home
+c026,ur,command,مدد چاہیے,action=aiHelp
+c027,ur,command,مجھے ایک سوال پوچھنا ہے,action=aiHelp
+c028,ur,command,زرعی مدد کھولو,action=aiHelp
+c029,ur,command,السلام علیکم,action=none
+c030,ur,command,شکریہ,action=none
+c031,ur,command,ٹھیک ہے,action=none
+c032,ur,command,میرا نام احمد ہے,action=none
+c033,ur,command,ہم پر جاؤ,action=home
+c034,ur,command,پچاس من گندم، کم از کم قیمت تین ہزار روپے فی من,action=marketplace
+p001,pa,command,منڈی کھول دیو,action=marketplace
+p002,pa,command,مینوں منڈی لے چلو,action=marketplace
+p003,pa,command,کنک دا ریٹ کی اے,action=insights;crop=wheat
+p004,pa,command,اج کپاہ دا بھاء دسو,action=insights;crop=cotton
+p005,pa,command,آلواں دا بھاء کی چل ریا اے,action=insights;crop=potato
+p006,pa,command,مٹی دی جانچ کرنی اے,action=soil
+p007,pa,command,زمین ٹیسٹ کراؤنی اے,action=soil
+p008,pa,command,پتیاں تے داغ نیں,action=disease
+p009,pa,command,کنک نوں کنگی لگ گئی اے,action=disease
+p010,pa,command,میریاں فصلاں وکھاؤ,action=crop
+p011,pa,command,میرا پروفائل کھولو,action=profile
+p012,pa,command,مینوں مدد چاہیدی اے,action=aiHelp
+p013,pa,command,ہوم تے چلو,action=home
+p014,pa,command,سلام,action=none
+p015,pa,command,مینوں کنک ویچنی اے,action=marketplace
+p016,pa,command,ہم تے چلو,action=home
+p017,pa,command,ویہہ من کنک، ریٹ تن ہزار,action=marketplace
+l001,ur,listing,پچاس من گندم، کم از کم قیمت تین ہزار روپے فی من، ڈیڈ لائن پانچ دن,qtyKg=2000;crop=wheat;reserve=3000;unit=maund;days=5
+l002,ur,listing,سو من چاول بیچنے ہیں,qtyKg=4000;crop=rice
+l003,ur,listing,ترجیحی قیمت ساڑھے چار ہزار روپے فی من,preferred=4500;unit=maund
+l004,ur,listing,کم از کم قیمت چار ہزار، ترجیحی قیمت چار ہزار پانچ سو روپے,reserve=4000;preferred=4500
+l005,ur,listing,دو سو من آلو، ریٹ دو ہزار روپے من,qtyKg=8000;crop=potato;preferred=2000;unit=maund
+l006,ur,listing,ڈیڈ لائن دس دن,days=10
+l007,ur,listing,ایک ہفتے میں بیچنا ہے,days=7
+l008,ur,listing,بیس من سے کم کا آرڈر نہیں لوں گا,minOrderKg=800
+l009,ur,listing,خریدار کا سکور کم از کم تین ہو,score=3
+l010,ur,listing,پانچ سو کلو ٹماٹر,qtyKg=500;crop=tomato
+l011,ur,listing,ایک ٹن مکئی، قیمت پچاس ہزار روپے فی ٹن,qtyKg=1000;crop=maize;preferred=50000;unit=ton
+l012,ur,listing,کم از کم قیمت 3500 روپے فی من,reserve=3500;unit=maund
+l013,ur,listing,ڈھائی سو من گندم,qtyKg=10000;crop=wheat
+l014,ur,listing,ڈیڑھ سو من پیاز,qtyKg=6000;crop=onion
+l015,ur,listing,قیمت تین ہزار سے کم نہیں,reserve=3000
+l016,pa,listing,مینوں گھٹ توں گھٹ تن ہزار روپئے چاہیدے نیں,reserve=3000
+l017,pa,listing,پنجاہ من کنک، آخری تاریخ ست دن,qtyKg=2000;crop=wheat;days=7
+l018,pa,listing,ویہہ من مکئی ویچنی اے,qtyKg=800;crop=maize
+l019,pa,listing,کم از کم قیمت پچیس سو روپئے من,reserve=2500;unit=maund
+l020,pa,listing,اک سو ویہہ من چول,qtyKg=4800;crop=rice
+l021,pa,listing,ریٹ تن ہزار توں گھٹ نئیں,reserve=3000
+l022,pa,listing,کاؤنٹر آفر ستائی سو روپئے فی من,counter=2700;unit=maund
+o001,ur,offer,آفر قبول ہے,reply=accept
+o002,ur,offer,ٹھیک ہے منظور ہے,reply=accept
+o003,ur,offer,جی ہاں,reply=accept
+o004,ur,offer,نہیں یہ کم ہے,reply=reject
+o005,ur,offer,منظور نہیں,reply=reject
+o006,ur,offer,یہ آفر رد کر دو,reply=reject
+o007,pa,offer,ایہہ آفر منظور اے,reply=accept
+o008,pa,offer,نئیں جی,reply=reject
+o009,pa,offer,ہاں جی ٹھیک اے,reply=accept
+o010,pa,offer,سوچ کے دساں گا,reply=none
+f001,ur,faq,گندم کو پانی کب لگانا چاہیے,action=faq;faq=wheat_irrigation
+f002,pa,faq,کنک نوں پانی کدوں دینا اے,action=faq;faq=wheat_irrigation
+f003,ur,faq,گندم کی بوائی کب کریں,action=faq;faq=wheat_sowing
+f004,pa,faq,کنک کدوں بیجنی اے,action=faq;faq=wheat_sowing
+f005,ur,faq,یوریا کتنی ڈالوں,action=faq;faq=wheat_fertilizer
+f006,pa,faq,کھاد کدوں پاؤنی اے,action=faq;faq=wheat_fertilizer
+f007,ur,faq,سست تیلا آ گیا ہے,action=faq;faq=aphids
+f008,ur,faq,کل بارش ہو گی,action=faq;faq=weather
+f009,pa,faq,مینہ پوے گا,action=faq;faq=weather
+f010,ur,faq,زرعی ایجنٹ کیا کرتا ہے,action=faq;faq=zaraiagent
+f011,ur,faq,خودکار سودا کیسے ہوتا ہے,action=faq;faq=zaraiagent
+f012,ur,faq,آج موسم کیسا رہے گا,action=faq;faq=weather
+f013,ur,faq,گندم پر پیلی کنگی ہے کیا کروں,action=disease
+f014,ur,faq,مٹی کا ٹیسٹ کیسے کرواؤں,action=soil

@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/services/storage_service.dart';
@@ -121,7 +122,7 @@ class ProfileState extends State<ProfilePage> {
               Icon(Icons.shopping_cart_outlined, color: _green, size: 14.sp),
               SizedBox(width: 4.w),
               Text(
-                'Buyer',
+                context.tr('buyer'),
                 style: TextStyle(
                   fontSize: 12.sp,
                   fontWeight: FontWeight.w600,
@@ -140,7 +141,7 @@ class ProfileState extends State<ProfilePage> {
   // ─────────────────────────────────────────────
   Widget _buildPersonalInfoCard() {
     return _buildCard(
-      title: 'Personal Information',
+      title: context.tr('personal_info'),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,26 +159,27 @@ class ProfileState extends State<ProfilePage> {
   // ─────────────────────────────────────────────
   Widget _buildAccountSettingsCard() {
     return _buildCard(
-      title: 'Account Settings',
+      title: context.tr('account_settings'),
       child: Column(
         children: [
           _buildSettingsTile(
             icon: Icons.notifications_none_rounded,
-            label: 'Notification Settings',
+            label: context.tr('notification_settings'),
             subtitle: null,
             onTap: () {},
           ),
           Divider(height: 1, color: _border),
           _buildSettingsTile(
             icon: Icons.language_rounded,
-            label: 'Language',
-            subtitle: 'English',
-            onTap: () {},
+            label: context.tr('language'),
+            subtitle: context.tr('lang_name'),
+            // switch the app between Urdu and English
+            onTap: () => toggleAppLanguage(context),
           ),
           Divider(height: 1, color: _border),
           _buildSettingsTile(
             icon: Icons.lock_outline_rounded,
-            label: 'Security & Privacy',
+            label: context.tr('security_privacy'),
             subtitle: null,
             onTap: () {},
           ),
@@ -185,8 +187,8 @@ class ProfileState extends State<ProfilePage> {
           if (_roles.contains('farmer'))
             _buildSettingsTile(
               icon: Icons.swap_horiz_rounded,
-              label: 'Switch to Farmer Dashboard',
-              subtitle: 'Access your farm management tools',
+              label: context.tr('switch_farmer'),
+              subtitle: context.tr('switch_farmer_sub'),
               onTap: () {
                 Navigator.pushReplacementNamed(context, '/farmer_dashboard');
               },
@@ -194,8 +196,8 @@ class ProfileState extends State<ProfilePage> {
           else
             _buildSettingsTile(
               icon: Icons.agriculture_rounded,
-              label: 'Upgrade to Farmer Account',
-              subtitle: 'Start selling your produce',
+              label: context.tr('upgrade_farmer_account'),
+              subtitle: context.tr('upgrade_farmer_sub'),
               onTap: _upgradeToFarmer,
             ),
         ],
@@ -210,12 +212,12 @@ class ProfileState extends State<ProfilePage> {
       builder: (_) => AlertDialog(
         backgroundColor: AppColors.matWhite,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
-        title: Text('Upgrading...', style: TextStyle(fontSize: 16.sp, color: _textDark)),
-        content: const Row(
+        title: Text(context.tr('upgrading'), style: TextStyle(fontSize: 16.sp, color: _textDark)),
+        content: Row(
           children: [
             CircularProgressIndicator(color: AppColors.forestGreen),
             SizedBox(width: 16),
-            Text('Please wait')
+            Text(context.tr('please_wait'))
           ],
         ),
       ),
@@ -228,7 +230,7 @@ class ProfileState extends State<ProfilePage> {
       if (mounted) {
         Navigator.pop(context); // close dialog
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Successfully upgraded to Farmer!')),
+          SnackBar(content: Text(context.tr('upgrade_farmer_ok'))),
         );
         _loadProfile(); // reload roles
       }
@@ -236,7 +238,7 @@ class ProfileState extends State<ProfilePage> {
       if (mounted) {
         Navigator.pop(context); // close dialog
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upgrade failed: $e')),
+          SnackBar(content: Text('${context.tr('upgrade_failed')}: $e')),
         );
       }
     }
@@ -301,17 +303,17 @@ class ProfileState extends State<ProfilePage> {
               backgroundColor: AppColors.matWhite,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
               title: Text(
-                'Logout',
+                context.tr('logout'),
                 style: TextStyle(fontSize: 17.sp, fontWeight: FontWeight.w700, color: _textDark),
               ),
               content: Text(
-                'Are you sure you want to logout?',
+                context.tr('logout_q_short'),
                 style: TextStyle(fontSize: 13.sp, color: _textGrey),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text('Cancel', style: TextStyle(color: _textGrey)),
+                  child: Text(context.tr('cancel'), style: TextStyle(color: _textGrey)),
                 ),
                 TextButton(
                   onPressed: () async {
@@ -326,7 +328,7 @@ class ProfileState extends State<ProfilePage> {
                     }
                   },
                   child: Text(
-                    'Logout',
+                    context.tr('logout'),
                     style: TextStyle(color: AppColors.errorColor, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -341,7 +343,7 @@ class ProfileState extends State<ProfilePage> {
         ),
         icon: Icon(Icons.logout_rounded, size: 18.sp, color: AppColors.errorColor),
         label: Text(
-          'Logout',
+          context.tr('logout'),
           style: TextStyle(
             fontSize: 15.sp,
             fontWeight: FontWeight.w700,

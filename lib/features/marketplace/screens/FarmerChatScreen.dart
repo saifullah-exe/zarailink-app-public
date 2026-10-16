@@ -1,3 +1,11 @@
+import 'dart:async';
+
+import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/core/voice/voice_service.dart';
+import 'package:zarailink_app/core/voice/voice_confirm.dart';
+import 'package:zarailink_app/core/voice/voice_mic_button.dart';
+import 'package:zarailink_app/core/voice/mandate_parser.dart';
+import 'package:zarailink_app/core/voice/intent_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -97,6 +105,38 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
     }
   }
 
+  // ── Voice (SDS Module 12 FE-6) ───────────────────────────────
+  String _offerSpoken(OfferDetail o) => context.tr('offer_spoken', {
+        'price': o.offeredPricePkr.toStringAsFixed(0),
+        'qty': o.offeredQuantityMaund.toStringAsFixed(0),
+      });
+
+  /// A spoken price/quantity opens the counter-offer sheet pre-filled; "accept" /
+  /// "reject" act on the buyer's pending offer after an on-screen confirmation.
+  Future<void> _onVoice(String text, OfferDetail? offer) async {
+    final voice = ref.read(voiceServiceProvider);
+    final d = parseMandate(text);
+    final price = d.counterPrice ?? d.preferredPrice ?? d.reservationPrice;
+    if (price != null || d.quantityKg != null) {
+      _showCounterOfferSheet(offer,
+          price: price == null ? null : d.perMaund(price),
+          qty: d.quantityKg == null ? null : d.quantityKg! / 40);
+      return;
+    }
+    final pending = offer != null && offer.status == 'pending' && offer.proposedBy == 'buyer';
+    final reply = offerReply(text);
+    if (!pending || reply == null) {
+      _showError('${context.tr('not_understood')}: $text');
+      unawaited(speakAloud(voice, context.tr('say_again')));
+      return;
+    }
+    final question =
+        context.tr(reply == OfferReply.accept ? 'accept_offer_q' : 'reject_offer_q',
+            {'offer': _offerSpoken(offer)});
+    if (!await confirmByVoice(context, question) || !mounted) return;
+    reply == OfferReply.accept ? await _acceptOffer(offer.id) : await _rejectOffer(offer.id);
+  }
+
   // ── Reject pending offer ─────────────────────────────────────
   Future<void> _rejectOffer(String offerId) async {
     setState(() => _isSending = true);
@@ -111,12 +151,14 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
   }
 
   // ── Show counter-offer bottom sheet ─────────────────────────
-  void _showCounterOfferSheet(OfferDetail? currentOffer) {
+  void _showCounterOfferSheet(OfferDetail? currentOffer, {double? price, double? qty}) {
+    String fmt(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+    // spoken values (voice counter-offer) win over the buyer's current offer
     final priceCtrl = TextEditingController(
-      text: currentOffer?.offeredPricePkr.toStringAsFixed(0) ?? '',
+      text: price != null ? fmt(price) : currentOffer?.offeredPricePkr.toStringAsFixed(0) ?? '',
     );
     final qtyCtrl = TextEditingController(
-      text: currentOffer?.offeredQuantityMaund.toStringAsFixed(0) ?? '',
+      text: qty != null ? fmt(qty) : currentOffer?.offeredQuantityMaund.toStringAsFixed(0) ?? '',
     );
     final noteCtrl = TextEditingController();
 
@@ -152,7 +194,7 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
               ),
               SizedBox(height: 16.h),
               Text(
-                'Send Counter-Offer',
+                context.tr('send_counter'),
                 style: TextStyle(
                   fontSize: 17.sp,
                   fontWeight: FontWeight.w800,
@@ -161,23 +203,23 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
               ),
               SizedBox(height: 16.h),
               _SheetField(
-                label: 'Your Price (Rs. / maund)',
+                label: context.tr('your_price'),
                 controller: priceCtrl,
-                hint: 'e.g. 3500',
+                hint: context.tr('price_hint'),
                 isNumber: true,
               ),
               SizedBox(height: 12.h),
               _SheetField(
-                label: 'Quantity (maunds)',
+                label: context.tr('qty_maunds_label'),
                 controller: qtyCtrl,
-                hint: 'e.g. 20',
+                hint: context.tr('qty_hint'),
                 isNumber: true,
               ),
               SizedBox(height: 12.h),
               _SheetField(
-                label: 'Message (optional)',
+                label: context.tr('message_optional'),
                 controller: noteCtrl,
-                hint: 'Add a note to the buyer...',
+                hint: context.tr('note_hint'),
                 maxLines: 2,
               ),
               SizedBox(height: 20.h),
@@ -190,9 +232,9 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
                     final qty   = double.tryParse(qtyCtrl.text);
                     if (price == null || qty == null) {
                       ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
+                        SnackBar(
                             content: Text(
-                                'Enter valid price and quantity.')),
+                                context.tr('enter_valid_offer'))),
                       );
                       return;
                     }
@@ -220,7 +262,7 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
                     ),
                   ),
                   child: Text(
-                    'Send Offer',
+                    context.tr('send_offer'),
                     style: TextStyle(
                       fontSize: 15.sp,
                       fontWeight: FontWeight.w700,
@@ -241,16 +283,16 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Close Negotiation?'),
-        content: const Text(
-            'This will end the negotiation. The buyer will be notified.'),
+        title: Text(context.tr('close_neg_q')),
+        content: Text(
+            context.tr('close_neg_body')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+              child: Text(context.tr('cancel'))),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Close',
+              child: Text(context.tr('close'),
                   style: TextStyle(color: Colors.red))),
         ],
       ),
@@ -295,6 +337,8 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
                   offer: thread.activeOffer!,
                   onAccept: () => _acceptOffer(thread.activeOffer!.id),
                   onReject: () => _rejectOffer(thread.activeOffer!.id),
+                  onSpeak: () => speakAloud(
+                      ref.read(voiceServiceProvider), _offerSpoken(thread.activeOffer!)),
                   isBusy: _isSending,
                 ),
 
@@ -306,7 +350,7 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
                       horizontal: 16.w, vertical: 12.h),
                   itemCount: thread.messages.length + 1,
                   itemBuilder: (_, i) {
-                    if (i == 0) return _dateBadge('Today');
+                    if (i == 0) return _dateBadge(context.tr('today'));
                     final msg = thread.messages[i - 1];
                     return _buildMessage(msg);
                   },
@@ -338,7 +382,7 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
                       color: AppColors.matGrey600)),
               TextButton(
                   onPressed: _refresh,
-                  child: const Text('Retry')),
+                  child: Text(context.tr('retry'))),
             ],
           ),
         ),
@@ -382,9 +426,9 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
               if (val == 'close') _closeThread();
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'close',
-                child: Text('Close Negotiation',
+                child: Text(context.tr('close_neg'),
                     style: TextStyle(color: Colors.red)),
               ),
             ],
@@ -529,12 +573,19 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
       child: SafeArea(
         child: Row(
           children: [
+            // Voice: counter-offer / accept / reject (SDS Module 12 FE-6)
+            VoiceMicButton(
+              compact: true,
+              tooltip: context.tr('voice_offer_hint'),
+              onTranscript: (t) => _onVoice(t, activeOffer),
+            ),
+            SizedBox(width: 10.w),
             // Counter-offer button
             IconButton(
               onPressed: () => _showCounterOfferSheet(activeOffer),
               icon: Icon(Icons.local_offer_outlined,
                   color: _textGrey, size: 22.sp),
-              tooltip: 'Send Offer',
+              tooltip: context.tr('send_offer'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
             ),
@@ -545,7 +596,7 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
                 controller: _msgCtrl,
                 style: TextStyle(fontSize: 14.sp, color: _textDark),
                 decoration: InputDecoration(
-                  hintText: 'Message ${widget.buyerName}...',
+                  hintText: context.tr('message_to', {'name': widget.buyerName}),
                   hintStyle:
                       TextStyle(fontSize: 13.sp, color: _textGrey),
                   border: InputBorder.none,
@@ -580,11 +631,11 @@ class _FarmerChatScreenState extends ConsumerState<FarmerChatScreen> {
     String label;
     IconData icon;
     if (thread.listingStatus == 'sold') {
-      label = '🔒 This crop has been sold. Chat is closed.'; icon = Icons.lock_outline;
+      label = context.tr('chat_sold'); icon = Icons.lock_outline;
     } else if (thread.status == 'deal_made') {
-      label = '🤝 Deal confirmed'; icon = Icons.check_circle_outline;
+      label = context.tr('chat_deal'); icon = Icons.check_circle_outline;
     } else {
-      label = '🔒 This negotiation is closed'; icon = Icons.lock_outline;
+      label = context.tr('chat_closed'); icon = Icons.lock_outline;
     }
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
@@ -620,12 +671,14 @@ class _ActiveOfferBanner extends StatelessWidget {
   final OfferDetail offer;
   final VoidCallback onAccept;
   final VoidCallback onReject;
+  final VoidCallback onSpeak;
   final bool isBusy;
 
   const _ActiveOfferBanner({
     required this.offer,
     required this.onAccept,
     required this.onReject,
+    required this.onSpeak,
     required this.isBusy,
   });
 
@@ -648,19 +701,27 @@ class _ActiveOfferBanner extends StatelessWidget {
                   size: 14.sp, color: AppColors.forestGreen),
               SizedBox(width: 6.w),
               Text(
-                'Pending Offer from Buyer',
+                context.tr('pending_offer'),
                 style: TextStyle(
                   fontSize: 13.sp,
                   fontWeight: FontWeight.w700,
                   color: AppColors.forestGreen,
                 ),
               ),
+              const Spacer(),
+              IconButton(
+                onPressed: onSpeak,
+                icon: Icon(Icons.volume_up_rounded, size: 20.sp, color: AppColors.forestGreen),
+                tooltip: context.tr('listen'),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
             ],
           ),
           SizedBox(height: 6.h),
           Text(
-            'Rs. ${offer.offeredPricePkr.toStringAsFixed(0)} / maund  •  '
-            '${offer.offeredQuantityMaund.toStringAsFixed(0)} maunds',
+            '${context.tr('price_per_maund', {'price': offer.offeredPricePkr.toStringAsFixed(0)})}  •  '
+            '${context.tr('qty_maunds', {'qty': offer.offeredQuantityMaund.toStringAsFixed(0)})}',
             style: TextStyle(
                 fontSize: 14.sp,
                 fontWeight: FontWeight.w700,
@@ -678,7 +739,7 @@ class _ActiveOfferBanner extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8.r)),
                     padding: EdgeInsets.symmetric(vertical: 8.h),
                   ),
-                  child: Text('Reject',
+                  child: Text(context.tr('reject'),
                       style: TextStyle(
                           fontSize: 13.sp,
                           fontWeight: FontWeight.w600,
@@ -696,7 +757,7 @@ class _ActiveOfferBanner extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8.r)),
                     padding: EdgeInsets.symmetric(vertical: 8.h),
                   ),
-                  child: Text('Accept',
+                  child: Text(context.tr('accept'),
                       style: TextStyle(
                           fontSize: 13.sp,
                           fontWeight: FontWeight.w600,
@@ -735,11 +796,11 @@ class _OfferBubble extends StatelessWidget {
   String get _statusLabel {
     switch (offer.status) {
       case 'accepted':
-        return '✓ Accepted';
+        return 'st_offer_accepted';
       case 'rejected':
-        return '✗ Rejected';
+        return 'st_offer_rejected';
       default:
-        return '⏳ Pending';
+        return 'st_offer_pending';
     }
   }
 
@@ -777,7 +838,7 @@ class _OfferBubble extends StatelessWidget {
                     size: 13.sp, color: _borderColor),
                 SizedBox(width: 5.w),
                 Text(
-                  isFarmer ? 'Your Offer' : 'Buyer\'s Offer',
+                  isFarmer ? context.tr('your_offer') : context.tr('buyers_offer'),
                   style: TextStyle(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,
@@ -788,7 +849,7 @@ class _OfferBubble extends StatelessWidget {
             ),
             SizedBox(height: 6.h),
             Text(
-              'Rs. ${offer.offeredPricePkr.toStringAsFixed(0)} / maund',
+              context.tr('price_per_maund', {'price': offer.offeredPricePkr.toStringAsFixed(0)}),
               style: TextStyle(
                 fontSize: 15.sp,
                 fontWeight: FontWeight.w800,
@@ -796,13 +857,13 @@ class _OfferBubble extends StatelessWidget {
               ),
             ),
             Text(
-              '${offer.offeredQuantityMaund.toStringAsFixed(0)} maunds',
+              context.tr('qty_maunds', {'qty': offer.offeredQuantityMaund.toStringAsFixed(0)}),
               style: TextStyle(
                   fontSize: 12.sp, color: AppColors.matGrey600),
             ),
             SizedBox(height: 6.h),
             Text(
-              _statusLabel,
+              context.tr(_statusLabel),
               style: TextStyle(
                 fontSize: 11.sp,
                 fontWeight: FontWeight.w600,

@@ -1,0 +1,202 @@
+﻿id,lang,feature,text,expect
+pa001,pa,listing,سو من کنک ویچنی اے,qtyKg=4000;crop=wheat
+pa002,pa,listing,تیہہ من چول ویچنی اے,qtyKg=1200;crop=rice
+pa003,pa,listing,پنجاہ من مکئی ویچنی اے,qtyKg=2000;crop=maize
+pa004,pa,listing,پنج سو من کپاہ ویچنی اے,qtyKg=20000;crop=cotton
+pa005,pa,listing,دس من آلو ویچنی اے,qtyKg=400;crop=potato
+pa006,pa,listing,پندراں من پیاز ویچنی اے,qtyKg=600;crop=onion
+pa007,pa,listing,ستر من ٹماٹر ویچنی اے,qtyKg=2800;crop=tomato
+pa008,pa,listing,اک سو ویہہ من کنک ویچنی اے,qtyKg=4800;crop=wheat
+pa009,pa,listing,چالی من چول ویچنی اے,qtyKg=1600;crop=rice
+pa010,pa,listing,ڈیڑھ سو من مکئی ویچنی اے,qtyKg=6000;crop=maize
+pa011,pa,listing,تن سو من کپاہ ویچنی اے,qtyKg=12000;crop=cotton
+pa012,pa,listing,اسی من آلو ویچنی اے,qtyKg=3200;crop=potato
+pa013,pa,listing,سٹھ من پیاز ویچنی اے,qtyKg=2400;crop=onion
+pa014,pa,listing,ڈھائی سو من ٹماٹر ویچنی اے,qtyKg=10000;crop=tomato
+pa015,pa,listing,دو سو من کنک ویچنی اے,qtyKg=8000;crop=wheat
+pa016,pa,listing,ویہہ من چول ویچنی اے,qtyKg=800;crop=rice
+pa017,pa,listing,پچی من مکئی ویچنی اے,qtyKg=1000;crop=maize
+pa018,pa,listing,سو من کپاہ ویچنی اے,qtyKg=4000;crop=cotton
+pa019,pa,listing,تیہہ من آلو ویچنی اے,qtyKg=1200;crop=potato
+pa020,pa,listing,پنجاہ من پیاز ویچنی اے,qtyKg=2000;crop=onion
+pa021,pa,listing,پنج سو من ٹماٹر ویچنی اے,qtyKg=20000;crop=tomato
+pa022,pa,listing,دس من کنک ویچنی اے,qtyKg=400;crop=wheat
+pa023,pa,listing,پندراں من چول ویچنی اے,qtyKg=600;crop=rice
+pa024,pa,listing,ستر من مکئی ویچنی اے,qtyKg=2800;crop=maize
+pa025,pa,listing,اک سو ویہہ من کپاہ ویچنی اے,qtyKg=4800;crop=cotton
+pa026,pa,listing,چالی من آلو ویچنی اے,qtyKg=1600;crop=potato
+pa027,pa,listing,ڈیڑھ سو من پیاز ویچنی اے,qtyKg=6000;crop=onion
+pa028,pa,listing,تن سو من ٹماٹر ویچنی اے,qtyKg=12000;crop=tomato
+pa029,pa,listing,اسی من کنک ویچنی اے,qtyKg=3200;crop=wheat
+pa030,pa,listing,سٹھ من چول ویچنی اے,qtyKg=2400;crop=rice
+pa031,pa,listing,ڈھائی سو من مکئی ویچنی اے,qtyKg=10000;crop=maize
+pa032,pa,listing,دو سو من کپاہ ویچنی اے,qtyKg=8000;crop=cotton
+pa033,pa,listing,ویہہ من آلو ویچنی اے,qtyKg=800;crop=potato
+pa034,pa,listing,پچی من پیاز ویچنی اے,qtyKg=1000;crop=onion
+pa035,pa,listing,سو من ٹماٹر ویچنی اے,qtyKg=4000;crop=tomato
+pa036,pa,listing,تیہہ من کنک ویچنی اے,qtyKg=1200;crop=wheat
+pa037,pa,listing,پنجاہ من چول ویچنی اے,qtyKg=2000;crop=rice
+pa038,pa,listing,پنج سو من مکئی ویچنی اے,qtyKg=20000;crop=maize
+pa039,pa,listing,دس من کپاہ ویچنی اے,qtyKg=400;crop=cotton
+pa040,pa,listing,پندراں من آلو ویچنی اے,qtyKg=600;crop=potato
+pa041,pa,listing,ستر من پیاز ویچنی اے,qtyKg=2800;crop=onion
+pa042,pa,listing,اک سو ویہہ من ٹماٹر ویچنی اے,qtyKg=4800;crop=tomato
+pa043,pa,listing,چالی من کنک ویچنی اے,qtyKg=1600;crop=wheat
+pa044,pa,listing,ڈیڑھ سو من چول ویچنی اے,qtyKg=6000;crop=rice
+pa045,pa,listing,تن سو من مکئی ویچنی اے,qtyKg=12000;crop=maize
+pa046,pa,listing,اسی من کپاہ ویچنی اے,qtyKg=3200;crop=cotton
+pa047,pa,listing,سٹھ من آلو ویچنی اے,qtyKg=2400;crop=potato
+pa048,pa,listing,ڈھائی سو من پیاز ویچنی اے,qtyKg=10000;crop=onion
+pa049,pa,listing,دو سو من ٹماٹر ویچنی اے,qtyKg=8000;crop=tomato
+pa050,pa,listing,ویہہ من کنک ویچنی اے,qtyKg=800;crop=wheat
+pa051,pa,listing,پچی من چول ویچنی اے,qtyKg=1000;crop=rice
+pa052,pa,listing,میری گھٹ توں گھٹ قیمت اک ہزار پنج سو روپئے فی من اے,reserve=1500;unit=maund
+pa053,pa,listing,ریٹ اک ہزار پنج سو روپئے من رکھو,preferred=1500;unit=maund
+pa054,pa,listing,کاؤنٹر آفر اک ہزار پنج سو روپئے فی من,counter=1500;unit=maund
+pa055,pa,listing,اک ہزار پنج سو توں گھٹ نئیں لینا,reserve=1500
+pa056,pa,listing,میری گھٹ توں گھٹ قیمت دو ہزار روپئے فی من اے,reserve=2000;unit=maund
+pa057,pa,listing,ریٹ دو ہزار روپئے من رکھو,preferred=2000;unit=maund
+pa058,pa,listing,کاؤنٹر آفر دو ہزار روپئے فی من,counter=2000;unit=maund
+pa059,pa,listing,دو ہزار توں گھٹ نئیں لینا,reserve=2000
+pa060,pa,listing,میری گھٹ توں گھٹ قیمت دو ہزار پنج سو روپئے فی من اے,reserve=2500;unit=maund
+pa061,pa,listing,ریٹ دو ہزار پنج سو روپئے من رکھو,preferred=2500;unit=maund
+pa062,pa,listing,کاؤنٹر آفر دو ہزار پنج سو روپئے فی من,counter=2500;unit=maund
+pa063,pa,listing,دو ہزار پنج سو توں گھٹ نئیں لینا,reserve=2500
+pa064,pa,listing,میری گھٹ توں گھٹ قیمت دو ہزار اٹھ سو روپئے فی من اے,reserve=2800;unit=maund
+pa065,pa,listing,ریٹ دو ہزار اٹھ سو روپئے من رکھو,preferred=2800;unit=maund
+pa066,pa,listing,کاؤنٹر آفر دو ہزار اٹھ سو روپئے فی من,counter=2800;unit=maund
+pa067,pa,listing,دو ہزار اٹھ سو توں گھٹ نئیں لینا,reserve=2800
+pa068,pa,listing,میری گھٹ توں گھٹ قیمت تن ہزار روپئے فی من اے,reserve=3000;unit=maund
+pa069,pa,listing,ریٹ تن ہزار روپئے من رکھو,preferred=3000;unit=maund
+pa070,pa,listing,کاؤنٹر آفر تن ہزار روپئے فی من,counter=3000;unit=maund
+pa071,pa,listing,تن ہزار توں گھٹ نئیں لینا,reserve=3000
+pa072,pa,listing,میری گھٹ توں گھٹ قیمت تن ہزار دو سو روپئے فی من اے,reserve=3200;unit=maund
+pa073,pa,listing,ریٹ تن ہزار دو سو روپئے من رکھو,preferred=3200;unit=maund
+pa074,pa,listing,کاؤنٹر آفر تن ہزار دو سو روپئے فی من,counter=3200;unit=maund
+pa075,pa,listing,تن ہزار دو سو توں گھٹ نئیں لینا,reserve=3200
+pa076,pa,listing,میری گھٹ توں گھٹ قیمت تن ہزار پنج سو روپئے فی من اے,reserve=3500;unit=maund
+pa077,pa,listing,ریٹ تن ہزار پنج سو روپئے من رکھو,preferred=3500;unit=maund
+pa078,pa,listing,کاؤنٹر آفر تن ہزار پنج سو روپئے فی من,counter=3500;unit=maund
+pa079,pa,listing,تن ہزار پنج سو توں گھٹ نئیں لینا,reserve=3500
+pa080,pa,listing,میری گھٹ توں گھٹ قیمت تن ہزار اٹھ سو روپئے فی من اے,reserve=3800;unit=maund
+pa081,pa,listing,ریٹ تن ہزار اٹھ سو روپئے من رکھو,preferred=3800;unit=maund
+pa082,pa,listing,کاؤنٹر آفر تن ہزار اٹھ سو روپئے فی من,counter=3800;unit=maund
+pa083,pa,listing,تن ہزار اٹھ سو توں گھٹ نئیں لینا,reserve=3800
+pa084,pa,listing,میری گھٹ توں گھٹ قیمت چار ہزار روپئے فی من اے,reserve=4000;unit=maund
+pa085,pa,listing,ریٹ چار ہزار روپئے من رکھو,preferred=4000;unit=maund
+pa086,pa,listing,کاؤنٹر آفر چار ہزار روپئے فی من,counter=4000;unit=maund
+pa087,pa,listing,چار ہزار توں گھٹ نئیں لینا,reserve=4000
+pa088,pa,listing,میری گھٹ توں گھٹ قیمت چار ہزار دو سو روپئے فی من اے,reserve=4200;unit=maund
+pa089,pa,listing,ریٹ چار ہزار دو سو روپئے من رکھو,preferred=4200;unit=maund
+pa090,pa,listing,کاؤنٹر آفر چار ہزار دو سو روپئے فی من,counter=4200;unit=maund
+pa091,pa,listing,چار ہزار دو سو توں گھٹ نئیں لینا,reserve=4200
+pa092,pa,listing,میری گھٹ توں گھٹ قیمت چار ہزار پنج سو روپئے فی من اے,reserve=4500;unit=maund
+pa093,pa,listing,ریٹ چار ہزار پنج سو روپئے من رکھو,preferred=4500;unit=maund
+pa094,pa,listing,کاؤنٹر آفر چار ہزار پنج سو روپئے فی من,counter=4500;unit=maund
+pa095,pa,listing,چار ہزار پنج سو توں گھٹ نئیں لینا,reserve=4500
+pa096,pa,listing,میری گھٹ توں گھٹ قیمت پنج ہزار روپئے فی من اے,reserve=5000;unit=maund
+pa097,pa,listing,ریٹ پنج ہزار روپئے من رکھو,preferred=5000;unit=maund
+pa098,pa,listing,کاؤنٹر آفر پنج ہزار روپئے فی من,counter=5000;unit=maund
+pa099,pa,listing,پنج ہزار توں گھٹ نئیں لینا,reserve=5000
+pa100,pa,listing,میری گھٹ توں گھٹ قیمت چھے ہزار روپئے فی من اے,reserve=6000;unit=maund
+pa101,pa,listing,ریٹ چھے ہزار روپئے من رکھو,preferred=6000;unit=maund
+pa102,pa,listing,کاؤنٹر آفر چھے ہزار روپئے فی من,counter=6000;unit=maund
+pa103,pa,listing,چھے ہزار توں گھٹ نئیں لینا,reserve=6000
+pa104,pa,listing,میری گھٹ توں گھٹ قیمت ست ہزار پنج سو روپئے فی من اے,reserve=7500;unit=maund
+pa105,pa,listing,ریٹ ست ہزار پنج سو روپئے من رکھو,preferred=7500;unit=maund
+pa106,pa,listing,کاؤنٹر آفر ست ہزار پنج سو روپئے فی من,counter=7500;unit=maund
+pa107,pa,listing,ست ہزار پنج سو توں گھٹ نئیں لینا,reserve=7500
+pa108,pa,listing,میری گھٹ توں گھٹ قیمت اٹھ ہزار روپئے فی من اے,reserve=8000;unit=maund
+pa109,pa,listing,ریٹ اٹھ ہزار روپئے من رکھو,preferred=8000;unit=maund
+pa110,pa,listing,کاؤنٹر آفر اٹھ ہزار روپئے فی من,counter=8000;unit=maund
+pa111,pa,listing,اٹھ ہزار توں گھٹ نئیں لینا,reserve=8000
+pa112,pa,listing,میری گھٹ توں گھٹ قیمت نو ہزار روپئے فی من اے,reserve=9000;unit=maund
+pa113,pa,listing,ریٹ نو ہزار روپئے من رکھو,preferred=9000;unit=maund
+pa114,pa,listing,کاؤنٹر آفر نو ہزار روپئے فی من,counter=9000;unit=maund
+pa115,pa,listing,نو ہزار توں گھٹ نئیں لینا,reserve=9000
+pa116,pa,listing,آخری تاریخ تن دن اے,days=3
+pa117,pa,listing,تن دناں وچ ویچنی اے,days=3
+pa118,pa,listing,آخری تاریخ پنج دن اے,days=5
+pa119,pa,listing,پنج دناں وچ ویچنی اے,days=5
+pa120,pa,listing,آخری تاریخ ست دن اے,days=7
+pa121,pa,listing,ست دناں وچ ویچنی اے,days=7
+pa122,pa,listing,آخری تاریخ دس دن اے,days=10
+pa123,pa,listing,دس دناں وچ ویچنی اے,days=10
+pa124,pa,listing,آخری تاریخ پندراں دن اے,days=15
+pa125,pa,listing,پندراں دناں وچ ویچنی اے,days=15
+pa126,pa,listing,آخری تاریخ ویہہ دن اے,days=20
+pa127,pa,listing,ویہہ دناں وچ ویچنی اے,days=20
+pa128,pa,listing,سٹھ من کنک، گھٹ توں گھٹ دو ہزار روپئے فی من,qtyKg=2400;crop=wheat;reserve=2000;unit=maund
+pa129,pa,listing,ویہہ من چول، گھٹ توں گھٹ چار ہزار روپئے فی من,qtyKg=800;crop=rice;reserve=4000;unit=maund
+pa130,pa,listing,ستر من مکئی، گھٹ توں گھٹ ست ہزار پنج سو روپئے فی من,qtyKg=2800;crop=maize;reserve=7500;unit=maund
+pa131,pa,listing,پنجاہ من کپاہ، گھٹ توں گھٹ دو ہزار پنج سو روپئے فی من,qtyKg=2000;crop=cotton;reserve=2500;unit=maund
+pa132,pa,listing,دس من آلو، گھٹ توں گھٹ تن ہزار روپئے فی من,qtyKg=400;crop=potato;reserve=3000;unit=maund
+pa133,pa,listing,اسی من پیاز، گھٹ توں گھٹ تن ہزار پنج سو روپئے فی من,qtyKg=3200;crop=onion;reserve=3500;unit=maund
+pa134,pa,listing,پندراں من ٹماٹر، گھٹ توں گھٹ چھے ہزار روپئے فی من,qtyKg=600;crop=tomato;reserve=6000;unit=maund
+pa135,pa,listing,پچی من کنک، گھٹ توں گھٹ اٹھ ہزار روپئے فی من,qtyKg=1000;crop=wheat;reserve=8000;unit=maund
+pa136,pa,listing,ڈیڑھ سو من چول، گھٹ توں گھٹ نو ہزار روپئے فی من,qtyKg=6000;crop=rice;reserve=9000;unit=maund
+pa137,pa,listing,دو سو من مکئی، گھٹ توں گھٹ پنج ہزار روپئے فی من,qtyKg=8000;crop=maize;reserve=5000;unit=maund
+pa138,pa,listing,ڈھائی سو من کپاہ، گھٹ توں گھٹ چار ہزار دو سو روپئے فی من,qtyKg=10000;crop=cotton;reserve=4200;unit=maund
+pa139,pa,listing,سو من آلو، گھٹ توں گھٹ چار ہزار پنج سو روپئے فی من,qtyKg=4000;crop=potato;reserve=4500;unit=maund
+pa140,pa,listing,دس من توں گھٹ دا آرڈر نئیں لینا,minOrderKg=400
+pa141,pa,listing,ویہہ من توں گھٹ دا آرڈر نئیں لینا,minOrderKg=800
+pa142,pa,listing,پنجاہ من توں گھٹ دا آرڈر نئیں لینا,minOrderKg=2000
+pa143,pa,listing,خریدار دا سکور گھٹ توں گھٹ تن ہووے,score=3
+pa144,pa,listing,خریدار دا سکور گھٹ توں گھٹ چار ہووے,score=4
+pa145,pa,command,منڈی کھولو,action=marketplace
+pa146,pa,command,منڈی کھول دیو,action=marketplace
+pa147,pa,command,مینوں منڈی لے چلو,action=marketplace
+pa148,pa,command,بازار وکھاؤ,action=marketplace
+pa149,pa,command,مینوں کنک ویچنی اے,action=marketplace
+pa150,pa,command,خریدار ویکھنے نیں,action=marketplace
+pa151,pa,command,مٹی دی جانچ کرنی اے,action=soil
+pa152,pa,command,زمین ٹیسٹ کرو,action=soil
+pa153,pa,command,میری مٹی کیسی اے,action=soil
+pa154,pa,command,فصل نوں بیماری لگ گئی اے,action=disease
+pa155,pa,command,پتیاں تے داغ پے گئے نیں,action=disease
+pa156,pa,command,کنک نوں کنگی لگ گئی اے,action=disease
+pa157,pa,command,کپاہ تے سنڈی آ گئی اے,action=disease
+pa158,pa,command,میریاں فصلاں وکھاؤ,action=crop
+pa159,pa,command,میرا پروفائل کھولو,action=profile
+pa160,pa,command,ہوم تے چلو,action=home
+pa161,pa,command,مینوں مدد چاہیدی اے,action=aiHelp
+pa162,pa,command,اک سوال پچھنا اے,action=aiHelp
+pa163,pa,command,سلام,action=none
+pa164,pa,command,میرا ناں اکرم اے,action=none
+pa165,pa,command,کنک دا ریٹ کی اے,action=insights;crop=wheat
+pa166,pa,command,اج کنک دا بھاء دسو,action=insights;crop=wheat
+pa167,pa,command,چول دا ریٹ کی اے,action=insights;crop=rice
+pa168,pa,command,اج چول دا بھاء دسو,action=insights;crop=rice
+pa169,pa,command,مکئی دا ریٹ کی اے,action=insights;crop=maize
+pa170,pa,command,اج مکئی دا بھاء دسو,action=insights;crop=maize
+pa171,pa,command,کپاہ دا ریٹ کی اے,action=insights;crop=cotton
+pa172,pa,command,اج کپاہ دا بھاء دسو,action=insights;crop=cotton
+pa173,pa,command,آلو دا ریٹ کی اے,action=insights;crop=potato
+pa174,pa,command,اج آلو دا بھاء دسو,action=insights;crop=potato
+pa175,pa,command,پیاز دا ریٹ کی اے,action=insights;crop=onion
+pa176,pa,command,اج پیاز دا بھاء دسو,action=insights;crop=onion
+pa177,pa,command,ٹماٹر دا ریٹ کی اے,action=insights;crop=tomato
+pa178,pa,command,اج ٹماٹر دا بھاء دسو,action=insights;crop=tomato
+pa179,pa,offer,آفر منظور اے,reply=accept
+pa180,pa,offer,ٹھیک اے، منظور,reply=accept
+pa181,pa,offer,ہاں جی منظور اے,reply=accept
+pa182,pa,offer,ایہہ آفر نہ منو,reply=reject
+pa183,pa,offer,نئیں جی، ایہہ گھٹ اے,reply=reject
+pa184,pa,offer,منظور نئیں,reply=reject
+pa185,pa,offer,آفر رد کر دیو,reply=reject
+pa186,pa,faq,کنک نوں پانی کدوں لانا اے,action=faq;faq=wheat_irrigation
+pa187,pa,faq,کنک نوں پہلا پانی کدوں دینا اے,action=faq;faq=wheat_irrigation
+pa188,pa,faq,کنک دی بوائی کدوں کرئیے,action=faq;faq=wheat_sowing
+pa189,pa,faq,یوریا کنی پانی اے,action=faq;faq=wheat_fertilizer
+pa190,pa,faq,کھاد کدوں پانی اے,action=faq;faq=wheat_fertilizer
+pa191,pa,faq,سست تیلا آ گیا اے کی کرئیے,action=faq;faq=aphids
+pa192,pa,faq,ایس ہفتے مینہ پوے گا,action=faq;faq=weather
+pa193,pa,faq,کل بارش ہووے گی,action=faq;faq=weather
+pa194,pa,free,اپنے لفظاں وچ دسو: تسیں اپنی کنک کنج ویچنی چاہندے او؟ کنی، کس ریٹ تے، کدوں تک؟,
+pa195,pa,free,اپنے لفظاں وچ دسو: ایس واری تہاڈی فصل کیسی رہی؟,
+pa196,pa,free,اپنے لفظاں وچ دسو: فصل نوں کیہڑی بیماری لگی سی تے تسیں کی کیتا؟,
+pa197,pa,free,اپنے لفظاں وچ دسو: منڈی وچ ریٹ دا کی حال اے؟,
+pa198,pa,free,اپنے لفظاں وچ دسو: خریدار نے گھٹ ریٹ دتا تے تسیں اوہنوں کی آکھو گے؟,
+pa199,pa,free,اپنے لفظاں وچ دسو: کھاد تے پانی دا کی حساب رکھدے او؟,
+pa200,pa,free,ایپ نوں آکھو کہ تہاڈے لئی کیہڑی سکرین کھولے، جیویں تسیں عام بولدے او,
+pa201,pa,free,اپنے لفظاں وچ دسو: اپنی زمین تے مٹی بارے کجھ دسو,

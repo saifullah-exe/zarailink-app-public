@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/BidsPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/HomePage.dart';
@@ -24,7 +25,7 @@ class MainState extends State<MainPageBuyer> {
     ProfilePage(),
   ];
 
-  static const _titles = ['Home', 'Market', 'Negotiate', 'My Bids', 'Profile'];
+  static const _titles = ['nav_home', 'nav_market', 'nav_negotiate', 'nav_my_bids', 'nav_profile'];
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +36,7 @@ class MainState extends State<MainPageBuyer> {
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
-          _titles[_currentIndex],
+          context.tr(_titles[_currentIndex]),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -69,31 +70,31 @@ class MainState extends State<MainPageBuyer> {
           ),
           unselectedLabelStyle: const TextStyle(fontSize: 11),
           onTap: (index) => setState(() => _currentIndex = index),
-          items: const [
+          items: [
             BottomNavigationBarItem(
               icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home_rounded),
-              label: 'Home',
+              label: context.tr('nav_home'),
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.storefront_outlined),
               activeIcon: Icon(Icons.storefront_rounded),
-              label: 'Market',
+              label: context.tr('nav_market'),
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.forum_outlined),
               activeIcon: Icon(Icons.forum_rounded),
-              label: 'Negotiate',
+              label: context.tr('nav_negotiate'),
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.gavel_outlined),
               activeIcon: Icon(Icons.gavel_rounded),
-              label: 'Bids',
+              label: context.tr('nav_bids'),
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.person_outline_rounded),
               activeIcon: Icon(Icons.person_rounded),
-              label: 'Profile',
+              label: context.tr('nav_profile'),
             ),
           ],
         ),

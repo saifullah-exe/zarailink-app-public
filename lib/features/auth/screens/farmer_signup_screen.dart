@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,7 +131,7 @@ class _FarmerSignupScreenState extends ConsumerState<FarmerSignupScreen>
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
-                          'Create Farmer Account',
+                          context.tr('create_farmer_account'),
                           style: GoogleFonts.inter(
                             fontSize: 26.sp,
                             fontWeight: FontWeight.w700,
@@ -143,7 +144,7 @@ class _FarmerSignupScreenState extends ConsumerState<FarmerSignupScreen>
                         SizedBox(height: 10.h),
 
                         Text(
-                          'Join ZaraiLink to sell your produce directly and manage your farm.',
+                          context.tr('farmer_signup_sub'),
                           style: GoogleFonts.inter(
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w400,
@@ -158,7 +159,7 @@ class _FarmerSignupScreenState extends ConsumerState<FarmerSignupScreen>
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Phone Number',
+                            context.tr('phone_number'),
                             style: GoogleFonts.inter(
                               fontSize: 14.sp,
                               fontWeight: FontWeight.w600,
@@ -180,7 +181,7 @@ class _FarmerSignupScreenState extends ConsumerState<FarmerSignupScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Already have an account? ',
+                              context.tr('have_account'),
                               style: GoogleFonts.inter(
                                 fontSize: 13.sp,
                                 color: AppColors.textSecondary,
@@ -194,7 +195,7 @@ class _FarmerSignupScreenState extends ConsumerState<FarmerSignupScreen>
                                 ),
                               ),
                               child: Text(
-                                'Login',
+                                context.tr('login'),
                                 style: GoogleFonts.inter(
                                   fontSize: 13.sp,
                                   fontWeight: FontWeight.w700,
@@ -253,7 +254,7 @@ class _TopBar extends StatelessWidget {
                     size: 20.sp, color: AppColors.textPrimary),
                 SizedBox(width: 6.w),
                 Text(
-                  'Back',
+                  context.tr('back'),
                   style: GoogleFonts.inter(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w500,
@@ -441,7 +442,7 @@ class _BottomCta extends StatelessWidget {
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('Send OTP',
+                          Text(context.tr('send_otp'),
                               style: GoogleFonts.inter(
                                   fontSize: 15.sp,
                                   fontWeight: FontWeight.w600,
@@ -466,9 +467,9 @@ class _BottomCta extends StatelessWidget {
                   color: AppColors.textSecondary,
                   height: 1.5),
               children: [
-                const TextSpan(text: 'By continuing, you agree to our '),
+                TextSpan(text: context.tr('terms_prefix')),
                 TextSpan(
-                  text: 'Terms & Conditions',
+                  text: context.tr('terms_conditions'),
                   style: GoogleFonts.inter(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,

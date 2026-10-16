@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,7 +129,7 @@ class _FarmerLoginScreenState extends ConsumerState<FarmerLoginScreen>
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Text(
-                          'Farmer Login',
+                          context.tr('farmer_login'),
                           style: GoogleFonts.inter(
                             fontSize: 28.sp,
                             fontWeight: FontWeight.w700,
@@ -141,7 +142,7 @@ class _FarmerLoginScreenState extends ConsumerState<FarmerLoginScreen>
                         SizedBox(height: 10.h),
 
                         Text(
-                          'Enter your registered phone number to log in.',
+                          context.tr('farmer_login_sub'),
                           style: GoogleFonts.inter(
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w400,
@@ -156,7 +157,7 @@ class _FarmerLoginScreenState extends ConsumerState<FarmerLoginScreen>
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Phone Number',
+                            context.tr('phone_number'),
                             style: GoogleFonts.inter(
                               fontSize: 14.sp,
                               fontWeight: FontWeight.w600,
@@ -192,7 +193,7 @@ class _FarmerLoginScreenState extends ConsumerState<FarmerLoginScreen>
                                 ),
                               ),
                               child: Text(
-                                'Sign Up',
+                                context.tr('sign_up'),
                                 style: GoogleFonts.inter(
                                   fontSize: 13.sp,
                                   fontWeight: FontWeight.w700,
@@ -251,7 +252,7 @@ class _TopBar extends StatelessWidget {
                     size: 20.sp, color: AppColors.textPrimary),
                 SizedBox(width: 6.w),
                 Text(
-                  'Back',
+                  context.tr('back'),
                   style: GoogleFonts.inter(
                     fontSize: 14.sp,
                     fontWeight: FontWeight.w500,
@@ -439,7 +440,7 @@ class _BottomCta extends StatelessWidget {
                     : Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('Send OTP',
+                          Text(context.tr('send_otp'),
                               style: GoogleFonts.inter(
                                   fontSize: 15.sp,
                                   fontWeight: FontWeight.w600,
@@ -464,9 +465,9 @@ class _BottomCta extends StatelessWidget {
                   color: AppColors.textSecondary,
                   height: 1.5),
               children: [
-                const TextSpan(text: 'By continuing, you agree to our '),
+                TextSpan(text: context.tr('terms_prefix')),
                 TextSpan(
-                  text: 'Terms & Conditions',
+                  text: context.tr('terms_conditions'),
                   style: GoogleFonts.inter(
                     fontSize: 12.sp,
                     fontWeight: FontWeight.w600,

@@ -1,8 +1,10 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
+import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 import 'package:zarailink_app/features/auth/screens/role_selection_screen.dart';
 
 // ============================================================
@@ -23,7 +25,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   late Animation<double> _fadeIn;
   late Animation<Offset> _slideUp;
 
-  String _lang = 'en';
+  String _lang = 'ur';
 
   @override
   void initState() {
@@ -56,8 +58,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     super.dispose();
   }
 
-  void _toggleLanguage() =>
-      setState(() => _lang = _lang == 'en' ? 'ur' : 'en');
+  void _toggleLanguage() {
+    final next = toggleAppLanguage(context);
+    setState(() => _lang = next);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -325,7 +329,7 @@ class _GetStartedButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              'Get Started',
+              context.tr('get_started'),
               style: GoogleFonts.inter(
                 fontSize: 15.sp,
                 fontWeight: FontWeight.w600,
@@ -359,7 +363,7 @@ class _AlreadyHaveAccountButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+          MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primaryDark,
@@ -372,7 +376,7 @@ class _AlreadyHaveAccountButton extends StatelessWidget {
           elevation: 0,
         ),
         child: Text(
-          'I Already Have an Account',
+          context.tr('have_account_btn'),
           style: GoogleFonts.inter(
             fontSize: 15.sp,
             fontWeight: FontWeight.w600,

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZaraiLink voice test</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #fafaf7; color: #1d1d1b; }
+  h1 { font-size: 20px; } h2 { font-size: 16px; margin-top: 28px; }
+  button { font-size: 16px; padding: 10px 18px; border: 0; border-radius: 8px; background: #2f6b3a; color: #fff; cursor: pointer; }
+  button.rec { background: #b3261e; } button:disabled { opacity: .5; }
+  .out { direction: rtl; font-size: 22px; min-height: 36px; margin: 12px 0; padding: 10px; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
+  .meta { color: #666; font-size: 13px; }
+  textarea { width: 100%; box-sizing: border-box; direction: rtl; font-size: 18px; padding: 8px; }
+  ol { direction: rtl; font-size: 18px; line-height: 1.8; }
+</style>
+</head>
+<body>
+<h1>ZaraiLink voice test</h1>
+
+<h2>1. Speech to text</h2>
+<p>Press the button, say a command, press again to stop (it stops by itself after 8 seconds).</p>
+<button id="rec">🎤 Record</button>
+<label class="meta"><input type="checkbox" id="prompt" checked> farm-word hint</label>
+<div class="out" id="text"></div>
+<div class="meta" id="meta"></div>
+
+<p class="meta">Things to try:</p>
+<ol>
+  <li>منڈی کھولو</li>
+  <li>آج گندم کا ریٹ کیا ہے</li>
+  <li>گندم کو پیلی کنگی لگ گئی ہے</li>
+  <li>کم از کم قیمت تین ہزار روپے فی من، پچاس من گندم</li>
+  <li>مینوں بازار ویکھݨا اے (Punjabi)</li>
+</ol>
+
+<h2>2. Text to speech (Urdu)</h2>
+<textarea id="say" rows="2">آپ کی کم از کم قیمت تین ہزار روپے فی من ہے۔</textarea>
+<p>
+  <select id="engine">
+    <option value="edge|ur-PK-AsadNeural">Microsoft Edge – Asad (male, online)</option>
+    <option value="edge|ur-PK-UzmaNeural">Microsoft Edge – Uzma (female, online)</option>
+    <option value="parler|">Indic Parler-TTS (local, slow on CPU)</option>
+    <option value="mms|">Meta MMS (local, fast, robotic)</option>
+  </select>
+  <button id="speak">🔊 Speak</button> <span class="meta" id="tmeta"></span>
+</p>
+<audio id="audio" controls></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+let rec, chunks = [], timer;
+
+$('rec').onclick = async () => {
+  if (rec && rec.state === 'recording') return rec.stop();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { $('meta').textContent = 'Microphone blocked: ' + e.message; return; }
+  chunks = [];
+  rec = new MediaRecorder(stream);
+  rec.ondataavailable = e => chunks.push(e.data);
+  rec.onstop = async () => {
+    clearTimeout(timer);
+    stream.getTracks().forEach(t => t.stop());
+    $('rec').textContent = '🎤 Record'; $('rec').className = ''; $('rec').disabled = true;
+    $('meta').textContent = 'Transcribing…';
+    const fd = new FormData();
+    fd.append('audio', new Blob(chunks, { type: rec.mimeType }), 'clip.webm');
+    fd.append('prompt', $('prompt').checked);
+    const t0 = performance.now();
+    try {
+      const r = await fetch('/api/v1/voice/stt', { method: 'POST', body: fd });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.detail || r.status);
+      $('text').textContent = j.text || '(nothing heard)';
+      $('meta').textContent = `audio ${j.duration_s}s · model ${j.elapsed_s}s · total ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+    } catch (e) { $('meta').textContent = 'Error: ' + e.message; }
+    $('rec').disabled = false;
+  };
+  rec.start();
+  $('rec').textContent = '⏹ Stop'; $('rec').className = 'rec';
+  timer = setTimeout(() => rec.state === 'recording' && rec.stop(), 8000);
+};
+
+$('speak').onclick = async () => {
+  $('speak').disabled = true; $('tmeta').textContent = 'Generating…';
+  const t0 = performance.now();
+  const [engine, voice] = $('engine').value.split('|');
+  try {
+    const r = await fetch('/api/v1/voice/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: $('say').value, engine, voice: voice || undefined }) });
+    if (!r.ok) throw new Error((await r.json()).detail || r.status);
+    $('audio').src = URL.createObjectURL(await r.blob());
+    $('audio').play();
+    $('tmeta').textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
+  } catch (e) { $('tmeta').textContent = 'Error: ' + e.message; }
+  $('speak').disabled = false;
+};
+</script>
+</body>
+</html>

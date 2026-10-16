@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/voice/mandate_parser.dart';
+import '../../../core/voice/voice_mic_button.dart';
+import '../../../core/voice/voice_service.dart';
 import '../services/listing_services.dart';
 
 
@@ -107,6 +112,10 @@ class ListingState extends ConsumerState<Listingdetails> {
   bool _autoAcceptEnabled = true;
   bool _splitOrderAllowed = false;
 
+  // Only set by voice fill; no form fields for these yet
+  double? _minBuyerScore;
+  double? _minPartitionMaund;
+
   List<File?> images = [null, null, null, null, null];
   final ImagePicker _picker = ImagePicker();
 
@@ -166,12 +175,14 @@ class ListingState extends ConsumerState<Listingdetails> {
           children: [
             _numberBadge(number),
             SizedBox(width: 10.w),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w700,
-                color: _darkGreen,
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 18.sp,
+                  fontWeight: FontWeight.w700,
+                  color: _darkGreen,
+                ),
               ),
             ),
           ],
@@ -227,7 +238,7 @@ class ListingState extends ConsumerState<Listingdetails> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Create Listing',
+          context.tr('create_listing'),
           style: TextStyle(
             fontSize: 17.sp,
             fontWeight: FontWeight.w600,
@@ -240,7 +251,7 @@ class ListingState extends ConsumerState<Listingdetails> {
           TextButton(
             onPressed: isSubmitting ? null : _saveDraft,
             child: Text(
-              'Draft',
+              context.tr('draft'),
               style: TextStyle(
                 fontSize: 15.sp,
                 color: AppColors.orangeAccent,
@@ -258,6 +269,7 @@ class ListingState extends ConsumerState<Listingdetails> {
               padding: EdgeInsets.all(16.w),
               child: Column(
                 children: [
+                  _buildVoiceFill(),
                   _buildProductDetails(),
                   _buildQuantityPricing(),
                   _buildQualityGrade(),
@@ -292,7 +304,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'Post Listing',
+                            context.tr('post_listing'),
                             style: TextStyle(
                               fontSize: 16.sp,
                               fontWeight: FontWeight.w600,
@@ -318,20 +330,21 @@ class ListingState extends ConsumerState<Listingdetails> {
   // ── Section 1: Product Details ────────────────────────────────────────
   Widget _buildProductDetails() => _sectionCard(
     number: '1',
-    title: 'Product Details',
+    title: context.tr('product_details'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel('Category'),
+        _fieldLabel(context.tr('category')),
         DropdownButtonFormField<String>(
+          isExpanded: true,
           value: selectedCategoryValue,
-          decoration: _inputDeco(hint: 'Select a category'),
+          decoration: _inputDeco(hint: context.tr('select_category')),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           items: categories
               .map(
                 (c) => DropdownMenuItem(
                   value: c['value'],
-                  child: Text(c['label']!),
+                  child: Text(context.trValue(c['label']!)),
                 ),
               )
               .toList(),
@@ -360,15 +373,17 @@ class ListingState extends ConsumerState<Listingdetails> {
               children: [
                 Icon(Icons.info_outline, size: 16.sp, color: _label),
                 SizedBox(width: 8.w),
-                Text(
-                  'Select a category to see crop options',
-                  style: TextStyle(fontSize: 13.sp, color: _label),
+                Expanded(
+                  child: Text(
+                    context.tr('select_category_first'),
+                    style: TextStyle(fontSize: 13.sp, color: _label),
+                  ),
                 ),
               ],
             ),
           )
         else ...[
-          _fieldLabel('Select Crop'),
+          _fieldLabel(context.tr('select_crop')),
           SizedBox(
             height: 90.h,
             child: ListView.separated(
@@ -425,7 +440,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                           ),
                         SizedBox(height: 6.h),
                         Text(
-                          crop['label'] as String,
+                          context.trValue(crop['label'] as String),
                           style: TextStyle(
                             fontSize: 11.sp,
                             fontWeight: FontWeight.w500,
@@ -447,11 +462,11 @@ class ListingState extends ConsumerState<Listingdetails> {
   // ── Section 2: Quantity & Pricing ─────────────────────────────────────
   Widget _buildQuantityPricing() => _sectionCard(
     number: '2',
-    title: 'Quantity & Pricing',
+    title: context.tr('qty_pricing'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel('Available Quantity'),
+        _fieldLabel(context.tr('available_qty')),
         Row(
           children: [
             Expanded(
@@ -477,7 +492,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                       .map(
                         (u) => DropdownMenuItem(
                           value: u,
-                          child: Text(u, style: TextStyle(fontSize: 14.sp)),
+                          child: Text(context.trValue(u), style: TextStyle(fontSize: 14.sp)),
                         ),
                       )
                       .toList(),
@@ -490,7 +505,7 @@ class ListingState extends ConsumerState<Listingdetails> {
         ),
         SizedBox(height: 14.h),
 
-        _fieldLabel('Asking Price (per maund)'),
+        _fieldLabel(context.tr('asking_price')),
         TextField(
           controller: pricepu,
           keyboardType: TextInputType.number,
@@ -498,7 +513,7 @@ class ListingState extends ConsumerState<Listingdetails> {
             prefixIcon: Padding(
               padding: EdgeInsets.only(left: 14.w, right: 8.w),
               child: Text(
-                'Rs',
+                context.tr('rs'),
                 style: TextStyle(
                   fontSize: 14.sp,
                   color: AppColors.matBlack87,
@@ -530,7 +545,7 @@ class ListingState extends ConsumerState<Listingdetails> {
   // ── Section 3: Quality Grade ──────────────────────────────────────────
   Widget _buildQualityGrade() => _sectionCard(
     number: '3',
-    title: 'Quality Grade',
+    title: context.tr('quality_grade'),
     child: Row(
       children: List.generate(qualityGrades.length, (i) {
         final grade = qualityGrades[i];
@@ -574,7 +589,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                   ),
                   SizedBox(height: 6.h),
                   Text(
-                    grade['label'] as String,
+                    context.trValue(grade['label'] as String),
                     style: TextStyle(
                       fontSize: 13.sp,
                       fontWeight: FontWeight.w700,
@@ -583,7 +598,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                   ),
                   SizedBox(height: 3.h),
                   Text(
-                    grade['desc'] as String,
+                    context.trValue(grade['desc'] as String),
                     style: TextStyle(
                       fontSize: 11.sp,
                       color: _label,
@@ -602,7 +617,7 @@ class ListingState extends ConsumerState<Listingdetails> {
   // ── Section 4: Photos ─────────────────────────────────────────────────
   Widget _buildPhotos() => _sectionCard(
     number: '4',
-    title: 'Photos',
+    title: context.tr('photos'),
     child: Column(
       children: [
         GestureDetector(
@@ -642,7 +657,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                       ),
                       SizedBox(height: 10.h),
                       Text(
-                        'Upload Crop Photo',
+                        context.tr('upload_crop_photo'),
                         style: TextStyle(
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w600,
@@ -651,7 +666,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                       ),
                       SizedBox(height: 4.h),
                       Text(
-                        'Good photos increase chances of a quick sale.',
+                        context.tr('photo_tip'),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12.sp, color: _label),
                       ),
@@ -694,26 +709,26 @@ class ListingState extends ConsumerState<Listingdetails> {
   // ── Section 5: Location & Expiry ──────────────────────────────────────
   Widget _buildLocationExpiry() => _sectionCard(
     number: '5',
-    title: 'Location & Expiry',
+    title: context.tr('location_expiry'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel('Province'),
+        _fieldLabel(context.tr('province')),
         DropdownButtonFormField<String>(
           value: selectedProvince,
-          decoration: _inputDeco(hint: 'Select province'),
+          decoration: _inputDeco(hint: context.tr('select_province_s')),
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           items: provinces
-              .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+              .map((p) => DropdownMenuItem(value: p, child: Text(context.trValue(p))))
               .toList(),
           onChanged: (v) => setState(() => selectedProvince = v!),
         ),
         SizedBox(height: 14.h),
 
-        _fieldLabel('City / District'),
+        _fieldLabel(context.tr('city_district')),
         TextField(
           controller: location,
-          decoration: _inputDeco(hint: 'e.g. Islamabad').copyWith(
+          decoration: _inputDeco(hint: context.tr('city_hint')).copyWith(
             prefixIcon: Icon(
               Icons.location_on_outlined,
               color: _label,
@@ -723,7 +738,7 @@ class ListingState extends ConsumerState<Listingdetails> {
         ),
         SizedBox(height: 14.h),
 
-        _fieldLabel('Expected Harvest / Listing Deadline'),
+        _fieldLabel(context.tr('harvest_deadline')),
         TextField(
           controller: dateController,
           readOnly: true,
@@ -747,9 +762,88 @@ class ListingState extends ConsumerState<Listingdetails> {
   );
 
   // ── Section 6: Negotiation Mode ────────────────────────────────────
+  // ── Voice fill (SDS Module 12): farmer speaks the listing terms ─────
+  static const _voiceCrops = {
+    'wheat': 'Wheat', 'maize': 'Maize', 'rice': 'Rice',
+    'potato': 'Potato', 'tomato': 'Tomato', 'onion': 'Onion',
+  };
+
+  static String _fmt(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
+  Widget _buildVoiceFill() => Container(
+    margin: EdgeInsets.only(bottom: 16.h),
+    padding: EdgeInsets.all(14.w),
+    decoration: BoxDecoration(
+      color: AppColors.mintCream,
+      borderRadius: BorderRadius.circular(12.r),
+      border: Border.all(color: AppColors.lightMint),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.tr('voice_fill_hint'),
+          style: TextStyle(fontSize: 13.sp, color: _darkGreen, height: 1.6),
+        ),
+        SizedBox(height: 10.h),
+        VoiceMicButton(label: context.tr('voice_fill'), onTranscript: _applyVoice),
+      ],
+    ),
+  );
+
+  Future<void> _applyVoice(String transcript) async {
+    final voice = ref.read(voiceServiceProvider);
+    final d = parseMandate(transcript);
+    if (d.isEmpty) {
+      _showSnack('${context.tr('not_understood')}: $transcript');
+      unawaited(speakAloud(voice, context.tr('say_again')));
+      return;
+    }
+    setState(() {
+      final label = _voiceCrops[d.crop];
+      for (final e in _cropsByCategory.entries) {
+        final i = e.value.indexWhere((c) => c['label'] == label);
+        if (i >= 0) {
+          selectedCategoryValue = e.key;
+          selectedCropIdx = i;
+          selectedCrop = label!;
+        }
+      }
+      if (d.quantityKg != null) {
+        selectedUnit = 'Maund';
+        quantity.text = _fmt(d.quantityKg! / 40);
+      }
+      // Form prices are per maund; the parser keeps the unit that was spoken
+      if (d.preferredPrice != null) pricepu.text = _fmt(d.perMaund(d.preferredPrice)!);
+      if (d.reservationPrice != null) {
+        reservationPrice.text = _fmt(d.perMaund(d.reservationPrice)!);
+        _zaraiAgentEnabled = true;
+      }
+      if (d.minOrderKg != null) {
+        _splitOrderAllowed = true;
+        _minPartitionMaund = d.minOrderKg! / 40;
+      }
+      if (d.minBuyerScore != null) {
+        _minBuyerScore = d.minBuyerScore;
+        _zaraiAgentEnabled = true;
+      }
+      if (d.deadlineDays != null) {
+        final t = DateTime.now().add(Duration(days: d.deadlineDays!));
+        dateController.text = '${t.day}/${t.month}/${t.year}';
+      }
+    });
+    final summary = mandateSummaryUrdu(d);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(summary, textDirection: TextDirection.rtl),
+      duration: const Duration(seconds: 6),
+    ));
+    unawaited(speakAloud(voice, '$summary ${context.tr('check_and_post')}'));
+  }
+
   Widget _buildMandateSettings() => _sectionCard(
     number: '6',
-    title: 'Negotiation Mode',
+    title: context.tr('negotiation_mode'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -758,8 +852,8 @@ class ListingState extends ConsumerState<Listingdetails> {
           children: [
             Expanded(
               child: _ModeCard(
-                title: 'Manual',
-                subtitle: 'You review and respond to every bid yourself.',
+                title: context.tr('manual'),
+                subtitle: context.tr('manual_desc'),
                 icon: Icons.person_outline_rounded,
                 selected: !_zaraiAgentEnabled,
                 onTap: () => setState(() => _zaraiAgentEnabled = false),
@@ -769,7 +863,7 @@ class ListingState extends ConsumerState<Listingdetails> {
             Expanded(
               child: _ModeCard(
                 title: 'ZaraiAgent',
-                subtitle: 'AI agent negotiates automatically on your behalf.',
+                subtitle: context.tr('agent_desc'),
                 icon: Icons.smart_toy_rounded,
                 selected: _zaraiAgentEnabled,
                 onTap: () => setState(() => _zaraiAgentEnabled = true),
@@ -796,9 +890,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                 SizedBox(width: 8.w),
                 Expanded(
                   child: Text(
-                    'ZaraiAgent negotiates on your behalf. Set the minimum '
-                    'price you will accept — bids below it are auto-rejected. '
-                    'Bids at or above your asking price are auto-accepted.',
+                    context.tr('agent_info'),
                     style: TextStyle(
                       fontSize: 12.sp,
                       color: _darkGreen,
@@ -812,7 +904,7 @@ class ListingState extends ConsumerState<Listingdetails> {
           SizedBox(height: 16.h),
 
           // Minimum (reservation) price
-          _fieldLabel('Minimum Acceptable Price (per maund)'),
+          _fieldLabel(context.tr('min_price_label')),
           TextField(
             controller: reservationPrice,
             keyboardType: TextInputType.number,
@@ -820,7 +912,7 @@ class ListingState extends ConsumerState<Listingdetails> {
               prefixIcon: Padding(
                 padding: EdgeInsets.only(left: 14.w, right: 8.w),
                 child: Text(
-                  'Rs',
+                  context.tr('rs'),
                   style: TextStyle(
                     fontSize: 14.sp,
                     color: AppColors.matBlack87,
@@ -832,7 +924,7 @@ class ListingState extends ConsumerState<Listingdetails> {
                 minWidth: 0,
                 minHeight: 0,
               ),
-              helperText: 'Must be ≤ asking price. Bids below this are rejected.',
+              helperText: context.tr('min_price_help'),
               helperStyle: TextStyle(fontSize: 11.sp, color: _label),
             ),
           ),
@@ -840,8 +932,8 @@ class ListingState extends ConsumerState<Listingdetails> {
 
           // Auto-accept toggle
           _toggleRow(
-            label: 'Auto-accept at asking price',
-            subtitle: 'ZaraiAgent instantly accepts bids ≥ your asking price.',
+            label: context.tr('auto_accept'),
+            subtitle: context.tr('auto_accept_desc'),
             value: _autoAcceptEnabled,
             onChanged: (v) => setState(() => _autoAcceptEnabled = v),
           ),
@@ -849,8 +941,8 @@ class ListingState extends ConsumerState<Listingdetails> {
 
           // Split order toggle
           _toggleRow(
-            label: 'Allow split orders',
-            subtitle: 'Buyers can purchase part of the total quantity.',
+            label: context.tr('split_orders'),
+            subtitle: context.tr('split_orders_desc'),
             value: _splitOrderAllowed,
             onChanged: (v) => setState(() => _splitOrderAllowed = v),
           ),
@@ -858,8 +950,8 @@ class ListingState extends ConsumerState<Listingdetails> {
           SizedBox(height: 12.h),
           // Split order toggle is also relevant for manual mode
           _toggleRow(
-            label: 'Allow split orders',
-            subtitle: 'Buyers can purchase part of the total quantity.',
+            label: context.tr('split_orders'),
+            subtitle: context.tr('split_orders_desc'),
             value: _splitOrderAllowed,
             onChanged: (v) => setState(() => _splitOrderAllowed = v),
           ),
@@ -922,18 +1014,18 @@ class ListingState extends ConsumerState<Listingdetails> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Select Image Source',
+              context.tr('image_source'),
               style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold),
             ),
             SizedBox(height: 20.h),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _sourceOption('Camera', Icons.camera_alt, () {
+                _sourceOption(context.tr('camera'), Icons.camera_alt, () {
                   Navigator.pop(context);
                   _pickImage(index, ImageSource.camera);
                 }),
-                _sourceOption('Gallery', Icons.photo_library, () {
+                _sourceOption(context.tr('gallery'), Icons.photo_library, () {
                   Navigator.pop(context);
                   _pickImage(index, ImageSource.gallery);
                 }),
@@ -988,27 +1080,27 @@ class ListingState extends ConsumerState<Listingdetails> {
   // ─────────────────────────────────────────────────────────────────────
   bool _validateBasicFields() {
     if (selectedCategoryValue == null) {
-      _showSnack('Please select a category');
+      _showSnack(context.tr('err_category'));
       return false;
     }
     if (selectedCrop.isEmpty) {
-      _showSnack('Please select a crop');
+      _showSnack(context.tr('err_crop'));
       return false;
     }
     if (quantity.text.trim().isEmpty) {
-      _showSnack('Please enter a quantity');
+      _showSnack(context.tr('err_qty'));
       return false;
     }
     if (pricepu.text.trim().isEmpty) {
-      _showSnack('Please enter a price');
+      _showSnack(context.tr('err_price'));
       return false;
     }
     if (location.text.trim().isEmpty) {
-      _showSnack('Please enter a city');
+      _showSnack(context.tr('err_city'));
       return false;
     }
     if (dateController.text.trim().isEmpty) {
-      _showSnack('Please select a harvest / deadline date');
+      _showSnack(context.tr('err_date'));
       return false;
     }
     return true;
@@ -1019,17 +1111,17 @@ class ListingState extends ConsumerState<Listingdetails> {
     if (!_zaraiAgentEnabled) return true;
 
     if (reservationPrice.text.trim().isEmpty) {
-      _showSnack('Please enter a minimum acceptable price');
+      _showSnack(context.tr('err_min_price'));
       return false;
     }
     final asking = double.tryParse(pricepu.text) ?? 0;
     final reserve = double.tryParse(reservationPrice.text) ?? 0;
     if (reserve <= 0) {
-      _showSnack('Minimum price must be greater than zero');
+      _showSnack(context.tr('err_min_zero'));
       return false;
     }
     if (reserve > asking) {
-      _showSnack('Minimum price cannot exceed the asking price');
+      _showSnack(context.tr('err_min_gt_ask'));
       return false;
     }
     return true;
@@ -1090,10 +1182,10 @@ class ListingState extends ConsumerState<Listingdetails> {
       );
 
       if (!mounted) return;
-      _showSnack('Draft saved ✓');
+      _showSnack(context.tr('draft_saved'));
       Navigator.pop(context);
     } catch (e) {
-      _showSnack('Error: $e');
+      _showSnack('${context.tr('error')}: $e');
     } finally {
       if (mounted) ref.read(isSubmittingProvider.notifier).state = false;
     }
@@ -1111,7 +1203,8 @@ class ListingState extends ConsumerState<Listingdetails> {
         cropType: selectedCrop,
         category: selectedCategoryValue!,
         quantityMaund: _quantityInMaunds(),
-        minPartitionSizeMaund: _splitOrderAllowed ? 1.0 : _quantityInMaunds(),
+        minPartitionSizeMaund:
+            _splitOrderAllowed ? (_minPartitionMaund ?? 1.0) : _quantityInMaunds(),
         unitPricePkr: double.parse(pricepu.text),
         qualityGrade: qualityGrades[selectedGrade]['label'] as String,
         expectedHarvestDt: _toApiDate(dateController.text),
@@ -1129,6 +1222,7 @@ class ListingState extends ConsumerState<Listingdetails> {
           deadline: _toDeadlineDateTime(dateController.text),
           autoAcceptEnabled: _autoAcceptEnabled,
           splitOrderAllowed: _splitOrderAllowed,
+          minBuyerScore: _minBuyerScore,
         );
       }
 
@@ -1136,10 +1230,10 @@ class ListingState extends ConsumerState<Listingdetails> {
       await ListingService.activateListing(listing.id);
 
       if (!mounted) return;
-      _showSnack('Listing published! ✓');
+      _showSnack(context.tr('listing_published'));
       Navigator.pop(context);
     } catch (e) {
-      _showSnack('Error: $e');
+      _showSnack('${context.tr('error')}: $e');
     } finally {
       if (mounted) ref.read(isSubmittingProvider.notifier).state = false;
     }

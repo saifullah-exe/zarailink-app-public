@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -41,19 +42,18 @@ class ProductState extends ConsumerState<Productdetails> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('Reject Bid'),
+        title: Text(context.tr('reject_bid')),
         content: Text(
-          'Reject the bid of Rs. ${_fmt(bid.buyerOfferPrice)} '
-              'from ${bid.buyerName}?',
+          context.tr('reject_bid_q', {'price': _fmt(bid.buyerOfferPrice), 'name': bid.buyerName}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Reject',
+            child: Text(context.tr('reject'),
                 style: TextStyle(color: Colors.red)),
           ),
         ],
@@ -68,10 +68,10 @@ class ProductState extends ConsumerState<Productdetails> {
       } else {
         await ListingService.respondToBid(bidId: bid.id, action: 'reject');
       }
-      _showSnack('Bid rejected.');
+      _showSnack(context.tr('bid_rejected'));
       _refresh();
     } catch (e) {
-      _showSnack('Error: $e');
+      _showSnack('${context.tr('error')}: $e');
     }
   }
 
@@ -94,9 +94,9 @@ class ProductState extends ConsumerState<Productdetails> {
   Widget build(BuildContext context) {
     final listing = widget.listing;
     final priceLabel =
-        'Rs. ${_fmt(listing.unitPricePkr)} / maund';
+        context.tr('price_per_maund', {'price': _fmt(listing.unitPricePkr)});
     final agentLabel =
-    listing.zaraiAgentActive ? 'ZaraiAgent Mode' : 'Manual Mode';
+    context.tr(listing.zaraiAgentActive ? 'mode_agent' : 'mode_manual');
     final agentColor =
     listing.zaraiAgentActive ? AppColors.matDeeppurple : AppColors.matGreen;
 
@@ -110,7 +110,7 @@ class ProductState extends ConsumerState<Productdetails> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Product Details',
+          context.tr('product_details'),
           style: TextStyle(
               fontSize: 17.sp,
               fontWeight: FontWeight.w600,
@@ -158,8 +158,8 @@ class ProductState extends ConsumerState<Productdetails> {
                         ]),
                         Text(
                           listing.zaraiAgentActive
-                              ? 'Bids handled automatically'
-                              : 'Review bids manually below',
+                              ? context.tr('bids_auto')
+                              : context.tr('bids_manual'),
                           style: TextStyle(
                               fontSize: 12.sp,
                               color: Colors.grey.shade500),
@@ -239,16 +239,16 @@ class ProductState extends ConsumerState<Productdetails> {
                           Expanded(
                             child: _InfoTile(
                               icon: 'assets/images/weight.png',
-                              label: 'Available Qty',
+                              label: context.tr('available_qty_short'),
                               value:
-                              '${listing.quantityMaund.toStringAsFixed(0)} maunds',
+                              context.tr('qty_maunds', {'qty': listing.quantityMaund.toStringAsFixed(0)}),
                             ),
                           ),
                           SizedBox(width: 10.w),
                           Expanded(
                             child: _InfoTile(
                               icon: 'assets/images/pin.png',
-                              label: 'Location',
+                              label: context.tr('location'),
                               value: listing.pickupLocation ?? '—',
                             ),
                           ),
@@ -267,7 +267,7 @@ class ProductState extends ConsumerState<Productdetails> {
                     final count = bids.length;
                     return Row(children: [
                       Text(
-                        'Bids Received',
+                        context.tr('bids_received'),
                         style: TextStyle(
                             fontSize: 22.sp, fontWeight: FontWeight.w700),
                       ),
@@ -290,11 +290,11 @@ class ProductState extends ConsumerState<Productdetails> {
                     ]);
                   },
                   loading: () => Text(
-                    'Bids Received',
+                    context.tr('bids_received'),
                     style: TextStyle(fontSize: 22.sp, fontWeight: FontWeight.w700),
                   ),
                   error: (_, __) => Text(
-                    'Bids Received',
+                    context.tr('bids_received'),
                     style: TextStyle(fontSize: 22.sp, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -314,13 +314,13 @@ class ProductState extends ConsumerState<Productdetails> {
                             Icon(Icons.gavel_rounded,
                                 size: 48.sp, color: Colors.grey.shade300),
                             SizedBox(height: 10.h),
-                            Text('No bids yet',
+                            Text(context.tr('no_bids'),
                                 style: TextStyle(
                                     fontSize: 16.sp,
                                     fontWeight: FontWeight.w600,
                                     color: Colors.grey.shade400)),
                             SizedBox(height: 4.h),
-                            Text('Bids placed by buyers will appear here.',
+                            Text(context.tr('no_bids_sub'),
                                 style: TextStyle(
                                     fontSize: 13.sp,
                                     color: Colors.grey.shade400)),
@@ -371,7 +371,7 @@ class ProductState extends ConsumerState<Productdetails> {
                         SizedBox(height: 12.h),
                         TextButton(
                             onPressed: _refresh,
-                            child: const Text('Retry')),
+                            child: Text(context.tr('retry'))),
                       ],
                     ),
                   ),
@@ -513,7 +513,7 @@ class _BidCard extends StatelessWidget {
                               SizedBox(width: 4.w),
                               Text(
                                 '${bid.buyerRating.toStringAsFixed(1)} '
-                                    '(${bid.buyerReviewCount} reviews)',
+                                '${context.tr('reviews_count', {'n': '${bid.buyerReviewCount}'})}',
                                 style: TextStyle(
                                     fontSize: 12.sp,
                                     color: AppColors.matGrey600),
@@ -527,7 +527,7 @@ class _BidCard extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('Offered',
+                          Text(context.tr('offered'),
                               style: TextStyle(
                                   fontSize: 11.sp,
                                   color: AppColors.matGrey600)),
@@ -540,7 +540,7 @@ class _BidCard extends StatelessWidget {
                           // Agent counter (if any)
                           if (bid.agentCounterPrice != null) ...[
                             SizedBox(height: 4.h),
-                            Text('Counter',
+                            Text(context.tr('counter'),
                                 style: TextStyle(
                                     fontSize: 11.sp,
                                     color: AppColors.matGrey600)),
@@ -562,7 +562,7 @@ class _BidCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(20.r),
                             ),
                             child: Text(
-                              _statusLabel,
+                              context.trValue(_statusLabel),
                               style: TextStyle(
                                   fontSize: 11.sp,
                                   fontWeight: FontWeight.w600,
@@ -628,7 +628,7 @@ class _BidCard extends StatelessWidget {
                                 BorderRadius.circular(10.r)),
                             elevation: 0,
                           ),
-                          child: const Text('Accept'),
+                          child: Text(context.tr('accept')),
                         ),
                       ),
                       SizedBox(width: 8.w),
@@ -642,7 +642,7 @@ class _BidCard extends StatelessWidget {
                                 borderRadius:
                                 BorderRadius.circular(10.r)),
                           ),
-                          child: const Text('Counter'),
+                          child: Text(context.tr('counter')),
                         ),
                       ),
                       SizedBox(width: 7.w),
@@ -672,7 +672,7 @@ class _BidCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8.r),
                       ),
                       child: Text(
-                        'ZaraiAgent is handling this bid automatically.',
+                        context.tr('agent_handling'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 12.sp,

@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/theme/app_theme.dart';
@@ -98,11 +99,12 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
   void _showSuccess(DealConfirmation deal) {
     showDialog(context: context, barrierDismissible: false,
         builder: (_) => AlertDialog(
-          title: const Text('🎉 Deal Confirmed!'),
-          content: Text('${deal.cropType} — '
-              'Rs. ${deal.agreedPricePkr.toStringAsFixed(0)}/maund × '
-              '${deal.agreedQuantityMaund.toStringAsFixed(0)} maund\n\n'
-              'The farmer will be in touch soon.'),
+          title: Text(context.tr('deal_confirmed_title')),
+          content: Text(context.tr('deal_confirmed_body', {
+            'crop': context.trValue(deal.cropType),
+            'price': deal.agreedPricePkr.toStringAsFixed(0),
+            'qty': deal.agreedQuantityMaund.toStringAsFixed(0),
+          })),
           actions: [TextButton(onPressed: () => Navigator.pop(context),
               child: const Text('OK'))],
         ));
@@ -116,7 +118,7 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(backgroundColor: AppColors.matWhite, elevation: 0,
-          title: Text('Confirm Your Deal', style: TextStyle(
+          title: Text(context.tr('confirm_your_deal'), style: TextStyle(
               fontSize: 17.sp, fontWeight: FontWeight.w700,
               color: _textDark))),
       body: Form(
@@ -133,32 +135,32 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Text('Offer Summary', style: TextStyle(fontSize: 13.sp,
+                  Text(context.tr('offer_summary'), style: TextStyle(fontSize: 13.sp,
                       fontWeight: FontWeight.w700,
                       color: AppColors.forestGreen)),
                   SizedBox(height: 8.h),
-                  _offerRow('Price',
-                      'Rs. ${offer.offeredPricePkr.toStringAsFixed(0)}/maund'),
-                  _offerRow('Quantity',
-                      '${offer.offeredQuantityMaund.toStringAsFixed(0)} maund'),
+                  _offerRow(context.tr('price'),
+                      context.tr('price_per_maund_short', {'price': offer.offeredPricePkr.toStringAsFixed(0)})),
+                  _offerRow(context.tr('quantity'),
+                      context.tr('qty_maund', {'qty': offer.offeredQuantityMaund.toStringAsFixed(0)})),
                   Divider(color: AppColors.lightMint, height: 16.h),
-                  _offerRow('Total', 'Rs. ${total.toStringAsFixed(0)}',
+                  _offerRow(context.tr('total'), context.tr('total_rs', {'total': total.toStringAsFixed(0)}),
                       bold: true),
                 ])),
             SizedBox(height: 20.h),
 
             // ── Pickup address ──
-            _label('Pickup Address *'),
+            _label(context.tr('pickup_address')),
             TextFormField(controller: _addressCtrl,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                    hintText: 'e.g. Mandi Bahauddin grain market, gate 3'),
+                decoration: InputDecoration(
+                    hintText: context.tr('pickup_hint')),
                 validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Pickup address is required' : null),
+                    ? context.tr('pickup_required') : null),
             SizedBox(height: 16.h),
 
             // ── Payment method ──
-            _label('Payment Method *'),
+            _label(context.tr('payment_method')),
             ...(_paymentOptions.map((opt) => RadioListTile<String>(
               value: opt['value'] as String,
               groupValue: _paymentMethod,
@@ -167,7 +169,7 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
                 Icon(opt['icon'] as IconData, size: 18.sp,
                     color: _green),
                 SizedBox(width: 8.w),
-                Text(opt['label'] as String,
+                Text(context.trValue(opt['label'] as String),
                     style: TextStyle(fontSize: 14.sp, color: _textDark)),
               ]),
               activeColor: _green,
@@ -177,16 +179,16 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
             SizedBox(height: 8.h),
 
             // ── Phone ──
-            _label('Your Phone for Coordination *'),
+            _label(context.tr('your_phone')),
             TextFormField(controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(hintText: '+923001234567'),
                 validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Phone is required' : null),
+                    ? context.tr('phone_required') : null),
             SizedBox(height: 16.h),
 
             // ── Pickup date ──
-            _label('Preferred Pickup Date (optional)'),
+            _label(context.tr('pickup_date')),
             GestureDetector(onTap: _pickDate,
                 child: Container(height: 50.h,
                     padding: EdgeInsets.symmetric(horizontal: 14.w),
@@ -197,7 +199,7 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
                       Icon(Icons.calendar_today_outlined, size: 18.sp,
                           color: _textGrey),
                       SizedBox(width: 10.w),
-                      Text(_pickupDate ?? 'Select date',
+                      Text(_pickupDate ?? context.tr('select_date'),
                           style: TextStyle(fontSize: 14.sp,
                               color: _pickupDate != null
                                   ? _textDark : _textGrey)),
@@ -205,10 +207,10 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
             SizedBox(height: 16.h),
 
             // ── Special instructions ──
-            _label('Special Instructions (optional)'),
+            _label(context.tr('special_instructions')),
             TextFormField(controller: _instrCtrl, maxLines: 3, maxLength: 1000,
-                decoration: const InputDecoration(
-                    hintText: 'e.g. Please bag in 50kg sacks')),
+                decoration: InputDecoration(
+                    hintText: context.tr('instructions_hint'))),
             SizedBox(height: 24.h),
 
             // ── Submit ──
@@ -221,7 +223,7 @@ class _ConfirmDealScreenState extends State<ConfirmDealScreen> {
                     child: _loading
                         ? const CircularProgressIndicator(
                         color: AppColors.matWhite)
-                        : Text('Confirm Deal', style: TextStyle(
+                        : Text(context.tr('confirm_deal'), style: TextStyle(
                         fontSize: 16.sp, fontWeight: FontWeight.w700,
                         color: AppColors.matWhite)))),
             SizedBox(height: 20.h),
