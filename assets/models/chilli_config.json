@@ -7,10 +7,13 @@
     "Powdery_Mildew"
   ],
   "img_size": 300,
-  "unsure_threshold": 0.6900000000000003,
+  "unsure_threshold": 0.7700000000000004,
   "model_variant": "finetuned",
   "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255",
   "healthy_boost": 1.0,
   "healthy_boost_note": "app: multiply the Healthy probability by healthy_boost, renormalise, then take the top class",
-  "app_note": "chilli v2 (2026-10-15): test 92.0% (now includes COLD + web photos), held-out web photos (WebHO, never trained on) 72.6%; confident answers (>= 0.69) on WebHO 90% right; diseased WebHO photos called Healthy 9.9% (v1 18.5%). Leaf_Curl covers virus + mite/thrips curl. Leaf_Curl and Nutrient_Deficiency shown as 'Possible ... - confirm with an expert'. healthy_boost 1.0."
+  "app_note": "chilli v3 (2026-10-16): test 93.8%; held-out web photos (WebHO + WebHO2, 185, never trained on) whole photo 76.8%, with tiles 81.1% (v2 on the same photos: 76.8% / 77.8%); diseased held-out photos called Healthy 3.0% with tiles (v2 7.9%). Leaf_Curl covers virus + mite/thrips curl. Leaf_Curl and Nutrient_Deficiency shown as 'Possible ... - confirm with an expert'. healthy_boost 1.0.",
+  "tiles": true,
+  "tile_mix": 0.5,
+  "tiles_note": "app scores the whole photo + a 3x3 grid of 45% crops; answer = tile_mix*whole + (1-tile_mix)*mean(crops). v3 measured on held-out web: 76.8% -> 81.1%. Set tiles false to switch off."
 }

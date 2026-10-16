@@ -35,7 +35,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
-import 'wheat_disease_classifier.dart' show DiseasePrediction;
+import 'wheat_disease_classifier.dart' show DiseasePrediction, rawTop3;
 export 'wheat_disease_classifier.dart' show DiseasePrediction;
 
 typedef AppleClassifier = AppleDiseaseClassifier;
@@ -180,6 +180,8 @@ class AppleDiseaseClassifier {
       return DiseasePrediction(
         label: kAppleNotSureLabel,
         confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
+        isUnsure: true,
         topPredictions: [
           MapEntry(kAppleNotSureLabel, ranked.first.value),
           ...ranked.take(3),
@@ -192,6 +194,7 @@ class AppleDiseaseClassifier {
       return DiseasePrediction(
         label: kAppleHealthyLabel,
         confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
         topPredictions: [
           MapEntry(kAppleHealthyLabel, ranked.first.value),
           ...ranked.skip(1).take(2),
@@ -203,6 +206,7 @@ class AppleDiseaseClassifier {
     return DiseasePrediction(
       label: ranked.first.key,
       confidence: ranked.first.value,
+      rawTop: rawTop3(_labels, scores),
       topPredictions: ranked.take(3).toList(),
     );
   }

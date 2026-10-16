@@ -21,7 +21,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
-import 'wheat_disease_classifier.dart' show DiseasePrediction;
+import 'wheat_disease_classifier.dart' show DiseasePrediction, rawTop3;
 export 'wheat_disease_classifier.dart' show DiseasePrediction;
 
 typedef CottonClassifier = CottonDiseaseClassifier;
@@ -140,6 +140,7 @@ class CottonDiseaseClassifier {
     return DiseasePrediction(
       label: ranked.first.key,
       confidence: ranked.first.value,
+      rawTop: rawTop3(_labels, scores),
       topPredictions: ranked.take(3).toList(),
     );
   }

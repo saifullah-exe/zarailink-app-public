@@ -58,6 +58,10 @@ class TomatoCombinedClassifier {
               .where((e) => !e.key.toLowerCase().contains('mosaic'))
               .take(2),
         ],
+        rawTop: [
+          MapEntry('Tomato_mosaic_virus', other.confidence),
+          ...ours.rawTop.where((e) => e.key != 'Tomato_mosaic_virus').take(2),
+        ],
       );
     }
 
@@ -67,6 +71,8 @@ class TomatoCombinedClassifier {
         label: kNotSureLabel,
         confidence: ours.confidence,
         topPredictions: [MapEntry(kNotSureLabel, ours.confidence), ...ours.topPredictions],
+        rawTop: ours.rawTop,
+        isUnsure: true,
       );
     }
     return ours;

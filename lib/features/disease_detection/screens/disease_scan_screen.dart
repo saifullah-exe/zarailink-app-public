@@ -14,6 +14,8 @@ import '../classifiers/mango_disease_classifier.dart';
 import '../classifiers/chilli_disease_classifier.dart';
 import '../classifiers/wheat_combined_classifier.dart';
 import '../classifiers/tomato_combined_classifier.dart';
+import '../context/weather_cache.dart';
+import '../widgets/weather_context_card.dart';
 
 /// Supported crops for on-device disease detection.
 /// Wheat and Tomato each run two models on the same photo (ours + the
@@ -153,6 +155,9 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
   void initState() {
     super.initState();
     _initAllModels();
+    // Weather for the context card: refresh the saved copy in the background
+    // (no permission pop-up here; the card asks when needed).
+    WeatherCache.instance.warmUp();
   }
 
   Future<void> _initAllModels() async {
@@ -575,6 +580,14 @@ class _DiseaseScanScreenState extends State<DiseaseScanScreen> {
 
             // ── Classification Result Card ──
             if (_result != null && !_isClassifying) _buildResultCard(_result!),
+
+            // ── Weather & spray advice (context layer; never changes the result) ──
+            if (_result != null && !_isClassifying && _resultCrop != null)
+              WeatherContextCard(
+                key: ObjectKey(_result),
+                crop: _resultCrop!.name.toLowerCase(),
+                prediction: _result!,
+              ),
           ],
         ),
       ),

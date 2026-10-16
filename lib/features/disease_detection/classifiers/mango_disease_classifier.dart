@@ -41,7 +41,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
-import 'wheat_disease_classifier.dart' show DiseasePrediction;
+import 'wheat_disease_classifier.dart' show DiseasePrediction, rawTop3;
 export 'wheat_disease_classifier.dart' show DiseasePrediction;
 
 typedef MangoClassifier = MangoDiseaseClassifier;
@@ -198,6 +198,8 @@ class MangoDiseaseClassifier {
       return DiseasePrediction(
         label: kMangoNotSureLabel,
         confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
+        isUnsure: true,
         topPredictions: [
           MapEntry(kMangoNotSureLabel, ranked.first.value),
           ...shown.take(3),
@@ -210,6 +212,7 @@ class MangoDiseaseClassifier {
       return DiseasePrediction(
         label: kMangoHealthyLabel,
         confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
         topPredictions: [
           MapEntry(kMangoHealthyLabel, ranked.first.value),
           ...shown.skip(1).take(2),
@@ -221,6 +224,7 @@ class MangoDiseaseClassifier {
     return DiseasePrediction(
       label: shown.first.key,
       confidence: ranked.first.value,
+      rawTop: rawTop3(_labels, scores),
       topPredictions: shown.take(3).toList(),
     );
   }

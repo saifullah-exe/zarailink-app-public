@@ -1,11 +1,11 @@
 // ============================================================================
 // chilli_disease_classifier.dart
-// Copy of mango_disease_classifier.dart, now running the chilli v2 model
-// (2026-10-15; v1 files are in FYP 2\Models\chilli\v1 for rollback).
+// Copy of mango_disease_classifier.dart, now running the chilli v3 model
+// (2026-10-16; v1 / v2 files are in FYP 2\Models\chilli\v1, v2 for rollback).
 // From chilli_config.json:
 //   - healthy_boost: Healthy probability is multiplied by it, then the scores
 //     are renormalised (1.0 = no change, chosen by the notebook).
-//   - unsure_threshold (0.69): below it the answer becomes kChilliNotSureLabel
+//   - unsure_threshold (0.77): below it the answer becomes kChilliNotSureLabel
 //     and the model's guesses are still listed under "Other possibilities".
 //
 // pubspec.yaml assets (already covered by "- assets/models/"):
@@ -18,17 +18,17 @@
 //   model's input size (300x300 for the B3 model, read from the model itself).
 //   Large photos are shrunk with an averaging (antialiased) filter.
 //
-// Classes (v2): Healthy, Leaf_Curl (virus curl + mite/thrips curl, merged:
-// they look the same), Leaf_Spot (Cercospora + bacterial spot, both
-// copper-sprayed), Nutrient_Deficiency, Powdery_Mildew.
-// Lab test 92.0% (test now includes COLD field + web photos); held-out web
-// photos (never trained on) 72.6%, 90% right when confident (>= 0.69);
-// diseased held-out photos called Healthy 9.9% (v1 18.5%).
+// Classes (v3, same as v2): Healthy, Leaf_Curl (virus curl + mite/thrips
+// curl, merged: they look the same), Leaf_Spot (Cercospora + bacterial spot,
+// both copper-sprayed), Nutrient_Deficiency, Powdery_Mildew.
+// Lab test 93.8%; held-out web photos (185, never trained on) with tiles
+// 81.1% (v2 on the same photos 77.8%), ~99% right when confident (>= 0.77);
+// diseased held-out photos called Healthy 3.0% (v2 7.9%).
 // Shown with care (kChilliPossible, orange "Possible Disease" badge):
 //   - Leaf_Curl: virus or mites/thrips; cure differs (whitefly control +
 //     rogue vs miticide), so the farmer must check the leaf underside.
-//   - Nutrient_Deficiency: held-out 17/29; yellow-mosaic virus plants are
-//     often called Nutrient_Deficiency (12 of 74 held-out curl photos).
+//     Held-out 25/34; 10 of 84 healthy held-out photos were called Leaf_Curl.
+//   - Nutrient_Deficiency: yellow-mosaic virus plants can look like it.
 // Healthy is shown with a caution (kChilliHealthyLabel).
 // ============================================================================
 
@@ -40,7 +40,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
-import 'wheat_disease_classifier.dart' show DiseasePrediction;
+import 'wheat_disease_classifier.dart' show DiseasePrediction, rawTop3;
 export 'wheat_disease_classifier.dart' show DiseasePrediction;
 
 typedef ChilliClassifier = ChilliDiseaseClassifier;
@@ -66,19 +66,21 @@ const Map<String, String> kChilliPossible = {
       'Possible Nutrient Deficiency (or virus yellowing) - confirm with an expert',
 };
 
-/// Runs in a background isolate. args = [imagePath, inputSize]
-Float32List _chilliPreprocess(List<Object> args) {
-  final path = args[0] as String;
-  final size = args[1] as int;
+/// Tiled scanning (2026-10-15): besides the whole photo, a 3x3 grid of crops
+/// (each kTileCrop of the photo's width and height, evenly spaced so the outer
+/// crops touch the edges) is scored, and the answer is
+/// tile_mix * whole-photo scores + (1 - tile_mix) * mean of the 9 crop scores.
+/// Reason: Google/whole-plant photos show the leaves small, while training
+/// photos are mostly close-ups. Measured with Chilli\chilli_tile_test.py:
+/// v3 held-out web 76.8% -> 81.1% (v2 72.3% -> 76.7% on the older set).
+/// Costs 10 model runs per scan.
+/// Switched by "tiles" / "tile_mix" in chilli_config.json.
+const int kTileGrid = 3;
+const double kTileCrop = 0.45;
 
-  final bytes = File(path).readAsBytesSync();
-  var image = img.decodeImage(bytes);
-  if (image == null) throw Exception('Could not read this image.');
-
-  image = img.bakeOrientation(image); // phone photos carry EXIF rotation
-
+Float32List _toInput(img.Image image, int size) {
   // Averaging filter when shrinking (matches the antialiased resize used in
-  // training/Kaggle); plain bilinear only when the photo is already small.
+  // training/Kaggle); plain bilinear only when the image is already small.
   final shrinking = image.width > size || image.height > size;
   final resized = img.copyResize(
     image,
@@ -101,12 +103,44 @@ Float32List _chilliPreprocess(List<Object> args) {
   return input;
 }
 
+/// Runs in a background isolate. args = [imagePath, inputSize, tiles]
+/// Returns the whole-photo input first, then (if tiles) the 9 crop inputs.
+List<Float32List> _chilliPreprocess(List<Object> args) {
+  final path = args[0] as String;
+  final size = args[1] as int;
+  final tiles = args[2] as bool;
+
+  final bytes = File(path).readAsBytesSync();
+  var image = img.decodeImage(bytes);
+  if (image == null) throw Exception('Could not read this image.');
+
+  image = img.bakeOrientation(image); // phone photos carry EXIF rotation
+
+  final inputs = <Float32List>[_toInput(image, size)];
+  if (tiles) {
+    final w = image.width, h = image.height;
+    final cw = (w * kTileCrop).floor().clamp(1, w);
+    final ch = (h * kTileCrop).floor().clamp(1, h);
+    for (var gy = 0; gy < kTileGrid; gy++) {
+      for (var gx = 0; gx < kTileGrid; gx++) {
+        final x0 = (gx * (w - cw) / (kTileGrid - 1)).round();
+        final y0 = (gy * (h - ch) / (kTileGrid - 1)).round();
+        final crop = img.copyCrop(image, x: x0, y: y0, width: cw, height: ch);
+        inputs.add(_toInput(crop, size));
+      }
+    }
+  }
+  return inputs;
+}
+
 class ChilliDiseaseClassifier {
   late final Interpreter _interpreter;
   late final List<String> _labels;
   int _inputSize = 300;
-  double _unsureThreshold = 0.69; // overwritten from chilli_config.json
+  double _unsureThreshold = 0.77; // overwritten from chilli_config.json
   double _healthyBoost = 1.0; // overwritten from chilli_config.json
+  bool _tiles = true; // overwritten from chilli_config.json ("tiles")
+  double _tileMix = 0.5; // whole-photo weight, from chilli_config.json
   bool _isLoaded = false;
 
   bool get isLoaded => _isLoaded;
@@ -141,6 +175,12 @@ class ChilliDiseaseClassifier {
       if (cfg['healthy_boost'] != null) {
         _healthyBoost = (cfg['healthy_boost'] as num).toDouble();
       }
+      if (cfg['tiles'] != null) {
+        _tiles = cfg['tiles'] as bool;
+      }
+      if (cfg['tile_mix'] != null) {
+        _tileMix = (cfg['tile_mix'] as num).toDouble();
+      }
     } catch (_) {
       // keep defaults
     }
@@ -162,14 +202,29 @@ class ChilliDiseaseClassifier {
       throw StateError('Call loadModel() before classify().');
     }
 
-    final flat =
-    await compute(_chilliPreprocess, <Object>[imageFile.path, _inputSize]);
-    final input = flat.reshape([1, _inputSize, _inputSize, 3]);
-    final output = [List<double>.filled(_labels.length, 0.0)];
+    final inputs = await compute(
+        _chilliPreprocess, <Object>[imageFile.path, _inputSize, _tiles]);
 
-    _interpreter.run(input, output);
+    List<double> run(Float32List flat) {
+      final output = [List<double>.filled(_labels.length, 0.0)];
+      _interpreter.run(flat.reshape([1, _inputSize, _inputSize, 3]), output);
+      return List<double>.from(output[0]);
+    }
 
-    final scores = List<double>.from(output[0]);
+    // Whole photo, then (tiled scanning) mixed with the mean of the 9 crops.
+    final scores = run(inputs.first);
+    if (inputs.length > 1) {
+      final cropMean = List<double>.filled(_labels.length, 0.0);
+      for (final crop in inputs.skip(1)) {
+        final s = run(crop);
+        for (var i = 0; i < s.length; i++) {
+          cropMean[i] += s[i] / (inputs.length - 1);
+        }
+      }
+      for (var i = 0; i < scores.length; i++) {
+        scores[i] = _tileMix * scores[i] + (1 - _tileMix) * cropMean[i];
+      }
+    }
 
     // healthy_boost: scale Healthy, renormalise (same as the notebook).
     final healthyIdx = _labels.indexOf('Healthy');
@@ -196,6 +251,8 @@ class ChilliDiseaseClassifier {
       return DiseasePrediction(
         label: kChilliNotSureLabel,
         confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
+        isUnsure: true,
         topPredictions: [
           MapEntry(kChilliNotSureLabel, ranked.first.value),
           ...shown.take(3),
@@ -208,6 +265,7 @@ class ChilliDiseaseClassifier {
       return DiseasePrediction(
         label: kChilliHealthyLabel,
         confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
         topPredictions: [
           MapEntry(kChilliHealthyLabel, ranked.first.value),
           ...shown.skip(1).take(2),
@@ -221,6 +279,7 @@ class ChilliDiseaseClassifier {
       return DiseasePrediction(
         label: possible,
         confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
         topPredictions: [
           MapEntry(possible, ranked.first.value),
           ...shown.skip(1).take(2),
@@ -232,6 +291,7 @@ class ChilliDiseaseClassifier {
     return DiseasePrediction(
       label: shown.first.key,
       confidence: ranked.first.value,
+      rawTop: rawTop3(_labels, scores),
       topPredictions: shown.take(3).toList(),
     );
   }

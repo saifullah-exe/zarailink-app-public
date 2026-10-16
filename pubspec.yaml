@@ -60,6 +60,7 @@ dependencies:
 
   # HTTP
   http: ^1.2.1
+  shared_preferences: ^2.5.3   # weather cache for the disease context card
   http_parser: ^4.0.0
 
   # Environment variables
@@ -97,6 +98,7 @@ flutter:
     - assets/fonts/
     - assets/models/
     - assets/models/alternates/
+    - assets/disease_context/
     - .env
 
   # An image asset can refer to one or more resolution-specific "variants", see

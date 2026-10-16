@@ -47,6 +47,10 @@ class WheatCombinedClassifier {
           MapEntry('Tan spot', ours.confidence),
           ...main.topPredictions.where((e) => !_isTanSpot(e.key)).take(2),
         ],
+        rawTop: [
+          MapEntry('Tan spot', ours.confidence),
+          ...main.rawTop.where((e) => !_isTanSpot(e.key)).take(2),
+        ],
       );
     }
     return main;
