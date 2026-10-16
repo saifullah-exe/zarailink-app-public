@@ -1,0 +1,6 @@
+Healthy
+Mites
+Other
+Red_Rot
+Rust
+Yellow_Leaf

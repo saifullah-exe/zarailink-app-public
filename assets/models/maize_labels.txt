@@ -1,0 +1,5 @@
+Common_Rust
+Fall_Armyworm
+Gray_Leaf_Spot
+Healthy
+Northern_Leaf_Blight

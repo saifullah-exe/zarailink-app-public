@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 import 'package:zarailink_app/features/auth/screens/role_selection_screen.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
-import 'package:zarailink_app/features/disease_detection/screens/dieasedetection.dart';
+import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/home/MainPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MarketPage.dart'
@@ -52,7 +52,7 @@ void main() {
     'role selection': () => const RoleSelectionScreen(),
     'phone entry': () => const PhoneEntryScreen(),
     'farmer main page': () => MainPage(),
-    'disease detection': () => DiseaseDetection(),
+    'disease detection': () => const DiseaseScanScreen(),
     'farmer profile': () => FarmerProfileScreen(),
     'marketplace': () => Marketplacepage(),
     'my listings': () => Sellscreen(),

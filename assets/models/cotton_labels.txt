@@ -1,0 +1,13 @@
+Alternaria_Leaf_Spot
+Aphids
+Army_Worm
+Bacterial_Blight
+Curl_Virus
+Healthy
+Herbicide_Damage
+Leaf_Hopper
+Leaf_Reddening
+Leaf_Variegation
+Powdery_Mildew
+Target_Spot
+Wilt

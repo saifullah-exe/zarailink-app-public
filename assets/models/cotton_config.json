@@ -1,0 +1,21 @@
+{
+  "classes": [
+    "Alternaria_Leaf_Spot",
+    "Aphids",
+    "Army_Worm",
+    "Bacterial_Blight",
+    "Curl_Virus",
+    "Healthy",
+    "Herbicide_Damage",
+    "Leaf_Hopper",
+    "Leaf_Reddening",
+    "Leaf_Variegation",
+    "Powdery_Mildew",
+    "Target_Spot",
+    "Wilt"
+  ],
+  "img_size": 300,
+  "unsure_threshold": 0.5200000000000001,
+  "model_variant": "finetuned",
+  "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255"
+}

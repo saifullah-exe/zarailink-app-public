@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'features/disease_detection/context/weather_cache.dart';
 
 
 
@@ -20,6 +21,10 @@ void main() async {
     url: dotenv.env['SUPABASE_URL']!,
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
+
+  // Disease-scan weather context: refresh the saved 14-day weather in the
+  // background so the advice also works offline (no permission pop-up here).
+  WeatherCache.instance.warmUp();
 
   runApp(const ProviderScope(child: MyApp()));
 

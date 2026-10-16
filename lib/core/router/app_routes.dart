@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
 import 'package:zarailink_app/features/auth/screens/farmer_login_screen.dart';
@@ -15,6 +16,7 @@ class ZaraiRoutes {
   static const String farmerLogin    = '/farmer-login';
   static const String otpVerify     = '/otp-verify';
   static const String profileSetup  = '/profile-setup';
+  static const String diseaseScan   = '/disease-scan';
 
 
   static final Map<String, WidgetBuilder> routes = {
@@ -22,6 +24,7 @@ class ZaraiRoutes {
     welcome:      (_) => const WelcomeScreen(),
     farmerLogin:  (_) => const FarmerLoginScreen(),
     otpVerify:    (_) => const OtpVerificationScreen(),
+    diseaseScan:  (_) => const DiseaseScanScreen(),
 
   };
 
@@ -37,4 +40,7 @@ class ZaraiRoutes {
 
   static void toProfileSetup(BuildContext context) =>
       Navigator.pushNamed(context, profileSetup);
+
+  static void toDiseaseScan(BuildContext context) =>
+      Navigator.pushNamed(context, diseaseScan);
 }

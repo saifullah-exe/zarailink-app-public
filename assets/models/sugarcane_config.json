@@ -1,0 +1,14 @@
+{
+  "classes": [
+    "Healthy",
+    "Mites",
+    "Other",
+    "Red_Rot",
+    "Rust",
+    "Yellow_Leaf"
+  ],
+  "img_size": 300,
+  "unsure_threshold": 0.8000000000000004,
+  "model_variant": "finetuned",
+  "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255"
+}

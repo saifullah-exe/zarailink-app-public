@@ -35,19 +35,43 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 
 /// Result of classifying one image.
 class DiseasePrediction {
-  final String label;
+  final String label; // display text ("Possible ...", "Not sure ...", names)
   final double confidence; // 0.0 - 1.0
   final List<MapEntry<String, double>> topPredictions; // top-3, sorted desc
+
+  /// Top-3 raw class names exactly as in the model's labels file (e.g.
+  /// "Late_Blight"), sorted desc. Used by the weather context layer, which
+  /// needs the class, not the display text. Empty if a classifier does not
+  /// fill it.
+  final List<MapEntry<String, double>> rawTop;
+
+  /// true when the app shows "Not sure - confirm with an expert" (below the
+  /// unsure threshold, or a class on a crop's unreliable list).
+  final bool isUnsure;
 
   DiseasePrediction({
     required this.label,
     required this.confidence,
     required this.topPredictions,
+    this.rawTop = const [],
+    this.isUnsure = false,
   });
+
+  /// The model's top class (raw name), or null if not available.
+  String? get labelKey => rawTop.isEmpty ? null : rawTop.first.key;
 
   @override
   String toString() =>
       '$label (${(confidence * 100).toStringAsFixed(1)}% confidence)';
+}
+
+/// Top-3 raw (labels-file) class names with their scores, sorted desc.
+List<MapEntry<String, double>> rawTop3(List<String> labels, List<double> scores) {
+  final ranked = List.generate(
+    scores.length,
+    (i) => MapEntry(labels[i].trim(), scores[i]),
+  )..sort((a, b) => b.value.compareTo(a.value));
+  return ranked.take(3).toList();
 }
 
 class WheatDiseaseClassifier {
@@ -58,6 +82,7 @@ class WheatDiseaseClassifier {
   late final Interpreter _interpreter;
   late final List<String> _labels;
   bool _isLoaded = false;
+  bool get isLoaded => _isLoaded;
 
   /// Loads the model + label file from the app bundle. Call once, e.g. in
   /// initState() or an app-level startup routine, and reuse the instance.
@@ -89,10 +114,11 @@ class WheatDiseaseClassifier {
   /// 0-255 float values here — do NOT divide by 255, or predictions will
   /// be wrong.
   Float32List _preprocess(File imageFile) {
-    final decoded = img.decodeImage(imageFile.readAsBytesSync());
+    var decoded = img.decodeImage(imageFile.readAsBytesSync());
     if (decoded == null) {
       throw Exception('Could not decode image file: ${imageFile.path}');
     }
+    decoded = img.bakeOrientation(decoded);
     final resized = img.copyResize(
       decoded,
       width: _inputSize,
@@ -133,6 +159,7 @@ class WheatDiseaseClassifier {
     return DiseasePrediction(
       label: ranked.first.key,
       confidence: ranked.first.value,
+      rawTop: rawTop3(_labels, scores),
       topPredictions: ranked.take(3).toList(),
     );
   }

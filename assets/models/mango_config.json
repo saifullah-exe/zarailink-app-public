@@ -1,0 +1,19 @@
+{
+  "classes": [
+    "Anthracnose",
+    "Bacterial_Canker",
+    "Cutting_Weevil",
+    "Die_Back",
+    "Gall_Midge",
+    "Healthy",
+    "Powdery_Mildew",
+    "Sooty_Mould"
+  ],
+  "img_size": 300,
+  "unsure_threshold": 0.52,
+  "model_variant": "finetuned",
+  "input": "RGB, resize whole image to 300x300 (no crop, antialiased), float32 raw 0-255, NO /255",
+  "healthy_boost": 1.0,
+  "healthy_boost_note": "app: multiply the Healthy probability by healthy_boost, renormalise, then take the top class",
+  "app_note": "mango v1 (2026-10-13). Lab test 96.8%; ASH orchard (never trained on) 76% (91% without its Powdery_Mildew column, whose leaves show no white powder); on-tree web photos ~81%, diseased called Healthy ~11% there. Training photos are picked leaves on paper, so the app asks for one leaf on plain paper. healthy_boost 1.0 (notebook choice)."
+}
