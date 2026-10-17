@@ -36,6 +36,11 @@ const _crops = {
   'گندم': 'wheat', 'کنک': 'wheat', 'مکئی': 'maize', 'چاول': 'rice', 'دھان': 'rice',
   'کپاس': 'cotton', 'کپاہ': 'cotton', 'آلو': 'potato', 'آلواں': 'potato', 'چول': 'rice',
   'ٹماٹر': 'tomato', 'پیاز': 'onion', 'گنا': 'sugarcane',
+  // English and Roman Urdu, as Whisper writes them in English mode
+  'wheat': 'wheat', 'gandam': 'wheat', 'gandum': 'wheat', 'gandham': 'wheat', 'kanak': 'wheat',
+  'maize': 'maize', 'corn': 'maize', 'makai': 'maize', 'rice': 'rice', 'chawal': 'rice',
+  'cotton': 'cotton', 'kapas': 'cotton', 'potato': 'potato', 'potatoes': 'potato', 'aloo': 'potato',
+  'tomato': 'tomato', 'tomatoes': 'tomato', 'onion': 'onion', 'onions': 'onion', 'sugarcane': 'sugarcane',
 };
 
 // Urdu 0-100 are irregular, so they are listed. Punjabi differs from Urdu on

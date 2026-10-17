@@ -10,6 +10,7 @@ Env: STT_MODEL (default large-v3-turbo; a local CTranslate2 folder also works).
 """
 import io
 import json
+import logging
 import os
 import tempfile
 import time
@@ -43,11 +44,15 @@ stt = WhisperModel(STT_MODEL, device=DEVICE, compute_type='float16' if DEVICE ==
 tts_tok = AutoTokenizer.from_pretrained(TTS_MODEL)
 tts = VitsModel.from_pretrained(TTS_MODEL).to(DEVICE)
 
+log = logging.getLogger('uvicorn.error')  # printed with the server's own lines
 app = FastAPI(title='ZaraiLink voice')
 
 
 @app.post('/api/v1/voice/stt')
-async def transcribe(audio: UploadFile = File(...), prompt: bool = Form(True)):
+async def transcribe(audio: UploadFile = File(...), prompt: bool = Form(True), lang: str = Form('ur')):
+    # 'ur' also covers Punjabi: Whisper's own 'pa' writes Gurmukhi, the app needs Shahmukhi
+    if lang not in ('ur', 'en'):
+        raise HTTPException(400, "lang must be 'ur' or 'en'")
     data = await audio.read()
     if not data or len(data) > 5_000_000:
         raise HTTPException(400, 'audio missing or larger than 5 MB')
@@ -57,13 +62,14 @@ async def transcribe(audio: UploadFile = File(...), prompt: bool = Form(True)):
     start = time.perf_counter()
     try:
         segments, info = stt.transcribe(
-            f.name, language='ur', beam_size=5, vad_filter=True, without_timestamps=True,
-            initial_prompt=VOCAB if prompt else None)
+            f.name, language=lang, beam_size=5, vad_filter=True, without_timestamps=True,
+            initial_prompt=VOCAB if prompt and lang == 'ur' else None)  # Urdu hint would pull English into Urdu script
         text = ' '.join(s.text.strip() for s in segments)
     finally:
         os.remove(f.name)  # SDS HI-3: audio is not kept after transcription
-    return {'text': text, 'duration_s': round(info.duration, 2),
-            'elapsed_s': round(time.perf_counter() - start, 2)}
+    elapsed = round(time.perf_counter() - start, 2)
+    log.info('stt lang=%s audio=%.1fs took=%.1fs: %s', lang, info.duration, elapsed, text)
+    return {'text': text, 'duration_s': round(info.duration, 2), 'elapsed_s': elapsed}
 
 
 class TtsIn(BaseModel):
