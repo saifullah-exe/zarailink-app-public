@@ -26,11 +26,11 @@ void main() async {
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 
-  // Push notifications (FCM). Without Firebase the app runs without pushes.
+  // Push notifications (FCM).
+
   await PushService.instance.init();
 
   // Disease-scan weather context: refresh the saved 14-day weather in the
-  // background so the advice also works offline (no permission pop-up here).
   WeatherCache.instance.warmUp();
 
   runApp(const ProviderScope(child: MyApp()));
