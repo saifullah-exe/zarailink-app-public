@@ -10,6 +10,7 @@ Env: STT_MODEL (default large-v3-turbo; a local CTranslate2 folder also works).
 """
 import io
 import json
+import logging
 import os
 import tempfile
 import time
@@ -43,6 +44,7 @@ stt = WhisperModel(STT_MODEL, device=DEVICE, compute_type='float16' if DEVICE ==
 tts_tok = AutoTokenizer.from_pretrained(TTS_MODEL)
 tts = VitsModel.from_pretrained(TTS_MODEL).to(DEVICE)
 
+log = logging.getLogger('uvicorn.error')  # printed with the server's own lines
 app = FastAPI(title='ZaraiLink voice')
 
 
@@ -65,8 +67,9 @@ async def transcribe(audio: UploadFile = File(...), prompt: bool = Form(True), l
         text = ' '.join(s.text.strip() for s in segments)
     finally:
         os.remove(f.name)  # SDS HI-3: audio is not kept after transcription
-    return {'text': text, 'duration_s': round(info.duration, 2),
-            'elapsed_s': round(time.perf_counter() - start, 2)}
+    elapsed = round(time.perf_counter() - start, 2)
+    log.info('stt lang=%s audio=%.1fs took=%.1fs: %s', lang, info.duration, elapsed, text)
+    return {'text': text, 'duration_s': round(info.duration, 2), 'elapsed_s': elapsed}
 
 
 class TtsIn(BaseModel):
