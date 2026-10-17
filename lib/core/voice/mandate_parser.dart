@@ -1,8 +1,5 @@
 import 'intent_router.dart' show isWithinOneEdit, normalizeVoiceText;
 
-/// Turns a spoken (or STT-transcribed) Urdu / Punjabi-Shahmukhi trading phrase
-/// into ZaraiAgent mandate fields, e.g. "کم از کم قیمت تین ہزار روپے فی من ہے".
-/// Understands number words, digits (ASCII / Arabic-Indic), ڈیڑھ / ڈھائی / ساڑھے.
 class MandateDraft {
   double? reservationPrice, preferredPrice, counterPrice; // rupees per [priceUnit]
   String? priceUnit; // 'maund' | 'kg' | 'ton'; null = not spoken
@@ -167,11 +164,6 @@ final _unitName = {
   for (final e in {'من': 'maund', 'کلو': 'kg', 'کلوگرام': 'kg', 'ٹن': 'ton'}.entries)
     normalizeVoiceText(e.key): e.value,
 };
-
-// ── STT repair: merged words and one-letter misspellings ────────────────
-// Whisper output for this vocabulary is often "فیمن" (فی من), "پنجامن" (پنجاہ من),
-// "پاچ" (پانچ), "گندوم" (گندم), "سقور" (سکور). Repairs only touch words the
-// parser does not already know.
 
 bool _isNum(String w) => _nw.containsKey(w) || _sc.containsKey(w) || double.tryParse(w) != null;
 

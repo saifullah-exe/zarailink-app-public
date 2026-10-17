@@ -1,25 +1,3 @@
-// ============================================================================
-// maize_disease_classifier.dart
-// Adapted from sugarcane_disease_classifier.dart. Adds two things from
-// maize_config.json:
-//   - healthy_boost: Healthy probability is multiplied by it, then the scores
-//     are renormalised (1.0 for maize v2 = no change).
-//   - unsure_threshold: below it the answer becomes kNotSureLabel and the
-//     model's guesses are still listed under "Other possibilities".
-//
-// pubspec.yaml assets (already covered by "- assets/models/"):
-//   - assets/models/maize_model_quant.tflite
-//   - assets/models/maize_labels.txt      (from the Kaggle export zip)
-//   - assets/models/maize_config.json     (from the Kaggle export zip)
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-//
-// Classes (v2): Common_Rust, Fall_Armyworm, Gray_Leaf_Spot, Healthy,
-// Northern_Leaf_Blight. Fall_Armyworm was trained on whole-plant photos.
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';
@@ -42,10 +20,6 @@ const String kMaizeConfigAsset = 'assets/models/maize_config.json';
 /// Must start with "Not sure" (the scan screen checks for that).
 const String kMaizeNotSureLabel = 'Not sure - confirm with an expert';
 
-/// Classes that failed the phone test (2026-10-10). A top answer in this list
-/// becomes kMaizeNotSureLabel, with the guesses under "Other possibilities".
-/// Northern_Leaf_Blight: trained almost only on grey-backdrop close-ups,
-/// failed on real photos; fix planned for phase 2.
 const List<String> kMaizeUnreliable = ['Northern_Leaf_Blight'];
 
 /// Runs in a background isolate. args = [imagePath, inputSize]

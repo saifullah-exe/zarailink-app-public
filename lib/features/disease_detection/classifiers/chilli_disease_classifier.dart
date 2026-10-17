@@ -1,37 +1,3 @@
-// ============================================================================
-// chilli_disease_classifier.dart
-// Copy of mango_disease_classifier.dart, now running the chilli v3 model
-// (2026-10-16; v1 / v2 files are in FYP 2\Models\chilli\v1, v2 for rollback).
-// From chilli_config.json:
-//   - healthy_boost: Healthy probability is multiplied by it, then the scores
-//     are renormalised (1.0 = no change, chosen by the notebook).
-//   - unsure_threshold (0.60, re-picked for tiled scores; the notebook's 0.77
-//     was for whole-photo scores): below it the answer becomes kChilliNotSureLabel
-//     and the model's guesses are still listed under "Other possibilities".
-//
-// pubspec.yaml assets (already covered by "- assets/models/"):
-//   - assets/models/chilli_model_quant.tflite
-//   - assets/models/chilli_labels.txt
-//   - assets/models/chilli_config.json
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-//
-// Classes (v3, same as v2): Healthy, Leaf_Curl (virus curl + mite/thrips
-// curl, merged: they look the same), Leaf_Spot (Cercospora + bacterial spot,
-// both copper-sprayed), Nutrient_Deficiency, Powdery_Mildew.
-// Lab test 93.8%; held-out web photos (185, never trained on) with tiles
-// 81.1% (v2 on the same photos 77.8%), 90.9% right when confident (>= 0.60);
-// diseased held-out photos called Healthy 3.0% (v2 7.9%).
-// Shown with care (kChilliPossible, orange "Possible Disease" badge):
-//   - Leaf_Curl: virus or mites/thrips; cure differs (whitefly control +
-//     rogue vs miticide), so the farmer must check the leaf underside.
-//     Held-out 25/34; 10 of 84 healthy held-out photos were called Leaf_Curl.
-//   - Nutrient_Deficiency: yellow-mosaic virus plants can look like it.
-// Healthy is shown with a caution (kChilliHealthyLabel).
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';
@@ -67,15 +33,6 @@ const Map<String, String> kChilliPossible = {
       'Possible Nutrient Deficiency (or virus yellowing) - confirm with an expert',
 };
 
-/// Tiled scanning (2026-10-15): besides the whole photo, a 3x3 grid of crops
-/// (each kTileCrop of the photo's width and height, evenly spaced so the outer
-/// crops touch the edges) is scored, and the answer is
-/// tile_mix * whole-photo scores + (1 - tile_mix) * mean of the 9 crop scores.
-/// Reason: Google/whole-plant photos show the leaves small, while training
-/// photos are mostly close-ups. Measured with Chilli\chilli_tile_test.py:
-/// v3 held-out web 76.8% -> 81.1% (v2 72.3% -> 76.7% on the older set).
-/// Costs 10 model runs per scan.
-/// Switched by "tiles" / "tile_mix" in chilli_config.json.
 const int kTileGrid = 3;
 const double kTileCrop = 0.45;
 

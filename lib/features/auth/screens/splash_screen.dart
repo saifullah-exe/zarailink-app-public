@@ -8,12 +8,6 @@ import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
 import 'package:zarailink_app/features/home/MainPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
 
-// ============================================================
-// Screen 1.1a — Splash Screen
-// Canal-dark ground, the Nastaliq wordmark, and one mustard furrow drawn
-// beneath it. Auto-navigates after 3s.
-// ============================================================
-
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 

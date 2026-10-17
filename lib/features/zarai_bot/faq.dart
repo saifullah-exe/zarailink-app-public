@@ -11,9 +11,6 @@ class FaqEntry {
   const FaqEntry(this.id, this.questionUr, this.questionEn, this.answerUr, this.answerEn, this.keywords);
 }
 
-// DRAFT CONTENT: general guidance written for the prototype. Have an agriculture
-// expert (e.g. Punjab Agriculture Department extension staff) review every
-// farming answer before release.
 const faqEntries = <FaqEntry>[
   FaqEntry(
     'wheat_irrigation',

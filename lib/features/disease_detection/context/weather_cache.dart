@@ -1,18 +1,3 @@
-// ============================================================================
-// weather_cache.dart
-// Keeps the last 14 days + next 3 days of hourly weather for the farmer's
-// location on the phone, so the weather context works offline.
-//
-//  * warmUp(): called when the app starts. Refreshes in the background if the
-//    saved data is older than [kFreshHours] or the farmer moved more than
-//    [kMoveKm]. It never asks for location permission (no pop-up at start-up).
-//  * refresh(askPermission: true): called from the weather card when the
-//    farmer taps "Allow location".
-//  * load(): the saved data (memory, then SharedPreferences), even if old.
-//
-// Location is rounded to 2 decimals (~1 km); nothing is sent anywhere except
-// to Open-Meteo for the weather.
-// ============================================================================
 
 import 'dart:async';
 import 'dart:convert';

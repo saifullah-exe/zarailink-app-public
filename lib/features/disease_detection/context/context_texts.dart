@@ -1,10 +1,3 @@
-// ============================================================================
-// context_texts.dart
-// Fixed-text (template) version of the weather card, in English and Urdu.
-// Used offline, and whenever the backend's LLM text is not available.
-// The LLM, when online, rewrites the same facts more naturally; it never adds
-// or changes a disease.
-// ============================================================================
 
 import 'disease_rules.dart';
 import 'weather_features.dart';

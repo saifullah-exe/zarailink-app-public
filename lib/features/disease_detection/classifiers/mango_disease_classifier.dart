@@ -1,37 +1,3 @@
-// ============================================================================
-// mango_disease_classifier.dart
-// Copy of banana_disease_classifier.dart for the mango v1 model (2026-10-13).
-// From mango_config.json:
-//   - healthy_boost: Healthy probability is multiplied by it, then the scores
-//     are renormalised (1.0 = no change, chosen by the notebook).
-//   - unsure_threshold (0.52): below it the answer becomes kMangoNotSureLabel
-//     and the model's guesses are still listed under "Other possibilities".
-//
-// pubspec.yaml assets (already covered by "- assets/models/"):
-//   - assets/models/mango_model_quant.tflite
-//   - assets/models/mango_labels.txt
-//   - assets/models/mango_config.json
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-//
-// Classes (v1): Anthracnose, Bacterial_Canker, Cutting_Weevil, Die_Back,
-// Gall_Midge, Healthy, Powdery_Mildew, Sooty_Mould.
-// Lab test 96.8%; ASH orchard (Bangladesh, never trained on) 76%;
-// on-tree web photos ~81%. Training photos are single picked leaves on paper,
-// so the scan screen asks for one leaf on plain paper.
-// NOT detected: mango sudden death (quick decline), malformation, red rust.
-// Healthy is shown with a caution (kMangoHealthyLabel).
-// 2026-10-13: Anthracnose and Die_Back gave bad results in the user's tests,
-// so they are hidden (kMangoUnreliable): a top answer of either becomes
-// "Not sure", and neither name is listed under "Other possibilities".
-// 2026-10-14 (user: "remove these diseases from the mobile classes"): the app
-// now offers 6 classes; the model file still has 8 outputs (no retrain).
-// The two are NOT renormalised away on purpose: their leaves would then be
-// pushed into another class (possibly Healthy), so "Not sure" is the safe answer.
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';

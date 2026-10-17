@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../../shared/widgets/z_icons.dart';
 import '../l10n/app_strings.dart';
 import 'voice_service.dart';
 
@@ -31,11 +32,6 @@ class SilenceDetector {
   }
 }
 
-/// Tap to record; it stops by itself when the farmer goes quiet (or tap again,
-/// or after [maxRecording]); the audio goes
-/// to STT and the transcript to [onTranscript]. A round FAB by default, a
-/// labelled button when [label] is given, a plain icon when [compact], or
-/// whatever [builder] draws (the docked button in the farmer's nav bar).
 class VoiceMicButton extends ConsumerStatefulWidget {
   final Future<void> Function(String transcript) onTranscript;
   final String? label;
@@ -125,7 +121,7 @@ class _VoiceMicButtonState extends ConsumerState<VoiceMicButton> {
     if (widget.builder != null) return widget.builder!(context, _recording, _busy, _toggle);
     final icon = _busy
         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-        : Icon(_recording ? Icons.stop : Icons.mic);
+        : Icon(_recording ? ZIcons.stop : ZIcons.mic);
     final color = _recording ? Colors.red : null;
     if (widget.compact) {
       return IconButton(

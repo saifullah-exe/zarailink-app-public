@@ -2,14 +2,9 @@ import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:zarailink_app/core/theme/app_theme.dart';
+import 'package:zarailink_app/shared/widgets/widgets.dart';
 import 'package:zarailink_app/features/auth/screens/phone_entry_screen.dart';
 import 'package:zarailink_app/features/auth/screens/role_selection_screen.dart';
-
-// ============================================================
-// Screen 1.1b — Welcome Screen
-// Layout: Column — top 60% hero image, bottom 40% CTA
-// ============================================================
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -23,8 +18,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   late AnimationController _controller;
   late Animation<double> _fadeIn;
   late Animation<Offset> _slideUp;
-
-  String _lang = 'ur';
 
   @override
   void initState() {
@@ -59,10 +52,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     super.dispose();
   }
 
-  void _toggleLanguage() {
-    final next = toggleAppLanguage(context);
-    setState(() => _lang = next);
-  }
+  // The locale provider rebuilds the app in the new language.
+  void _toggleLanguage() => toggleAppLanguage(context);
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +85,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     ),
                     child: Center(
                       child: Icon(
-                        Icons.agriculture_rounded,
+                        ZIcons.tractor,
                         size: 90.sp,
                         color: Colors.white24,
                       ),
@@ -130,7 +121,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   top: MediaQuery.of(context).padding.top + 12.h,
                   end: 16.w,
                   child: _LanguageToggle(
-                    lang: _lang,
+                    lang: Localizations.localeOf(context).languageCode,
                     onToggle: _toggleLanguage,
                   ),
                 ),
@@ -144,7 +135,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               opacity: _fadeIn,
               child: SlideTransition(
                 position: _slideUp,
-                child: _BottomContent(lang: _lang),
+                child: _BottomContent(lang: Localizations.localeOf(context).languageCode),
               ),
             ),
           ),
@@ -153,10 +144,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     );
   }
 }
-
-// ============================================================
-// Language Toggle — names the language you can switch to, in that language
-// ============================================================
 
 class _LanguageToggle extends StatelessWidget {
   final String lang;
@@ -190,10 +177,6 @@ class _LanguageToggle extends StatelessWidget {
     );
   }
 }
-
-// ============================================================
-// Bottom Content — wordmark, what the app does, buttons
-// ============================================================
 
 class _BottomContent extends StatelessWidget {
   final String lang;
@@ -236,10 +219,6 @@ class _BottomContent extends StatelessWidget {
     );
   }
 }
-
-// ============================================================
-// Wordmark — Nastaliq name over the mustard furrow, as on the splash
-// ============================================================
 
 class _Wordmark extends StatelessWidget {
   const _Wordmark();
@@ -291,47 +270,31 @@ class _Wordmark extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Get Started Button
-// ============================================================
-
 class _GetStartedButton extends StatelessWidget {
   const _GetStartedButton();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56.h,
-      child: FilledButton(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
-        ),
-        child: Text(context.tr('get_started')),
+    return ZButton(
+      label: context.tr('get_started'),
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
       ),
     );
   }
 }
-
-// ============================================================
-// I Already Have an Account Button
-// ============================================================
 
 class _AlreadyHaveAccountButton extends StatelessWidget {
   const _AlreadyHaveAccountButton();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 56.h,
-      child: OutlinedButton(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
-        ),
-        child: Text(context.tr('have_account_btn')),
+    return ZButton.secondary(
+      label: context.tr('have_account_btn'),
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const PhoneEntryScreen()),
       ),
     );
   }

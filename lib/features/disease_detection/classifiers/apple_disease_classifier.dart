@@ -1,31 +1,3 @@
-// ============================================================================
-// apple_disease_classifier.dart
-// Copy of potato_disease_classifier.dart for the apple model (v2, 2026-10-11).
-// From apple_config.json:
-//   - healthy_boost: Healthy probability is multiplied by it, then the scores
-//     are renormalised (set to 1.0: the notebook's 3.0 gave more
-//     diseased-called-Healthy on never-trained-on photos).
-//   - unsure_threshold: below it the answer becomes kAppleNotSureLabel and the
-//     model's guesses are still listed under "Other possibilities".
-//
-// pubspec.yaml assets (already covered by "- assets/models/"):
-//   - assets/models/apple_model_quant.tflite
-//   - assets/models/apple_labels.txt
-//   - assets/models/apple_config.json
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-//
-// Classes (v2): Alternaria, Healthy, Mosaic, Other_Disease, Rust, Scab.
-// Lab test 95.5%. On 203 hand-checked web photos (never trained on): 60.6%;
-// diseased leaves were called *a* disease 97% of the time, but the disease
-// NAME was right only ~50% for Rust / Scab / Alternaria (66% Other_Disease).
-// Mosaic was right 18/19. All diseases are shown by name (the "Possible ...
-// - confirm with an expert" wording was removed, user decision 2026-10-11);
-// Healthy is shown with a caution (kAppleHealthyLabel).
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';

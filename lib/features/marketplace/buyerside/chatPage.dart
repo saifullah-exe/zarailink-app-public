@@ -1,9 +1,13 @@
+import 'package:flutter/material.dart';
+
+import '../screens/NegotiationInboxScreen.dart';
 
 export '../screens/NegotiationInboxScreen.dart' show NegotiationInboxScreen;
 
-import 'package:flutter/material.dart';
-import '../screens/NegotiationInboxScreen.dart';
+/// Buyer chats: the negotiation inbox under its older name.
+class ChatPage extends StatelessWidget {
+  const ChatPage({super.key});
 
-class ChatPage extends NegotiationInboxScreen {
-  const ChatPage({Key? key}) : super(key: key);
+  @override
+  Widget build(BuildContext context) => const NegotiationInboxScreen();
 }

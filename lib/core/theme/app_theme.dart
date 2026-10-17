@@ -1,42 +1,34 @@
 import 'package:flutter/material.dart';
 
-// ============================================================================
-// ZaraiLink design tokens
-//
-// The palette comes from a Punjab village rather than a UI kit:
-//   chuna   limewash walls, cooled with the neel (indigo) farmers mix into it
-//   nehar   canal water: the structural colour (bars, boards, primary action)
-//   sarson  mustard in flower: the one accent, kept for the voice button and
-//           the figures on the mandi board
-//   matti   loam: secondary text
-//
-// Type is Urdu-first, because Urdu is the default language:
-//   Gulzar         Nastaliq for every Urdu glyph (bundled, works offline)
-//   HankenGrotesk  Latin text
-//   BigShoulders   condensed figures for prices, temperatures and counts, the
-//                  way rates are painted on mandi boards
-// The theme sets HankenGrotesk with Gulzar as fallback, so any Text in either
-// language picks the right script without a per-widget font.
-// ============================================================================
-
 class ZaraiColors {
   ZaraiColors._();
 
-  static const Color chuna = Color(0xFFEAF0EE); // page
-  static const Color chunaDeep = Color(0xFFDCE6E3); // pressed / inset areas
-  static const Color surface = Color(0xFFF8FBFA); // panels on the page
-  static const Color nehar = Color(0xFF0F4744); // primary
-  static const Color neharDeep = Color(0xFF0A3331); // mandi board, splash
-  static const Color neharSoft = Color(0xFFD3E5E0); // tinted fills
-  static const Color sarson = Color(0xFFE5B31B); // accent
-  static const Color sarsonInk = Color(0xFF2B2203); // text on sarson
-  static const Color ink = Color(0xFF142624); // body text
-  static const Color matti = Color(0xFF6A5747); // secondary text
-  static const Color rule = Color(0xFFCAD7D3); // hairlines, borders
-  static const Color blight = Color(0xFFA6381F); // disease, errors
-  static const Color blightSoft = Color(0xFFF6E3DD);
-  static const Color healthy = Color(0xFF3D7536);
-  static const Color rain = Color(0xFF2D6E92);
+  // Ground: near-white page, white cards, cool slate text.
+  static const Color chuna = Color(0xFFF6F8FA); // page
+  static const Color chunaDeep = Color(0xFFEEF2F5); // quiet fills
+  static const Color surface = Color(0xFFFFFFFF); // cards
+  // Emerald crop green: primary actions and structure.
+  static const Color nehar = Color(0xFF0E8A5F);
+  static const Color neharDeep = Color(0xFF0A5C40);
+  static const Color neharSoft = Color(0xFFDDF5EA);
+  static const Color board = Color(0xFF073B2B); // mandi board
+  static const Color sarson = Color(0xFFF5A524); // marigold
+  static const Color sarsonInk = Color(0xFF3A2600);
+  static const Color ink = Color(0xFF101828);
+  static const Color matti = Color(0xFF5B6474); // secondary text
+  static const Color rule = Color(0xFFE4E7EC);
+  static const Color blight = Color(0xFFD92D20);
+  static const Color blightSoft = Color(0xFFFEE4E2);
+  static const Color healthy = Color(0xFF039855);
+  static const Color rain = Color(0xFF2E90FA);
+  // Farm accents.
+  static const Color leaf = Color(0xFF12B76A);
+  static const Color soil = Color(0xFFA15C38);
+  static const Color harvest = Color(0xFFF2711C);
+  static const Color sky = Color(0xFF2E90FA);
+  static const Color wheat = Color(0xFFE0A91C);
+  static const Color berry = Color(0xFFD6336C);
+  static const Color selectedTint = Color(0xFFECFDF3);
 }
 
 /// ZaraiLink app theme
@@ -54,9 +46,6 @@ class AppTheme {
   }
 }
 
-/// Legacy colour names used across the screens. The greens and neutrals now
-/// resolve to the palette above, so older screens match the redesigned ones;
-/// status colours (red, orange, blue) keep their meaning.
 class AppColors {
   // Hex Colors
   static const Color accentColor = Color(0xFFFFA500);
@@ -64,37 +53,37 @@ class AppColors {
   static const Color accentLight = Color(0xFFFFB84D);
   static const Color backgroundColor = ZaraiColors.chuna;
   static const Color borderColor = ZaraiColors.rule;
-  static const Color borderDark = Color(0xFFB4C4BF);
+  static const Color borderDark = Color(0xFFD0D5DD);
   static const Color borderLight = ZaraiColors.chunaDeep;
   static const Color buttonbg = ZaraiColors.nehar;
   static const Color cropGreen = ZaraiColors.healthy;
   static const Color dividerColor = ZaraiColors.rule;
   static const Color errorColor = ZaraiColors.blight;
-  static const Color gray500 = Color(0xFF8E9996);
-  static const Color gray700 = Color(0xFF55615E);
-  static const Color gray800 = Color(0xFF3B4744);
+  static const Color gray500 = Color(0xFF98A2B3);
+  static const Color gray700 = Color(0xFF475467);
+  static const Color gray800 = Color(0xFF344054);
   static const Color veryDarkGreen = ZaraiColors.neharDeep;
   static const Color blue800 = Color(0xFF1565C0);
   static const Color almostBlack = ZaraiColors.ink;
   static const Color deepGreen = ZaraiColors.nehar;
   static const Color forestGreen = ZaraiColors.nehar;
   static const Color pineGreen = ZaraiColors.nehar;
-  static const Color seaGreen = Color(0xFF2B6B66);
+  static const Color seaGreen = Color(0xFF0E8A5F);
   static const Color green800 = ZaraiColors.healthy;
-  static const Color slate700 = Color(0xFF34413E);
-  static const Color mutedGreen = Color(0xFF5B827B);
-  static const Color slate500 = Color(0xFF5E6B68);
-  static const Color slate400 = Color(0xFF8E9996);
-  static const Color lightMint = Color(0xFFB7D0CA);
+  static const Color slate700 = Color(0xFF344054);
+  static const Color mutedGreen = Color(0xFF32D583);
+  static const Color slate500 = Color(0xFF667085);
+  static const Color slate400 = Color(0xFF98A2B3);
+  static const Color lightMint = Color(0xFFA6F4C5);
   static const Color red800 = ZaraiColors.blight;
-  static const Color slate300 = Color(0xFFC3CFCB);
+  static const Color slate300 = Color(0xFFD0D5DD);
   static const Color platinum = ZaraiColors.chunaDeep;
   static const Color slate200 = ZaraiColors.rule;
   static const Color orange800 = Color(0xFFB25A0B);
   static const Color green50 = ZaraiColors.neharSoft;
   static const Color wheat = Color(0xFFEDD9B8);
   static const Color bone = ZaraiColors.chunaDeep;
-  static const Color mintCream = Color(0xFFE2EDEA);
+  static const Color mintCream = Color(0xFFECFDF3);
   static const Color slate100 = ZaraiColors.chunaDeep;
   static const Color amber500 = ZaraiColors.sarson;
   static const Color orangeAccent = Color(0xFFF5A623);
@@ -109,18 +98,18 @@ class AppColors {
   static const Color labelColor = Color(0xFF3AD942);
   static const Color primaryColor = ZaraiColors.nehar;
   static const Color primaryDark = ZaraiColors.neharDeep;
-  static const Color primaryLight = Color(0xFF2B6B66);
+  static const Color primaryLight = Color(0xFF12B76A);
   static const Color roboticblueColor = Color(0xFF52A6F6);
-  static const Color secondaryColor = Color(0xFF2B6B66);
-  static const Color secondaryLight = Color(0xFF6E9C95);
+  static const Color secondaryColor = Color(0xFF12B76A);
+  static const Color secondaryLight = Color(0xFF6CE9A6);
   static const Color shadowColor = Color(0x1F000000);
   static const Color soilBrown = ZaraiColors.matti;
   static const Color successColor = ZaraiColors.healthy;
   static const Color sunYellow = ZaraiColors.sarson;
   static const Color surfaceColor = ZaraiColors.surface;
-  static const Color textHint = Color(0xFF97A39F);
+  static const Color textHint = Color(0xFF98A2B3);
   static const Color textPrimary = ZaraiColors.ink;
-  static const Color textSecondary = Color(0xFF5E6B68);
+  static const Color textSecondary = Color(0xFF667085);
   static const Color warningColor = Color(0xFFFFC107);
   static const Color waterBlue = ZaraiColors.rain;
 
@@ -165,12 +154,12 @@ class ZaraiFonts {
 class ZaraiRadius {
   ZaraiRadius._();
 
-  static const double card     = 6.0;
+  static const double card     = 14.0;
   static const double button   = 28.0;
-  static const double input    = 10.0;
+  static const double input    = 12.0;
   static const double chip     = 20.0;
-  static const double modal    = 18.0;
-  static const double small    = 4.0;
+  static const double modal    = 22.0;
+  static const double small    = 8.0;
 }
 
 class ZaraiSpacing {
@@ -467,7 +456,7 @@ ThemeData zaraiLightTheme = ThemeData(
   bottomNavigationBarTheme: const BottomNavigationBarThemeData(
     backgroundColor: ZaraiColors.surface,
     selectedItemColor: ZaraiColors.nehar,
-    unselectedItemColor: Color(0xFF5E6B68),
+    unselectedItemColor: Color(0xFF667085),
     selectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     unselectedLabelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
     elevation: 0,
@@ -477,7 +466,7 @@ ThemeData zaraiLightTheme = ThemeData(
 
   tabBarTheme: const TabBarThemeData(
     labelColor: ZaraiColors.nehar,
-    unselectedLabelColor: Color(0xFF5E6B68),
+    unselectedLabelColor: Color(0xFF667085),
     indicatorColor: ZaraiColors.nehar,
     dividerColor: ZaraiColors.rule,
   ),

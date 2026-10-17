@@ -1,30 +1,3 @@
-// ============================================================================
-// banana_disease_classifier.dart
-// Copy of apple_disease_classifier.dart for the banana v2 model (2026-10-13).
-// From banana_config.json:
-//   - healthy_boost: Healthy probability is multiplied by it, then the scores
-//     are renormalised (1.0 = no change, chosen by the notebook).
-//   - unsure_threshold (0.71): below it the answer becomes kBananaNotSureLabel
-//     and the model's guesses are still listed under "Other possibilities".
-//
-// pubspec.yaml assets (already covered by "- assets/models/"):
-//   - assets/models/banana_model_quant.tflite
-//   - assets/models/banana_labels.txt
-//   - assets/models/banana_config.json
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-//
-// Classes (v2): Healthy, Leaf_Spot (= Sigatoka, Cordana and Pestalotiopsis
-// merged: their names did not transfer between datasets), Panama.
-// Lab test 94.2%; NOA (Bangladesh, never trained on) 97.8%.
-// NOT detected: bunchy top, insect damage, other diseases (they come back as
-// one of the three classes). v3 with Bunchy_Top was trained but not shipped
-// (16% of healthy young plants were called Bunchy_Top).
-// Healthy is shown with a caution (kBananaHealthyLabel).
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';

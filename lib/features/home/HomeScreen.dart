@@ -1,114 +1,107 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/intl.dart' show DateFormat, NumberFormat;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/widgets.dart';
 import '../disease_detection/context/weather_cache.dart';
+import '../profile/providers/account_provider.dart';
 import '../marketplace/mandi_rates.dart';
-import '../marketplace/models/listing_model.dart';
 import '../marketplace/providers/marketplace_providers.dart';
 import '../marketplace/screens/InsightsScreen.dart';
 import '../marketplace/screens/MarketPlacePage.dart';
+import '../marketplace/screens/ProductDetails.dart';
+import '../marketplace/widgets/mandi_board.dart';
+import '../marketplace/widgets/market_widgets.dart' show ListingRow, ZPanelList;
 import 'home_weather.dart';
 
-/// Farmer home: today's weather over their land, the mandi board, the tools,
-/// and what they have for sale. [onOpenTab] switches the shell's tabs
-/// (1 soil, 2 disease, 3 help, 4 profile).
-class HomeScreen extends ConsumerStatefulWidget {
+class HomeScreen extends ConsumerWidget {
   final ValueChanged<int>? onOpenTab;
   const HomeScreen({super.key, this.onOpenTab});
 
-  @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  String _userName = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadName();
-  }
-
-  Future<void> _loadName() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('user_name')?.trim() ?? prefs.getString('full_name')?.trim() ?? '';
-    if (mounted) setState(() => _userName = raw);
-  }
-
-  Future<void> _refresh() async {
+  Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(homeWeatherProvider);
-    ref.invalidate(mandiRatesProvider);
     ref.invalidate(myListingsProvider);
-    await ref.read(mandiRatesProvider.future).catchError((_) => <CropRate>[]);
+    ref.invalidate(accountProvider);
+    await ref.refresh(mandiRatesProvider.future).then((_) {}, onError: (_) {});
   }
 
-  void _push(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
-
   @override
-  Widget build(BuildContext context) {
-    final gutter = 20.w;
+  Widget build(BuildContext context, WidgetRef ref) {
+    void push(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    final name = ref.watch(accountProvider).valueOrNull?.name?.trim() ?? '';
+    final header = _Header(name: name, onProfile: () => onOpenTab?.call(4));
+    final weatherAndTools = [
+      const _WeatherPanel(),
+      Gap(16.h),
+      _ScanTile(onTap: () => onOpenTab?.call(2)),
+      Gap(12.h),
+      Row(
+        children: [
+          _ToolTile(icon: ZIcons.soil, color: ZaraiColors.soil, label: context.tr('tool_soil'), onTap: () => onOpenTab?.call(1)),
+          Gap(10.w),
+          _ToolTile(
+            icon: ZIcons.help,
+            color: ZaraiColors.sky,
+            label: context.tr('nav_ai_assistant'),
+            onTap: () => onOpenTab?.call(3),
+          ),
+          Gap(10.w),
+          _ToolTile(icon: ZIcons.market, color: ZaraiColors.harvest, label: context.tr('tool_sell'), onTap: () => push(Marketplacepage())),
+        ],
+      ),
+    ];
+    final marketAndListings = [
+      _MandiBoard(onAll: () => push(const Insightscreen())),
+      Gap(28.h),
+      ZSectionHeader(
+        title: context.tr('my_crops'),
+        action: context.tr('view_all'),
+        onAction: () => push(Marketplacepage()),
+      ),
+      _MyListings(onPost: () => push(Marketplacepage())),
+    ];
+
     return ColoredBox(
       color: ZaraiColors.chuna,
       child: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(gutter, 12.h, gutter, 28.h),
-            children: [
-              _Header(name: _userName, onProfile: () => widget.onOpenTab?.call(4)),
-              SizedBox(height: 20.h),
-              const _WeatherPanel(),
-              SizedBox(height: 16.h),
-              _ScanTile(onTap: () => widget.onOpenTab?.call(2)),
-              SizedBox(height: 12.h),
-              Row(
-                children: [
-                  _ToolTile(
-                    icon: Icons.landscape_rounded,
-                    label: context.tr('tool_soil'),
-                    onTap: () => widget.onOpenTab?.call(1),
-                  ),
-                  SizedBox(width: 10.w),
-                  _ToolTile(
-                    icon: Icons.forum_rounded,
-                    label: context.tr('nav_ai_assistant'),
-                    onTap: () => widget.onOpenTab?.call(3),
-                  ),
-                  SizedBox(width: 10.w),
-                  _ToolTile(
-                    icon: Icons.storefront_rounded,
-                    label: context.tr('tool_sell'),
-                    onTap: () => _push(Marketplacepage()),
-                  ),
-                ],
-              ),
-              SizedBox(height: 28.h),
-              _MandiBoard(onAll: () => _push(const Insightscreen())),
-              SizedBox(height: 28.h),
-              _SectionTitle(
-                title: context.tr('my_crops'),
-                action: context.tr('view_all'),
-                onAction: () => _push(Marketplacepage()),
-              ),
-              SizedBox(height: 8.h),
-              _MyListings(onPost: () => _push(Marketplacepage())),
-            ],
-          ),
+        // One column on phones; two side by side when the screen is wide
+        // (tablets, landscape), so nothing stretches into long thin panels.
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final wide = ZBreakpoints.of(box.maxWidth) == ZWidth.wide;
+            if (!wide) {
+              return ZScrollBody(
+                onRefresh: () => _refresh(ref),
+                padding: EdgeInsets.only(top: 12.h, bottom: 28.h),
+                children: [header, Gap(20.h), ...weatherAndTools, Gap(28.h), ...marketAndListings],
+              );
+            }
+            return ZScrollBody(
+              onRefresh: () => _refresh(ref),
+              maxWidth: 1100,
+              padding: EdgeInsets.only(top: 16.h, bottom: 28.h),
+              children: [
+                header,
+                Gap(20.h),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(children: weatherAndTools)),
+                    Gap(20.w),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: marketAndListings)),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Header: greeting, season, language and profile
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _Header extends StatelessWidget {
   final String name;
@@ -130,49 +123,39 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return ZHeroCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Text(
-                context.tr('salaam'),
-                style: TextStyle(fontSize: 15.sp, height: 1.7, color: ZaraiColors.matti),
-              ),
-              Text(
-                name.isEmpty ? context.tr('farmer') : name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 28.sp,
-                  height: 1.45,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                  color: ZaraiColors.ink,
+              Expanded(child: Text(context.tr('salaam'), style: ZType.bodySm.copyWith(color: ZHeroCard.onHeroMuted))),
+              _LanguageSwitch(),
+              Gap(8.w),
+              IconButton(
+                onPressed: onProfile,
+                tooltip: context.tr('nav_profile'),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  fixedSize: Size.square(44.w),
                 ),
-              ),
-              Text(
-                '${context.tr(seasonKey(now))}${_listSep(context)}${_date(context, now)}',
-                style: TextStyle(fontSize: 14.sp, height: 1.7, color: ZaraiColors.nehar, fontWeight: FontWeight.w600),
+                icon: Icon(ZIcons.profile, color: Colors.white, size: 22.sp),
               ),
             ],
           ),
-        ),
-        _LanguageSwitch(),
-        SizedBox(width: 8.w),
-        IconButton(
-          onPressed: onProfile,
-          tooltip: context.tr('nav_profile'),
-          style: IconButton.styleFrom(
-            backgroundColor: ZaraiColors.surface,
-            side: const BorderSide(color: ZaraiColors.rule),
-            fixedSize: Size.square(44.w),
+          Text(
+            name.isEmpty ? context.tr('farmer') : name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: ZType.h1.copyWith(color: ZHeroCard.onHero),
           ),
-          icon: Icon(Icons.person_rounded, color: ZaraiColors.nehar, size: 22.sp),
-        ),
-      ],
+          Gap(2.h),
+          Text(
+            '${context.tr(seasonKey(now))}${_listSep(context)}${_date(context, now)}',
+            style: ZType.label.copyWith(color: ZaraiColors.sarson),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -183,8 +166,8 @@ class _LanguageSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final urdu = Localizations.localeOf(context).languageCode == 'ur';
     return Material(
-      color: ZaraiColors.surface,
-      shape: const StadiumBorder(side: BorderSide(color: ZaraiColors.rule)),
+      color: Colors.white.withValues(alpha: 0.14),
+      shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: () => toggleAppLanguage(context),
@@ -198,7 +181,7 @@ class _LanguageSwitch extends StatelessWidget {
               fontSize: urdu ? 14.sp : 16.sp,
               height: 1.4,
               fontWeight: FontWeight.w600,
-              color: ZaraiColors.nehar,
+              color: Colors.white,
             ),
           ),
         ),
@@ -206,10 +189,6 @@ class _LanguageSwitch extends StatelessWidget {
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Weather: real conditions from the saved Open-Meteo data
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _WeatherPanel extends ConsumerWidget {
   const _WeatherPanel();
@@ -229,7 +208,7 @@ class _WeatherPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final weather = ref.watch(homeWeatherProvider);
-    return _Panel(
+    return ZPanel(
       child: weather.when(
         loading: () => SizedBox(
           height: 120.h,
@@ -246,7 +225,7 @@ class _WeatherPanel extends ConsumerWidget {
       padding: EdgeInsets.all(18.w),
       child: Row(
         children: [
-          Icon(Icons.location_off_outlined, color: ZaraiColors.matti, size: 28.sp),
+          Icon(ZIcons.location, color: ZaraiColors.matti, size: 28.sp),
           SizedBox(width: 14.w),
           Expanded(
             child: Column(
@@ -346,7 +325,7 @@ class _WeatherPanel extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.water_drop_rounded, color: ZaraiColors.rain, size: 18.sp),
+                Icon(ZIcons.rain, color: ZaraiColors.rain, size: 18.sp),
                 SizedBox(width: 10.w),
                 Expanded(
                   child: Text(
@@ -378,10 +357,6 @@ class _WeatherPanel extends ConsumerWidget {
       );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Tools
-// ─────────────────────────────────────────────────────────────────────────────
-
 /// Disease scanning gets the wide tile: it is the job most farmers open the
 /// app for.
 class _ScanTile extends StatelessWidget {
@@ -390,18 +365,13 @@ class _ScanTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Panel(
+    return ZPanel(
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.all(14.w),
         child: Row(
           children: [
-            Container(
-              width: 52.w,
-              height: 52.w,
-              decoration: const BoxDecoration(color: ZaraiColors.nehar, shape: BoxShape.circle),
-              child: Icon(Icons.photo_camera_rounded, color: Colors.white, size: 24.sp),
-            ),
+            ZIconDisc(icon: ZIcons.camera, color: ZaraiColors.healthy, size: 54, solid: true),
             SizedBox(width: 14.w),
             Expanded(
               child: Column(
@@ -414,7 +384,7 @@ class _ScanTile extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: ZaraiColors.nehar, size: 26.sp),
+            Icon(ZIcons.chevronForward, color: ZaraiColors.nehar, size: 26.sp),
           ],
         ),
       ),
@@ -424,20 +394,21 @@ class _ScanTile extends StatelessWidget {
 
 class _ToolTile extends StatelessWidget {
   final IconData icon;
+  final Color color;
   final String label;
   final VoidCallback onTap;
-  const _ToolTile({required this.icon, required this.label, required this.onTap});
+  const _ToolTile({required this.icon, required this.color, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: _Panel(
+      child: ZPanel(
         onTap: onTap,
         child: Padding(
           padding: EdgeInsets.fromLTRB(10.w, 14.h, 10.w, 8.h),
           child: Column(
             children: [
-              Icon(icon, color: ZaraiColors.nehar, size: 26.sp),
+              ZIconDisc(icon: icon, color: color, size: 46),
               SizedBox(height: 4.h),
               Text(
                 label,
@@ -453,133 +424,60 @@ class _ToolTile extends StatelessWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Mandi board: rates painted like the board at the grain market
-// ─────────────────────────────────────────────────────────────────────────────
-
-final _rupees = NumberFormat.decimalPattern('en');
-
 class _MandiBoard extends ConsumerWidget {
   final VoidCallback onAll;
   const _MandiBoard({required this.onAll});
 
-  static const _onBoard = ZaraiColors.chuna;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rates = ref.watch(mandiRatesProvider);
-    return Material(
-      color: ZaraiColors.neharDeep,
-      borderRadius: BorderRadius.circular(ZaraiRadius.card),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(18.w, 16.h, 18.w, 6.h),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.tr('screen_insights'),
-                    style: TextStyle(fontSize: 21.sp, height: 1.55, fontWeight: FontWeight.w700, color: _onBoard)),
-                Text(context.tr('board_sub'),
-                    style: TextStyle(fontSize: 12.sp, height: 1.7, color: _onBoard.withValues(alpha: 0.65))),
-              ],
-            ),
-          ),
-          rates.when(
-            loading: () => Padding(
-              padding: EdgeInsets.symmetric(vertical: 28.h),
-              child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: ZaraiColors.sarson)),
-            ),
-            error: (_, __) => _message(
-              context,
-              context.tr('board_failed'),
-              action: TextButton(
-                onPressed: () => ref.invalidate(mandiRatesProvider),
-                style: TextButton.styleFrom(foregroundColor: ZaraiColors.sarson),
-                child: Text(context.tr('retry')),
-              ),
-            ),
-            data: (list) => list.isEmpty
-                ? _message(context, context.tr('board_empty'))
-                : Column(children: [for (final r in list.take(4)) _row(context, r)]),
-          ),
-          InkWell(
-            onTap: onAll,
-            child: Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(18.w, 12.h, 12.w, 12.h),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(context.tr('board_all'),
-                        style: TextStyle(
-                            fontSize: 14.sp, height: 1.6, fontWeight: FontWeight.w600, color: ZaraiColors.sarson)),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: ZaraiColors.sarson, size: 24.sp),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _message(BuildContext context, String text, {Widget? action}) => Padding(
-        padding: EdgeInsets.fromLTRB(18.w, 10.h, 18.w, 4.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(text, style: TextStyle(fontSize: 14.sp, height: 1.7, color: _onBoard.withValues(alpha: 0.85))),
-            if (action != null) action,
-          ],
-        ),
-      );
-
-  Widget _row(BuildContext context, CropRate r) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 10.h),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: _onBoard.withValues(alpha: 0.14))),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.trValue(r.crop),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 19.sp, height: 1.6, fontWeight: FontWeight.w600, color: _onBoard)),
-                Text(context.tr('board_count', {'n': '${r.listings}'}),
-                    style: TextStyle(fontSize: 12.sp, height: 1.6, color: _onBoard.withValues(alpha: 0.6))),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+    const onBoard = MandiBoard.onBoard;
+    Widget message(String text, {Widget? action}) => Padding(
+          padding: EdgeInsets.fromLTRB(18.w, 10.h, 18.w, 4.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                _rupees.format(r.avg.round()),
-                textDirection: TextDirection.ltr,
-                style: ZaraiTextStyles.figure.copyWith(fontSize: 36.sp, color: ZaraiColors.sarson),
-              ),
-              Text(context.tr('rs'),
-                  style: TextStyle(fontSize: 11.sp, height: 1.6, color: _onBoard.withValues(alpha: 0.6))),
+              Text(text, style: ZType.bodySm.copyWith(color: onBoard.withValues(alpha: 0.85))),
+              ?action,
             ],
           ),
-        ],
+        );
+    return MandiBoard(
+      title: context.tr('screen_insights'),
+      subtitle: context.tr('board_sub'),
+      rates: rates.valueOrNull ?? const [],
+      limit: 4,
+      body: rates.when(
+        skipLoadingOnRefresh: true,
+        loading: () => Padding(
+          padding: EdgeInsets.symmetric(vertical: 28.h),
+          child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: ZaraiColors.sarson)),
+        ),
+        error: (_, _) => message(
+          context.tr('board_failed'),
+          action: TextButton(
+            onPressed: () => ref.invalidate(mandiRatesProvider),
+            style: TextButton.styleFrom(foregroundColor: ZaraiColors.sarson),
+            child: Text(context.tr('retry')),
+          ),
+        ),
+        data: (list) => list.isEmpty ? message(context.tr('board_empty')) : null,
+      ),
+      footer: InkWell(
+        onTap: onAll,
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(18.w, 12.h, 12.w, 12.h),
+          child: Row(
+            children: [
+              Expanded(child: Text(context.tr('board_all'), style: ZType.label.copyWith(color: ZaraiColors.sarson))),
+              Icon(ZIcons.chevronForward, color: ZaraiColors.sarson, size: 22.sp),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// My listings
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _MyListings extends ConsumerWidget {
   final VoidCallback onPost;
@@ -596,20 +494,25 @@ class _MyListings extends ConsumerWidget {
       error: (_, __) => _empty(context),
       data: (list) => list.isEmpty
           ? _empty(context)
-          : _Panel(
-              child: Column(
-                children: [
-                  for (var i = 0; i < list.length && i < 5; i++) ...[
-                    if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-                    _ListingRow(listing: list[i]),
-                  ],
-                ],
-              ),
+          : ZPanelList(
+              children: [
+                for (final l in list.take(5))
+                  ListingRow(
+                    crop: l.cropType,
+                    variety: l.variety,
+                    imageUrl: l.imageUrl,
+                    quantityMaund: l.quantityMaund,
+                    pricePerMaund: l.unitPricePkr,
+                    grade: l.qualityGrade,
+                    status: l.status == 'active' ? null : l.status,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Productdetails(listing: l))),
+                  ),
+              ],
             ),
     );
   }
 
-  Widget _empty(BuildContext context) => _Panel(
+  Widget _empty(BuildContext context) => ZPanel(
         child: Padding(
           padding: EdgeInsets.all(18.w),
           child: Column(
@@ -618,127 +521,13 @@ class _MyListings extends ConsumerWidget {
               Text(context.tr('home_listings_empty'),
                   style: TextStyle(fontSize: 14.sp, height: 1.7, color: ZaraiColors.ink)),
               SizedBox(height: 12.h),
-              FilledButton.icon(
-                onPressed: onPost,
-                icon: Icon(Icons.add_rounded, size: 20.sp),
-                label: Text(context.tr('post_crop')),
-                style: FilledButton.styleFrom(minimumSize: Size(0, 48.h)),
-              ),
+              ZButton(label: context.tr('post_crop'), icon: ZIcons.add, expand: false, onPressed: onPost),
             ],
           ),
         ),
       );
-}
-
-class _ListingRow extends StatelessWidget {
-  final ListingModel listing;
-  const _ListingRow({required this.listing});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = listing;
-    final name = context.trValue(l.cropType);
-    final status = l.status.isEmpty ? '' : l.status[0].toUpperCase() + l.status.substring(1);
-    return Padding(
-      padding: EdgeInsets.all(12.w),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(ZaraiRadius.small),
-            child: SizedBox.square(
-              dimension: 56.w,
-              child: l.imageUrl != null
-                  ? Image.network(l.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallback())
-                  : _fallback(),
-            ),
-          ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.variety == null ? name : '$name (${l.variety})',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16.sp, height: 1.6, fontWeight: FontWeight.w700)),
-                Text(
-                  [
-                    context.tr('qty_maunds', {'qty': l.quantityMaund.toStringAsFixed(0)}),
-                    context.trValue(l.qualityGrade),
-                    if (l.status != 'active') context.trValue(status),
-                  ].join(_listSep(context)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.sp, height: 1.6, color: ZaraiColors.matti),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: 8.w),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _rupees.format(l.unitPricePkr.round()),
-                textDirection: TextDirection.ltr,
-                style: ZaraiTextStyles.figure.copyWith(fontSize: 24.sp, color: ZaraiColors.nehar),
-              ),
-              Text(context.tr('rs'), style: TextStyle(fontSize: 11.sp, height: 1.6, color: ZaraiColors.matti)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _fallback() => ColoredBox(
-        color: ZaraiColors.neharSoft,
-        child: Icon(Icons.grass_rounded, color: ZaraiColors.nehar, size: 26.sp),
-      );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Shared pieces
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SectionTitle extends StatelessWidget {
-  final String title, action;
-  final VoidCallback onAction;
-  const _SectionTitle({required this.title, required this.action, required this.onAction});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(title, style: TextStyle(fontSize: 21.sp, height: 1.55, fontWeight: FontWeight.w700)),
-        ),
-        TextButton(onPressed: onAction, child: Text(action)),
-      ],
-    );
-  }
 }
 
 /// Urdu lists use the Arabic comma.
 String _listSep(BuildContext context) =>
     Directionality.of(context) == TextDirection.rtl ? '، ' : ', ';
-
-/// A flat panel on the limewash page: hairline border, nearly square corners.
-class _Panel extends StatelessWidget {
-  final Widget child;
-  final VoidCallback? onTap;
-  const _Panel({required this.child, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: ZaraiColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ZaraiRadius.card),
-        side: const BorderSide(color: ZaraiColors.rule),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null ? child : InkWell(onTap: onTap, child: child),
-    );
-  }
-}

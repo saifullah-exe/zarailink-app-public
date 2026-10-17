@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,8 +63,13 @@ void saveHotDryWeather() {
 }
 
 Future<void> pumpCard(WidgetTester tester, String crop, DiseasePrediction p) async {
-  await tester.pumpWidget(MaterialApp(
-    home: Scaffold(body: SingleChildScrollView(child: WeatherContextCard(crop: crop, prediction: p))),
+  await tester.pumpWidget(ProviderScope(
+    child: ScreenUtilInit(
+      designSize: const Size(393, 873),
+      builder: (_, _) => MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: WeatherContextCard(crop: crop, prediction: p))),
+      ),
+    ),
   ));
   await settle(tester);
 }
@@ -81,9 +87,11 @@ Future<void> pumpScreen(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(ScreenUtilInit(
-    designSize: const Size(393, 873),
-    builder: (context, child) => const MaterialApp(home: DiseaseScanScreen()),
+  await tester.pumpWidget(ProviderScope(
+    child: ScreenUtilInit(
+      designSize: const Size(393, 873),
+      builder: (context, child) => const MaterialApp(home: DiseaseScanScreen()),
+    ),
   ));
   await settle(tester);
 }

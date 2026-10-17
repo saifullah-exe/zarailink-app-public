@@ -1,10 +1,3 @@
-// ============================================================================
-// disease_names.dart
-// Urdu text for the labels the classifiers show ("Not sure - ...", "Healthy -
-// ...", "Possible X - confirm with an expert", plain disease names).
-// Disease names come from the Urdu names in disease_weather_rules.json, so a
-// new class only needs its name there. Unknown labels are shown unchanged.
-// ============================================================================
 
 import 'disease_rules.dart';
 

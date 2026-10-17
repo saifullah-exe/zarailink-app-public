@@ -1,7 +1,3 @@
-// ============================================================
-// Negotiation / Thread Models
-// Mirrors the /negotiations API responses
-// ============================================================
 
 /// Summary row shown in the "My Threads" list.
 class ThreadSummary {
@@ -142,11 +138,6 @@ class ThreadDetail {
                            : null,
       );
 }
-
-// ============================================================
-// Market Browse Models
-// Mirrors GET /market/listings → ListingBrowseResponse
-// ============================================================
 
 class MarketListing {
   final String id;

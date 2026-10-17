@@ -511,11 +511,11 @@ const _strings = <String, Map<String, String>>{
   // Disease scan screen
   'ds_title': {'en': '{emoji} {crop} Disease Scanner', 'ur': '{emoji} {crop} کی بیماری کی جانچ'},
   'ds_select_crop': {'en': 'Select Crop Model', 'ur': 'فصل منتخب کریں'},
-  'ds_select_crop_sub': {'en': 'Choose a crop. 🧪 entries are test models for comparison', 'ur': 'فصل چنیں۔ 🧪 والے ماڈل موازنے کے لیے آزمائشی ہیں'},
-  'ds_loading_models': {'en': 'Loading TensorFlow models into memory...', 'ur': 'ماڈل لوڈ ہو رہے ہیں...'},
-  'ds_model_ready': {'en': '{crop} model active and ready for scanning', 'ur': '{crop} کا ماڈل جانچ کے لیے تیار ہے'},
-  'ds_model_not_ready': {'en': 'Model not ready: {error}', 'ur': 'ماڈل تیار نہیں: {error}'},
-  'ds_init_failed': {'en': 'Initialization failed', 'ur': 'ماڈل لوڈ نہیں ہو سکا'},
+  'ds_select_crop_sub': {'en': 'Pick the crop in your photo. Each crop has its own checker.', 'ur': 'تصویر والی فصل چنیں۔ ہر فصل کی اپنی جانچ ہے۔'},
+  'ds_loading_models': {'en': 'Getting the crop checkers ready...', 'ur': 'ماڈل لوڈ ہو رہے ہیں...'},
+  'ds_model_ready': {'en': '{crop} checker is ready', 'ur': '{crop} کا ماڈل جانچ کے لیے تیار ہے'},
+  'ds_model_not_ready': {'en': 'Model not ready. {error}', 'ur': 'ماڈل تیار نہیں۔ {error}'},
+  'ds_init_failed': {'en': 'It could not load on this phone. Tap Retry.', 'ur': 'یہ اس فون پر لوڈ نہیں ہو سکا۔ دوبارہ کوشش دبائیں۔'},
   'ds_target': {'en': 'Target: {crop}', 'ur': 'فصل: {crop}'},
   'ds_no_image': {'en': 'No {crop} Image Selected', 'ur': '{crop} کی کوئی تصویر نہیں چنی گئی'},
   'ds_tip_default': {'en': 'Take a clear photo of the {crop} leaf or pick from gallery', 'ur': '{crop} کے پتے کی صاف تصویر لیں یا گیلری سے چنیں'},
@@ -524,12 +524,12 @@ const _strings = <String, Map<String, String>>{
   'ds_tip_banana': {'en': 'Take a close photo of the spotted part of one banana leaf. For Panama wilt, photograph the yellowing leaves or the cut stem', 'ur': 'کیلے کے پتے کے دھبوں والے حصے کی قریب سے تصویر لیں۔ پانامہ مرجھاؤ کے لیے پیلے ہوتے پتوں یا کٹے تنے کی تصویر لیں'},
   'ds_tip_mango': {'en': 'Pick one mango leaf and photograph it on plain white paper, close and clear, filling most of the picture', 'ur': 'آم کا ایک پتا توڑ کر سادہ سفید کاغذ پر رکھیں اور قریب سے صاف تصویر لیں، پتا تصویر کا زیادہ حصہ بھرے'},
   'ds_tip_chilli': {'en': 'Take a close, clear photo of the affected leaves or the curled shoot tip, filling most of the picture (not the whole field)', 'ur': 'متاثرہ پتوں یا مڑی ہوئی کونپل کی قریب سے صاف تصویر لیں، جو تصویر کا زیادہ حصہ بھرے (پورے کھیت کی نہیں)'},
-  'ds_analyzing': {'en': 'Analyzing {crop} Leaf with AI Model...', 'ur': 'AI ماڈل {crop} کے پتے کی جانچ کر رہا ہے...'},
-  'ds_on_device': {'en': 'Running inference on-device with TensorFlow Lite', 'ur': 'جانچ آپ کے فون پر ہی ہو رہی ہے، انٹرنیٹ کی ضرورت نہیں'},
-  'ds_pick_failed': {'en': 'Failed to select image: {error}', 'ur': 'تصویر نہیں چنی جا سکی: {error}'},
+  'ds_analyzing': {'en': 'Checking the {crop} leaf...', 'ur': '{crop} کے پتے کی جانچ ہو رہی ہے...'},
+  'ds_on_device': {'en': 'This runs on your phone. No internet needed.', 'ur': 'جانچ آپ کے فون پر ہی ہو رہی ہے، انٹرنیٹ کی ضرورت نہیں'},
+  'ds_pick_failed': {'en': 'Failed to select image. Check camera and storage permission, then try again.', 'ur': 'تصویر نہیں چنی جا سکی۔ کیمرہ اور گیلری کی اجازت دیکھ کر دوبارہ کوشش کریں۔'},
   'ds_not_ready_error': {'en': '{crop} model is not ready. {reason}', 'ur': '{crop} کا ماڈل تیار نہیں۔ {reason}'},
   'ds_wait_load': {'en': 'Please wait for it to load.', 'ur': 'براہ کرم لوڈ ہونے کا انتظار کریں۔'},
-  'ds_classify_failed': {'en': 'Could not classify {crop} image: {error}', 'ur': '{crop} کی تصویر کی جانچ نہیں ہو سکی: {error}'},
+  'ds_classify_failed': {'en': 'Could not check this {crop} photo. Try a clearer photo of one leaf.', 'ur': '{crop} کی اس تصویر کی جانچ نہیں ہو سکی۔ ایک پتے کی صاف تصویر لیں۔'},
   'ds_scan_result': {'en': '{emoji} {crop} Scan Result', 'ur': '{emoji} {crop} کی جانچ کا نتیجہ'},
   'ds_healthy_leaf': {'en': 'Healthy Leaf', 'ur': 'صحت مند پتا'},
   'ds_not_sure': {'en': 'Not Sure', 'ur': 'یقین نہیں'},
@@ -540,7 +540,7 @@ const _strings = <String, Map<String, String>>{
   'ds_conf_mid': {'en': 'Moderate', 'ur': 'درمیانہ یقین'},
   'ds_conf_low': {'en': 'Low Confidence', 'ur': 'کم یقین'},
   'ds_other': {'en': 'Other Possibilities', 'ur': 'دیگر امکانات'},
-  'ds_switch_tip': {'en': 'To test another crop model, simply switch the dropdown above.', 'ur': 'کسی اور فصل کی جانچ کے لیے اوپر سے فصل بدلیں۔'},
+  'ds_switch_tip': {'en': 'To check this photo as another crop, change the crop above.', 'ur': 'یہی تصویر کسی اور فصل کے طور پر جانچنے کے لیے اوپر سے فصل بدلیں۔'},
   // Marketplace: accept / counter / orders / buy screens
   'accept_failed': {'en': 'Failed to Accept', 'ur': 'قبول نہیں ہو سکا'},
   'go_back': {'en': 'Go Back', 'ur': 'واپس جائیں'},
@@ -640,4 +640,134 @@ const _strings = <String, Map<String, String>>{
   'listening': {'en': 'Listening', 'ur': 'سن رہے ہیں'},
   'brand_tagline': {'en': 'From the field to the mandi', 'ur': 'کھیت سے منڈی تک'},
   'welcome_line': {'en': 'Check sick plants, see what crops are selling for, and sell to buyers directly.', 'ur': 'بیمار پودوں کی جانچ کریں، فصلوں کے ریٹ دیکھیں، اور خریدار کو سیدھا بیچیں۔'},
+
+  // Design system
+  'load_failed': {'en': "Couldn't load this. Check your internet and try again.", 'ur': 'یہ لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔'},
+
+  // Auth
+  'resend_code': {'en': 'Send the code again', 'ur': 'کوڈ دوبارہ بھیجیں'},
+
+  // Auth: location
+  'district': {'en': 'District', 'ur': 'ضلع'},
+  'tehsil': {'en': 'Tehsil', 'ur': 'تحصیل'},
+  'loc_service_off': {'en': 'Location is off. Turn it on in your phone settings, or choose below.', 'ur': 'لوکیشن بند ہے۔ فون کی سیٹنگز میں آن کریں، یا نیچے سے منتخب کریں۔'},
+  'loc_denied': {'en': 'Location permission was not given. Choose your area below.', 'ur': 'لوکیشن کی اجازت نہیں ملی۔ نیچے سے اپنا علاقہ منتخب کریں۔'},
+  'loc_denied_forever': {'en': 'Location is blocked for ZaraiLink. Allow it in settings, or choose below.', 'ur': 'زرعی لنک کے لیے لوکیشن بند ہے۔ سیٹنگز میں اجازت دیں، یا نیچے سے منتخب کریں۔'},
+  'loc_no_match': {'en': "Couldn't match your location to our list. Choose your area below.", 'ur': 'آپ کا مقام ہماری فہرست میں نہیں ملا۔ نیچے سے اپنا علاقہ منتخب کریں۔'},
+  'loc_failed': {'en': "Couldn't find your location. Choose your area below.", 'ur': 'آپ کا مقام نہیں مل سکا۔ نیچے سے اپنا علاقہ منتخب کریں۔'},
+
+  // Zarai Help and soil
+  'ask_send': {'en': 'Ask', 'ur': 'پوچھیں'},
+  'soil_soon_title': {'en': 'Soil testing is on its way', 'ur': 'مٹی کی جانچ جلد آ رہی ہے'},
+  'soil_soon_body': {'en': 'You will be able to read a lab report or test your soil here. Until then, Zarai Help answers questions about fertiliser and soil.', 'ur': 'یہاں آپ لیب رپورٹ پڑھ سکیں گے یا اپنی مٹی جانچ سکیں گے۔ تب تک زرعی مدد کھاد اور مٹی کے سوالات کے جواب دیتی ہے۔'},
+
+  // Marketplace: listing form
+  'per_maund_short': {'en': 'Rs per maund', 'ur': 'روپے فی من'},
+  'grade_desc_Premium': {'en': 'Export quality, sorted and cleaned.', 'ur': 'برآمدی معیار، چھانٹی اور صفائی شدہ۔'},
+  'grade_desc_Standard': {'en': 'Market average, acceptable moisture.', 'ur': 'منڈی کا اوسط معیار، نمی مناسب۔'},
+  'grade_desc_Economy': {'en': 'Below average, for bulk use.', 'ur': 'اوسط سے کم، تھوک استعمال کے لیے۔'},
+  'add_photo': {'en': 'Add photo', 'ur': 'تصویر شامل کریں'},
+  'remove_photo': {'en': 'Remove photo', 'ur': 'تصویر ہٹائیں'},
+  'pick_date': {'en': 'Choose a date', 'ur': 'تاریخ چنیں'},
+  'asking_price_help': {'en': 'Price per maund that buyers will see.', 'ur': 'فی من قیمت جو خریدار دیکھیں گے۔'},
+
+  // Marketplace: accept
+  'accept_review_hint': {'en': 'Check the deal with {name}. Confirming closes the sale and tells the buyer.', 'ur': '{name} کے ساتھ سودا دیکھ لیں۔ تصدیق کرنے سے فروخت طے ہو جائے گی اور خریدار کو اطلاع ملے گی۔'},
+
+  // Marketplace: chat
+  'send': {'en': 'Send', 'ur': 'بھیجیں'},
+
+  // Marketplace: deal
+  'done': {'en': 'Done', 'ur': 'ٹھیک ہے'},
+  'v:JazzCash': {'en': 'JazzCash', 'ur': 'جاز کیش'},
+  'v:Easypaisa': {'en': 'Easypaisa', 'ur': 'ایزی پیسہ'},
+
+  // Marketplace: rates
+  'rates_total': {'en': '{n} active listings, {qty} maunds on offer', 'ur': '{n} فعال لسٹنگز، {qty} من دستیاب'},
+
+  // Marketplace: buyer product
+  'min_order': {'en': 'Smallest order', 'ur': 'کم سے کم آرڈر'},
+
+  // Marketplace: place bid
+  'place_bid': {'en': 'Place a bid', 'ur': 'بولی لگائیں'},
+  'bid_market_range': {'en': 'Today on ZaraiLink this crop asks Rs {min} to {max} per maund.', 'ur': 'آج زرعی لنک پر یہ فصل {min} سے {max} روپے فی من مانگی جا رہی ہے۔'},
+  'bid_min_qty': {'en': 'At least {qty} maunds', 'ur': 'کم از کم {qty} من'},
+  'bid_err_too_much': {'en': 'That is more than the farmer has for sale.', 'ur': 'یہ کسان کے پاس موجود مقدار سے زیادہ ہے۔'},
+  'bid_err_too_little': {'en': 'Bid for at least {qty} maunds.', 'ur': 'کم از کم {qty} من کی بولی لگائیں۔'},
+  'subtotal': {'en': 'Subtotal', 'ur': 'ذیلی رقم'},
+  'platform_fee': {'en': 'Platform fee (1%)', 'ur': 'پلیٹ فارم فیس (1%)'},
+  'total_bid_value': {'en': 'Total bid value', 'ur': 'بولی کی کل رقم'},
+  'submit_bid': {'en': 'Submit bid', 'ur': 'بولی بھیجیں'},
+  'bid_sent': {'en': 'Bid sent. The farmer will reply in this chat.', 'ur': 'بولی بھیج دی گئی۔ کسان اسی چیٹ میں جواب دے گا۔'},
+
+  // Marketplace: chat placeholder
+  'chat_none_title': {'en': 'No conversation yet', 'ur': 'ابھی کوئی بات چیت نہیں'},
+  'chat_none_body': {'en': 'Open the listing and tap Start negotiation to talk to this farmer.', 'ur': 'اس کسان سے بات کرنے کے لیے لسٹنگ کھولیں اور "بات چیت شروع کریں" دبائیں۔'},
+
+  // Marketplace: bid placed
+  'bid_placed_title': {'en': 'Bid placed', 'ur': 'بولی لگ گئی'},
+
+  // Crops
+  'v:Chilli': {'en': 'Chilli', 'ur': 'مرچ'},
+  'v:Sorghum': {'en': 'Sorghum', 'ur': 'جوار'},
+  'v:Millet': {'en': 'Millet', 'ur': 'باجرہ'},
+  'v:Gram': {'en': 'Gram', 'ur': 'چنا'},
+  'v:Lentil': {'en': 'Lentil', 'ur': 'مسور'},
+  'v:Mustard': {'en': 'Mustard', 'ur': 'سرسوں'},
+  'v:Garlic': {'en': 'Garlic', 'ur': 'لہسن'},
+  'v:Okra': {'en': 'Okra', 'ur': 'بھنڈی'},
+  'v:Cauliflower': {'en': 'Cauliflower', 'ur': 'پھول گوبھی'},
+  'v:Spinach': {'en': 'Spinach', 'ur': 'پالک'},
+  'v:Peas': {'en': 'Peas', 'ur': 'مٹر'},
+  'v:Cucumber': {'en': 'Cucumber', 'ur': 'کھیرا'},
+  'v:Brinjal': {'en': 'Brinjal', 'ur': 'بینگن'},
+  'v:Kinnow': {'en': 'Kinnow', 'ur': 'کینو'},
+  'v:Guava': {'en': 'Guava', 'ur': 'امرود'},
+  'v:Dates': {'en': 'Dates', 'ur': 'کھجور'},
+  'v:Pomegranate': {'en': 'Pomegranate', 'ur': 'انار'},
+  'v:Watermelon': {'en': 'Watermelon', 'ur': 'تربوز'},
+  'cat_grains': {'en': 'Grains & field crops', 'ur': 'اناج اور فصلیں'},
+  'disease_check_badge': {'en': 'Disease check', 'ur': 'بیماری جانچ'},
+  'disease_check_hint': {'en': 'Crops marked with a leaf can also be checked for disease from a photo.', 'ur': 'پتے کے نشان والی فصلوں کی تصویر سے بیماری بھی جانچی جا سکتی ہے۔'},
+
+  // Auth: server-side half registration
+  'err_half_registered': {'en': "This number was only half registered on the server, so it can't log in or sign up again. The ZaraiLink admin needs to remove it in Supabase (Authentication, Users); then sign up again.", 'ur': 'یہ نمبر سرور پر ادھورا رجسٹر ہوا ہے، اس لیے نہ لاگ اِن ہو سکتا ہے نہ دوبارہ سائن اپ۔ زرعی لنک کے ایڈمن کو Supabase میں اسے ہٹانا ہوگا، پھر دوبارہ سائن اپ کریں۔'},
+
+  // Market rates chart
+  'chart_range_title': {'en': 'Where the average sits', 'ur': 'اوسط قیمت کہاں ہے'},
+  'chart_range_sub': {'en': 'Each bar runs from the lowest to the highest asking price for that crop; the dot is the average.', 'ur': 'ہر پٹی اس فصل کی کم سے زیادہ مانگی گئی قیمت تک ہے؛ نقطہ اوسط ہے۔'},
+  'chart_avg': {'en': 'Avg Rs {avg}', 'ur': 'اوسط {avg} روپے'},
+
+  // Disease scan: photo guide
+  'ps_title': {'en': 'How to take the photo', 'ur': 'تصویر کیسے لیں'},
+  'ps_intro': {'en': 'A good photo gives a correct answer. Follow these steps before you press Camera.', 'ur': 'اچھی تصویر سے ہی صحیح جواب ملتا ہے۔ کیمرہ دبانے سے پہلے یہ مراحل پورے کریں۔'},
+  'ps_good': {'en': 'Good photo: one leaf, close, sharp and in daylight', 'ur': 'اچھی تصویر: ایک پتا، قریب سے، صاف اور دن کی روشنی میں'},
+  'ps_avoid_title': {'en': 'These photos give wrong answers', 'ur': 'ایسی تصویریں غلط جواب دیتی ہیں'},
+  'ps_bad_blur': {'en': 'Blurry', 'ur': 'دھندلی'},
+  'ps_bad_far': {'en': 'Too far', 'ur': 'بہت دور سے'},
+  'ps_bad_dark': {'en': 'Too dark', 'ur': 'اندھیری'},
+  'ps_bad_glare': {'en': 'Sun glare', 'ur': 'دھوپ کی چمک'},
+  'ps_steps_title': {'en': 'Step by step', 'ur': 'قدم بہ قدم'},
+  'ps_step_n': {'en': 'Step {n}', 'ur': 'مرحلہ {n}'},
+  'ps_s1_t': {'en': 'Choose the crop first', 'ur': 'پہلے فصل چنیں'},
+  'ps_s1_b': {'en': 'Select your crop in the list on the scan screen. The check only knows the crop you choose, so the wrong crop gives a wrong answer.', 'ur': 'جانچ والی سکرین پر فہرست سے اپنی فصل چنیں۔ جانچ صرف چنی ہوئی فصل کو پہچانتی ہے، اس لیے غلط فصل چننے سے جواب بھی غلط آئے گا۔'},
+  'ps_s2_t': {'en': 'Pick a leaf that shows the problem', 'ur': 'ایسا پتا چنیں جس پر بیماری نظر آئے'},
+  'ps_s2_b': {'en': 'Choose a fresh leaf with clear spots, yellowing or marks. Do not use a dry, dead or torn leaf.', 'ur': 'ایسا تازہ پتا چنیں جس پر دھبے، پیلاہٹ یا نشان صاف نظر آئیں۔ سوکھا، مرا ہوا یا پھٹا ہوا پتا استعمال نہ کریں۔'},
+  'ps_s3_t': {'en': 'Clean the leaf and the camera', 'ur': 'پتا اور کیمرہ صاف کریں'},
+  'ps_s3_b': {'en': 'Gently shake off dust or water drops. Wipe the phone camera lens with a soft cloth.', 'ur': 'پتے سے مٹی یا پانی کے قطرے آہستہ سے جھاڑ دیں۔ فون کے کیمرے کا شیشہ نرم کپڑے سے صاف کریں۔'},
+  'ps_s4_t': {'en': 'Find good daylight', 'ur': 'دن کی اچھی روشنی میں تصویر لیں'},
+  'ps_s4_b': {'en': 'Morning or evening light, or light shade, works best. Avoid strong midday sun, dark shadows and the flash.', 'ur': 'صبح یا شام کی روشنی، یا ہلکی چھاؤں سب سے بہتر ہے۔ دوپہر کی تیز دھوپ، گہرے سائے اور فلیش سے بچیں۔'},
+  'ps_s5_t': {'en': 'Use a plain background', 'ur': 'پیچھے سادہ پس منظر رکھیں'},
+  'ps_s5_b': {'en': 'Hold the leaf against your palm, a plain cloth or white paper, so other leaves and soil are not in the picture.', 'ur': 'پتے کے پیچھے اپنی ہتھیلی، سادہ کپڑا یا سفید کاغذ رکھیں تاکہ تصویر میں دوسرے پتے اور مٹی نہ آئیں۔'},
+  'ps_s6_t': {'en': 'Go close: one leaf fills the photo', 'ur': 'قریب جائیں: ایک ہی پتا پوری تصویر بھرے'},
+  'ps_s6_b': {'en': 'Hold the phone about one hand-span (15 to 25 cm) from the leaf so it fills most of the picture. Do not zoom; move closer instead.', 'ur': 'فون کو پتے سے تقریباً ایک بالشت (15 سے 25 سینٹی میٹر) دور رکھیں تاکہ پتا تصویر کا زیادہ حصہ بھرے۔ زوم نہ کریں، بلکہ خود قریب جائیں۔'},
+  'ps_s7_t': {'en': 'Hold still and focus', 'ur': 'فون ساکن رکھیں اور فوکس کریں'},
+  'ps_s7_b': {'en': 'Tap the leaf on the screen so the camera focuses. Wait until the spots look sharp, then take the photo.', 'ur': 'سکرین پر پتے کو چھوئیں تاکہ کیمرہ فوکس کرے۔ دھبے صاف نظر آنے تک رکیں، پھر تصویر لیں۔'},
+  'ps_s8_t': {'en': 'Check the photo, retake if needed', 'ur': 'تصویر دیکھیں، ضرورت ہو تو دوبارہ لیں'},
+  'ps_s8_b': {'en': 'If the photo is blurry or dark, or the result is not sure, take another photo. Checking 2 or 3 different leaves gives a surer answer.', 'ur': 'اگر تصویر دھندلی یا اندھیری ہو، یا نتیجہ پکا نہ ہو، تو دوبارہ تصویر لیں۔ دو تین مختلف پتوں کی جانچ سے جواب زیادہ پکا ملتا ہے۔'},
+  'ps_crop_tip': {'en': 'For {crop}: {tip}', 'ur': '{crop} کے لیے: {tip}'},
+  'ps_start': {'en': 'Start scanning', 'ur': 'جانچ شروع کریں'},
+  'ps_dont_show': {'en': 'Do not show these steps every time', 'ur': 'یہ مراحل ہر بار نہ دکھائیں'},
+  'ps_reopen_note': {'en': 'You can open them again from the scan screen.', 'ur': 'آپ انہیں جانچ والی سکرین سے دوبارہ کھول سکتے ہیں۔'},
+  'ps_open': {'en': 'How to take a good photo', 'ur': 'اچھی تصویر کیسے لیں'},
 };

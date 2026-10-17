@@ -1,23 +1,27 @@
-import 'package:zarailink_app/core/l10n/app_strings.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-class SoilAnalysis  extends StatefulWidget{
-  @override
-  State<StatefulWidget> createState()=>SoilState();
-}
+import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/shared/widgets/widgets.dart';
 
-class SoilState extends State<SoilAnalysis>{
+/// Soil tab. The analysis feature is not built yet; this says so plainly.
+class SoilAnalysis extends StatelessWidget {
+  const SoilAnalysis({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Text(
-          '${context.tr('screen_soil')}\n${context.tr('coming_soon')}',
-          textAlign: TextAlign.center,
+    return Material(
+      color: ZaraiColors.chuna,
+      child: ZPage(
+        child: Center(
+          child: SingleChildScrollView(
+            child: ZEmptyState(
+              icon: ZIcons.soil,
+              title: context.tr('soil_soon_title'),
+              message: context.tr('soil_soon_body'),
+            ),
+          ),
         ),
       ),
     );
   }
-
 }

@@ -1,373 +1,216 @@
-import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../core/services/storage_service.dart';
-import '../../../core/theme/app_theme.dart';
-import '../providers/marketplace_providers.dart';
-import '../models/negotiation_models.dart';
-import '../models/order_models.dart';
-import '../screens/BuyDetails.dart';
 
-class HomePage extends ConsumerStatefulWidget {
+import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/features/profile/providers/account_provider.dart';
+import 'package:zarailink_app/shared/widgets/widgets.dart';
+
+import '../mandi_rates.dart';
+import '../models/negotiation_models.dart';
+import '../providers/marketplace_providers.dart';
+import '../screens/BuyDetails.dart';
+import '../screens/InsightsScreen.dart';
+import '../widgets/mandi_board.dart';
+import '../widgets/market_widgets.dart';
+
+/// Buyer dashboard → Home: greeting, buying at a glance, today's rates and
+/// listings worth a look.
+class HomePage extends ConsumerWidget {
+  const HomePage({super.key});
+
+  Future<void> _refresh(WidgetRef ref) async {
+    ref.invalidate(myOrdersProvider);
+    ref.invalidate(mandiRatesProvider);
+    await ref.refresh(marketListingsProvider.future).then((_) {}, onError: (_) {});
+  }
+
   @override
-  ConsumerState<HomePage> createState() => HomeState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hour = DateTime.now().hour;
+    final greeting = context.tr(hour < 12 ? 'good_morning' : (hour < 17 ? 'good_afternoon' : 'good_evening'));
+    final name = ref.watch(accountProvider).valueOrNull?.name?.split(' ').first ?? '';
+
+    return Material(
+      color: ZaraiColors.chuna,
+      child: ZScrollBody(
+        onRefresh: () => _refresh(ref),
+        children: [
+          ZHeroCard(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(greeting, style: ZType.bodySm.copyWith(color: ZHeroCard.onHeroMuted)),
+                      Text(
+                        name.isEmpty ? context.tr('buyer') : name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ZType.h1.copyWith(color: ZHeroCard.onHero),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Gap(16.h),
+          const _Stats(),
+          Gap(24.h),
+          _Rates(onAll: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Insightscreen()))),
+          Gap(24.h),
+          ZSectionHeader(title: context.tr('recommended')),
+          const _Recommended(),
+        ],
+      ),
+    );
+  }
 }
 
-class HomeState extends ConsumerState<HomePage> {
-  static const Color _bg = AppColors.floralWhite;
-  static const Color _green = AppColors.pineGreen;
-  static const Color _textDark = AppColors.almostBlack;
-  static const Color _textGrey = AppColors.slate500;
-  static const Color _border = AppColors.slate200;
+class _Stats extends ConsumerWidget {
+  const _Stats();
 
-  String _userName = 'there';
+  /// 1,250,000 -> "1.3M", 45,000 -> "45K".
+  String _compact(double v) {
+    if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(1)}M';
+    if (v >= 1000) return '${(v / 1000).toStringAsFixed(0)}K';
+    return rs(v);
+  }
 
   @override
-  void initState() {
-    super.initState();
-    _loadUser();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orders = ref.watch(myOrdersProvider).valueOrNull;
+    final spent = orders == null
+        ? null
+        : [...orders.confirmedOrders, ...orders.completedOrders].fold<double>(0, (s, o) => s + o.totalPrice);
+    String n(int? v) => v == null ? '–' : '$v';
+    return ZPanel(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _ColoredStat(icon: ZIcons.bids, color: ZaraiColors.sky, value: n(orders?.activeBids.length), label: context.tr('active_bids'))),
+            const VerticalDivider(width: 20),
+            Expanded(
+              child: _ColoredStat(
+                icon: ZIcons.delivery,
+                color: ZaraiColors.harvest,
+                value: n(orders?.confirmedOrders.length),
+                label: context.tr('confirmed_orders'),
+              ),
+            ),
+            const VerticalDivider(width: 20),
+            Expanded(
+              child: _ColoredStat(
+                icon: ZIcons.money,
+                color: ZaraiColors.leaf,
+                value: spent == null ? '–' : '${context.tr('rs')} ${_compact(spent)}',
+                label: context.tr('total_spent'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
+}
 
-  Future<void> _loadUser() async {
-    final name = await StorageService.instance.getUserName();
-    if (mounted && name != null && name.isNotEmpty) {
-      setState(() => _userName = name.split(' ').first);
-    }
-  }
+class _ColoredStat extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String value, label;
+  const _ColoredStat({required this.icon, required this.color, required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bg,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ZIconDisc(icon: icon, color: color, size: 34),
+        Gap(8.h),
+        ZStat(value: value, label: label, color: ZaraiColors.ink),
+      ],
+    );
+  }
+}
+
+class _Rates extends ConsumerWidget {
+  final VoidCallback onAll;
+  const _Rates({required this.onAll});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rates = ref.watch(mandiRatesProvider);
+    final list = rates.valueOrNull ?? const <CropRate>[];
+    if (rates.hasError || (rates.hasValue && list.isEmpty)) return const SizedBox.shrink();
+    return MandiBoard(
+      title: context.tr('screen_insights'),
+      subtitle: context.tr('board_sub'),
+      rates: list,
+      limit: 3,
+      body: rates.isLoading && list.isEmpty
+          ? Padding(
+              padding: EdgeInsets.symmetric(vertical: 24.h),
+              child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: ZaraiColors.sarson)),
+            )
+          : null,
+      footer: InkWell(
+        onTap: onAll,
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(18.w, 12.h, 12.w, 12.h),
+          child: Row(
             children: [
-              _buildGreeting(),
-              SizedBox(height: 20.h),
-              _buildStatsRow(),
-              SizedBox(height: 12.h),
-              _buildTotalSpentCard(),
-              SizedBox(height: 20.h),
-              _buildRecommendedSection(),
-              SizedBox(height: 80.h),
+              Expanded(child: Text(context.tr('board_all'), style: ZType.label.copyWith(color: ZaraiColors.sarson))),
+              Icon(ZIcons.chevronForward, color: ZaraiColors.sarson, size: 22.sp),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  // ─────────────────────────────────────────────
-  // Greeting
-  // ─────────────────────────────────────────────
-  Widget _buildGreeting() {
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12 ? context.tr('good_morning') :
-                     hour < 17 ? context.tr('good_afternoon') : context.tr('good_evening');
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(greeting, style: TextStyle(fontSize: 14.sp, color: _textGrey)),
-      SizedBox(height: 2.h),
-      Text(context.tr('welcome_back_name', {'name': _userName}), style: TextStyle(fontSize: 24.sp,
-          color: _textDark, fontWeight: FontWeight.w700)),
-    ]);
-  }
+class _Recommended extends ConsumerWidget {
+  const _Recommended();
 
-  // ─────────────────────────────────────────────
-  // Stats Row (Live from API)
-  // ─────────────────────────────────────────────
-  Widget _buildStatsRow() {
-    final ordersAsync = ref.watch(myOrdersProvider);
-
-    return ordersAsync.when(
-      data: (data) {
-        final activeBids = data.activeBids.length;
-        final pendingOrders = data.confirmedOrders.length;
-        return Row(
-          children: [
-            Expanded(
-              child: _buildStatCard(
-                icon: Icons.gavel_rounded,
-                iconBg: AppColors.mintCream,
-                iconColor: _green,
-                value: '$activeBids',
-                label: context.tr('active_bids'),
-              ),
-            ),
-            SizedBox(width: 12.w),
-            Expanded(
-              child: _buildStatCard(
-                icon: Icons.local_shipping_outlined,
-                iconBg: AppColors.orange50,
-                iconColor: AppColors.orange800,
-                value: '$pendingOrders',
-                label: context.tr('confirmed_orders'),
-              ),
-            ),
-          ],
-        );
-      },
-      loading: () => Row(
-        children: [
-          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '...', label: context.tr('active_bids'))),
-          SizedBox(width: 12.w),
-          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '...', label: context.tr('confirmed_orders'))),
-        ],
-      ),
-      error: (_, __) => Row(
-        children: [
-          Expanded(child: _buildStatCard(icon: Icons.gavel_rounded, iconBg: AppColors.mintCream, iconColor: _green, value: '-', label: context.tr('active_bids'))),
-          SizedBox(width: 12.w),
-          Expanded(child: _buildStatCard(icon: Icons.local_shipping_outlined, iconBg: AppColors.orange50, iconColor: AppColors.orange800, value: '-', label: context.tr('confirmed_orders'))),
-        ],
-      ),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final listings = ref.watch(marketListingsProvider);
+    return ZAsyncView<MarketBrowseResponse>(
+      value: listings,
+      errorMessage: context.tr('listings_failed'),
+      onRetry: () => ref.invalidate(marketListingsProvider),
+      isEmpty: (r) => r.items.isEmpty,
+      empty: ZEmptyState(icon: ZIcons.basket, title: context.tr('no_listings')),
+      data: (r) => MarketListingList(listings: r.items.take(8).toList()),
     );
-  }
-
-  Widget _buildStatCard({
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required String value,
-    required String label,
-  }) {
-    return Container(
-      padding: EdgeInsets.all(14.w),
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: _border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.matBlack.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38.w,
-            height: 38.w,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(10.r),
-            ),
-            child: Icon(icon, color: iconColor, size: 20.sp),
-          ),
-          SizedBox(height: 10.h),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 28.sp,
-              fontWeight: FontWeight.w700,
-              color: _textDark,
-              height: 1.0,
-            ),
-          ),
-          SizedBox(height: 4.h),
-          Text(
-            label,
-            style: TextStyle(fontSize: 12.sp, color: _textGrey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Total Spent Card (live from API)
-  // ─────────────────────────────────────────────
-  Widget _buildTotalSpentCard() {
-    final ordersAsync = ref.watch(myOrdersProvider);
-
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: _border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.matBlack.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38.w,
-            height: 38.w,
-            decoration: BoxDecoration(
-              color: AppColors.orange50,
-              borderRadius: BorderRadius.circular(10.r),
-            ),
-            child: Icon(Icons.receipt_long_outlined,
-                color: AppColors.orange800, size: 20.sp),
-          ),
-          SizedBox(width: 14.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ordersAsync.when(
-                  data: (data) {
-                    double total = 0;
-                    for (final o in data.completedOrders) total += o.totalPrice;
-                    for (final o in data.confirmedOrders) total += o.totalPrice;
-                    
-                    final formatted = total == 0
-                        ? 'Rs 0'
-                        : total >= 1000000
-                            ? 'Rs ${(total / 1000000).toStringAsFixed(1)}M'
-                            : total >= 1000
-                                ? 'Rs ${(total / 1000).toStringAsFixed(0)}K'
-                                : 'Rs ${total.toStringAsFixed(0)}';
-                    return Text(
-                      formatted,
-                      style: TextStyle(
-                        fontSize: 22.sp,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
-                    );
-                  },
-                  loading: () => SizedBox(
-                    height: 20.h,
-                    width: 60.w,
-                    child: const LinearProgressIndicator(color: AppColors.forestGreen),
-                  ),
-                  error: (_, __) => Text(
-                    'Rs -',
-                    style: TextStyle(
-                      fontSize: 22.sp,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark,
-                    ),
-                  ),
-                ),
-                Text(
-                  context.tr('total_spent'),
-                  style: TextStyle(fontSize: 12.sp, color: _textGrey),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Recommended for You
-  // ─────────────────────────────────────────────
-  Widget _buildRecommendedSection() {
-    final listingsAsync = ref.watch(marketListingsProvider);
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(context.tr('recommended'), style: TextStyle(fontSize: 18.sp,
-          fontWeight: FontWeight.w700, color: _textDark)),
-      SizedBox(height: 14.h),
-      listingsAsync.when(
-        data: (data) {
-          final items = data.items;
-          if (items.isEmpty) {
-            return SizedBox(height: 100.h, child: Center(
-                child: Text(context.tr('no_listings'), style: TextStyle(
-                    fontSize: 13.sp, color: _textGrey))));
-          }
-          return SizedBox(height: 220.h,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: items.length,
-                separatorBuilder: (_, __) => SizedBox(width: 12.w),
-                itemBuilder: (_, i) => _LiveCard(listing: items[i]),
-              ));
-        },
-        loading: () => SizedBox(height: 180.h,
-            child: const Center(child: CircularProgressIndicator(
-                color: AppColors.forestGreen))),
-        error: (_, __) => SizedBox(height: 100.h, child: Center(
-            child: Text(context.tr('listings_failed'), style: TextStyle(
-                fontSize: 13.sp, color: AppColors.errorColor)))),
-      ),
-    ]);
   }
 }
 
-
-// ── Live listing card for Recommended section ─────────────────
-class _LiveCard extends StatelessWidget {
-  final MarketListing listing;
-  const _LiveCard({required this.listing});
+/// Market listings as rows; tapping one opens it for the buyer.
+class MarketListingList extends StatelessWidget {
+  final List<MarketListing> listings;
+  const MarketListingList({super.key, required this.listings});
 
   @override
   Widget build(BuildContext context) {
-    final price = listing.unitPricePkr.toStringAsFixed(0)
-        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
-
-    return GestureDetector(
-      onTap: () => Navigator.push(context, MaterialPageRoute(
-          builder: (_) => BuyProductDetails(item: {
-            'id': listing.id,
-            'name': listing.displayName,
-            'price': price,
-            'quantity': context.tr('qty_maund', {'qty': listing.quantityMaund.toStringAsFixed(0)}),
-            'photo': listing.imageUrl ?? '',
-            'location': listing.pickupLocation ?? '',
-            'farmer': listing.farmerName ?? '',
-            'grade': listing.qualityGrade,
-          }))),
-      child: Container(
-        width: 170.w,
-        decoration: BoxDecoration(color: AppColors.matWhite,
-            borderRadius: BorderRadius.circular(14.r),
-            border: Border.all(color: AppColors.slate200),
-            boxShadow: [BoxShadow(color: AppColors.matBlack.withOpacity(0.04),
-                blurRadius: 8, offset: const Offset(0, 2))]),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ClipRRect(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
-            child: listing.imageUrl?.isNotEmpty == true
-                ? Image.network(listing.imageUrl!, height: 110.h,
-                width: double.infinity, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _ph())
-                : _ph(),
+    return ZPanelList(
+      children: [
+        for (final l in listings)
+          ListingRow(
+            crop: l.cropType,
+            variety: l.variety,
+            imageUrl: l.imageUrl,
+            quantityMaund: l.quantityAvailableMaund,
+            pricePerMaund: l.unitPricePkr,
+            grade: l.qualityGrade,
+            place: l.pickupLocation,
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BuyProductDetails(listing: l))),
           ),
-          Padding(padding: EdgeInsets.all(10.w),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-            Text(listing.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w600,
-                    color: AppColors.almostBlack)),
-            SizedBox(height: 4.h),
-            if (listing.pickupLocation?.isNotEmpty == true)
-              Row(children: [
-                Icon(Icons.location_on_outlined, size: 11.sp,
-                    color: AppColors.slate500),
-                SizedBox(width: 2.w),
-                Expanded(child: Text(listing.pickupLocation!, maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10.sp,
-                        color: AppColors.slate500))),
-              ]),
-            SizedBox(height: 5.h),
-            Text(context.tr('price_per_maund_short', {'price': '$price'}), style: TextStyle(fontSize: 13.sp,
-                fontWeight: FontWeight.w700, color: AppColors.pineGreen)),
-          ])),
-        ]),
-      ),
+      ],
     );
   }
-
-  Widget _ph() => Container(height: 110.h, width: double.infinity,
-      color: AppColors.bone,
-      child: Icon(Icons.eco_rounded, size: 28.sp, color: AppColors.matGrey300));
 }

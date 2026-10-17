@@ -1,0 +1,348 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+
+import '../../../core/constants/crops.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../shared/widgets/widgets.dart';
+
+final _thousands = NumberFormat.decimalPattern('en');
+
+/// 4200 -> "4,200" (Western digits in both languages, as on mandi boards).
+String rs(num value) => _thousands.format(value.round());
+
+/// Quantity without trailing zeros: 120 -> "120", 2.5 -> "2.5".
+String qty(num value) => value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(1);
+
+/// Display name of a listing category (API value grains | vegetables | fruits).
+String categoryLabel(BuildContext context, String category) => switch (category) {
+      'grains' => context.tr('cat_grains'),
+      'vegetables' => context.trValue('Vegetables'),
+      'fruits' => context.trValue('Fruits'),
+      _ => context.trValue(category),
+    };
+
+/// Urdu lists use the Arabic comma.
+String listSep(BuildContext context) => Directionality.of(context) == TextDirection.rtl ? '، ' : ', ';
+
+/// Listing state: draft | active | sold | expired.
+class ListingStatusPill extends StatelessWidget {
+  final String status;
+  const ListingStatusPill({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, tone) = switch (status) {
+      'active' => ('Active', ZTone.good),
+      'sold' => ('Sold', ZTone.info),
+      'expired' => ('Expired', ZTone.bad),
+      _ => ('Draft', ZTone.neutral),
+    };
+    return ZStatusPill(label: context.trValue(label), tone: tone);
+  }
+}
+
+/// Bid / offer / negotiation state, as the API names it.
+class OfferStatusPill extends StatelessWidget {
+  final String status;
+  const OfferStatusPill({super.key, required this.status});
+
+  static ZTone toneOf(String s) {
+    final v = s.toLowerCase();
+    if (v.contains('accept') || v.contains('deal') || v.contains('confirm') || v.contains('complete')) {
+      return ZTone.good;
+    }
+    if (v.contains('reject') || v.contains('cancel') || v.contains('expire') || v.contains('closed')) {
+      return ZTone.bad;
+    }
+    if (v.contains('counter')) return ZTone.warn;
+    if (v.contains('pending') || v.contains('negotiat') || v.contains('open') || v.contains('active')) {
+      return ZTone.info;
+    }
+    return ZTone.neutral;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = status.replaceAll('_', ' ').trim();
+    final label = words.isEmpty ? status : words[0].toUpperCase() + words.substring(1);
+    return ZStatusPill(label: context.trValue(label), tone: toneOf(status));
+  }
+}
+
+/// A listing as one row: photo, crop, amount and grade, price on the end.
+/// Used for the farmer's own listings and for buyers browsing the market.
+class ListingRow extends StatelessWidget {
+  final String crop;
+  final String? variety;
+  final String? imageUrl;
+  final double quantityMaund;
+  final double pricePerMaund;
+  final String? grade;
+  final String? status;
+  final String? place;
+  final Widget? trailingBadge;
+  final VoidCallback? onTap;
+
+  const ListingRow({
+    super.key,
+    required this.crop,
+    this.variety,
+    this.imageUrl,
+    required this.quantityMaund,
+    required this.pricePerMaund,
+    this.grade,
+    this.status,
+    this.place,
+    this.trailingBadge,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = context.trValue(crop);
+    final meta = [
+      context.tr('qty_maunds', {'qty': qty(quantityMaund)}),
+      if (grade != null && grade!.isNotEmpty) context.trValue(grade!),
+      if (place != null && place!.isNotEmpty) place!,
+    ].join(listSep(context));
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.all(12.w),
+        child: Row(
+          children: [
+            ZNetImage(
+              url: imageUrl,
+              width: 64.w,
+              height: 64.w,
+              placeholderIcon: cropInfo(crop).icon,
+              placeholderColor: cropInfo(crop).color,
+            ),
+            Gap(12.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    variety == null || variety!.isEmpty ? name : '$name ($variety)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ZType.h3,
+                  ),
+                  Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis, style: ZType.caption),
+                  if (status != null || trailingBadge != null) ...[
+                    Gap(4.h),
+                    Wrap(spacing: 6.w, runSpacing: 4.h, children: [
+                      if (status != null) ListingStatusPill(status: status!),
+                      ?trailingBadge,
+                    ]),
+                  ],
+                ],
+              ),
+            ),
+            Gap(10.w),
+            ZFigure(
+              value: rs(pricePerMaund),
+              unit: context.tr('per_maund_short'),
+              size: 24,
+              color: ZaraiColors.nehar,
+              align: CrossAxisAlignment.end,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Rows separated by hairlines inside one panel.
+class ZPanelList extends StatelessWidget {
+  final List<Widget> children;
+  const ZPanelList({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return ZPanel(
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Rs. 4,200" in the app language.
+String fmt(double price) => tr('rs_amount', {'amount': rs(price)});
+
+/// Short order / bid reference, e.g. "#1A2B3C4D".
+String shortId(String id) {
+  final head = id.length > 8 ? id.substring(0, 8) : id;
+  return tr('order_no', {'id': head.toUpperCase()});
+}
+
+/// Label over a price figure.
+class PriceCell extends StatelessWidget {
+  final String label;
+  final double value;
+  final bool highlight;
+  const PriceCell({super.key, required this.label, required this.value, this.highlight = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: ZType.caption),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            '${tr('rs')} ${rs(value)}',
+            textDirection: TextDirection.ltr,
+            style: ZType.figure(24, color: highlight ? ZaraiColors.nehar : ZaraiColors.ink),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Progress through named stages: a line of segments with the stage names
+/// under them. [failed] colours the last reached stage red.
+class StepTrack extends StatelessWidget {
+  final List<String> labels;
+  final int done; // stages reached, 1-based
+  final bool failed;
+  const StepTrack({super.key, required this.labels, required this.done, this.failed = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < labels.length; i++) ...[
+          if (i > 0) Gap(6.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(2),
+                    color: i < done
+                        ? (failed && i == done - 1 ? ZaraiColors.blight : ZaraiColors.nehar)
+                        : ZaraiColors.rule,
+                  ),
+                ),
+                Gap(4.h),
+                Text(
+                  labels[i],
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ZType.caption.copyWith(
+                    fontSize: 11.sp,
+                    color: i < done ? ZaraiColors.ink : ZaraiColors.matti,
+                    fontWeight: i == done - 1 ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A bid, offer or order: who, its state, the prices, an optional message,
+/// and where it stands.
+class BidCard extends StatelessWidget {
+  final String name;
+  final String subtitle;
+  final String status;
+  final List<PriceCell> prices;
+  final String? message;
+  final StepTrack? steps;
+  final List<Widget> actions;
+  final VoidCallback? onTap;
+
+  const BidCard({
+    super.key,
+    required this.name,
+    required this.subtitle,
+    required this.status,
+    required this.prices,
+    this.message,
+    this.steps,
+    this.actions = const [],
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ZPanel(
+      onTap: onTap,
+      padding: EdgeInsets.all(14.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ZAvatar(name: name, size: 42),
+              Gap(12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ZType.h3),
+                    Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: ZType.caption),
+                  ],
+                ),
+              ),
+              OfferStatusPill(status: status),
+            ],
+          ),
+          Gap(12.h),
+          Row(
+            children: [
+              for (var i = 0; i < prices.length; i++) ...[
+                if (i > 0) Container(width: 1, height: 36.h, margin: EdgeInsets.symmetric(horizontal: 12.w), color: ZaraiColors.rule),
+                Expanded(child: prices[i]),
+              ],
+            ],
+          ),
+          if (message != null && message!.trim().isNotEmpty) ...[
+            Gap(10.h),
+            Container(
+              padding: EdgeInsets.all(10.w),
+              decoration: BoxDecoration(
+                color: ZaraiColors.chuna,
+                borderRadius: BorderRadius.circular(ZaraiRadius.small),
+                border: BorderDirectional(start: BorderSide(color: ZaraiColors.nehar.withValues(alpha: 0.5), width: 3)),
+              ),
+              child: Text(message!, textDirection: textDirOf(message), style: ZType.bodySm),
+            ),
+          ],
+          if (steps != null) ...[Gap(14.h), steps!],
+          if (actions.isNotEmpty) ...[
+            Gap(12.h),
+            Row(
+              children: [
+                for (var i = 0; i < actions.length; i++) ...[
+                  if (i > 0) Gap(8.w),
+                  Expanded(child: actions[i]),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

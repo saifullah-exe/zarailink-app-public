@@ -5,13 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/voice/voice_mic_button.dart';
 import '../../../core/voice/voice_service.dart';
+import '../../../shared/widgets/widgets.dart';
 import '../faq.dart';
+import '../providers/zarai_help_provider.dart';
 
-/// A question handed over from the global mic (MainPage) to the assistant tab.
-final pendingQuestionProvider = StateProvider<String?>((_) => null);
+export '../providers/zarai_help_provider.dart' show pendingQuestionProvider;
 
 /// Zarai Madad: farming / app-help answers by voice or text (SDS Module 13
 /// FE-2 FAQ, offline). Questions can also arrive from the global mic.
@@ -24,8 +24,6 @@ class Askaiscreen extends ConsumerStatefulWidget {
 
 class AIState extends ConsumerState<Askaiscreen> {
   final _input = TextEditingController();
-  String? _asked;
-  FaqEntry? _answer;
 
   bool get _urdu => Localizations.localeOf(context).languageCode == 'ur';
   String _q(FaqEntry e) => _urdu ? e.questionUr : e.questionEn;
@@ -40,134 +38,152 @@ class AIState extends ConsumerState<Askaiscreen> {
   void _speak(String text) => unawaited(speakAloud(ref.read(voiceServiceProvider), text));
 
   void _ask(String question) {
-    if (question.trim().isEmpty) return;
-    final e = matchFaq(question);
-    setState(() {
-      _asked = question.trim();
-      _answer = e;
-    });
-    _speak(e == null ? context.tr('faq_no_match') : _a(e));
+    final x = ref.read(zaraiHelpProvider.notifier).ask(question);
+    if (x == null) return;
+    FocusScope.of(context).unfocus();
+    _speak(x.answer == null ? context.tr('faq_no_match') : _a(x.answer!));
   }
 
   @override
   Widget build(BuildContext context) {
-    // question spoken on another screen (MainPage mic)
+    // A question spoken on another screen (MainPage mic).
     ref.listen<String?>(pendingQuestionProvider, (_, q) {
       if (q == null) return;
       ref.read(pendingQuestionProvider.notifier).state = null;
       _input.text = q;
       _ask(q);
     });
+    final exchange = ref.watch(zaraiHelpProvider);
 
-    return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
-      body: ListView(
-        padding: EdgeInsets.all(16.w),
+    return Material(
+      color: ZaraiColors.chuna,
+      child: ZScrollBody(
+        padding: EdgeInsets.only(top: 4.h, bottom: 96.h),
         children: [
-          Text(context.tr('zarai_madad'),
-              style: TextStyle(fontSize: 22.sp, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
-          SizedBox(height: 4.h),
-          Text(context.tr('zarai_madad_sub'),
-              style: TextStyle(fontSize: 13.sp, color: AppColors.textSecondary, height: 1.5)),
-          SizedBox(height: 16.h),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
+          Text(context.tr('zarai_madad_sub'), style: ZType.body.copyWith(color: ZaraiColors.matti)),
+          Gap(14.h),
+          ZPanel(
+            padding: EdgeInsets.all(14.w),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ZField(
+                  label: context.tr('ask_hint').replaceAll('...', ''),
                   controller: _input,
+                  hint: context.tr('ask_hint'),
+                  maxLines: 3,
                   textInputAction: TextInputAction.search,
                   onSubmitted: _ask,
-                  decoration: InputDecoration(
-                    hintText: context.tr('ask_hint'),
-                    filled: true,
-                    fillColor: AppColors.matWhite,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.r)),
+                  suffix: IconButton(
+                    tooltip: context.tr('ask_send'),
+                    onPressed: () => _ask(_input.text),
+                    icon: Icon(ZIcons.send, color: ZaraiColors.nehar, size: 22.sp),
                   ),
                 ),
-              ),
-              IconButton(
-                onPressed: () => _ask(_input.text),
-                icon: const Icon(Icons.send_rounded),
-                color: AppColors.forestGreen,
-              ),
-            ],
-          ),
-          SizedBox(height: 10.h),
-          VoiceMicButton(
-            label: context.tr('ask_by_voice'),
-            onTranscript: (t) async {
-              _input.text = t;
-              _ask(t);
-            },
-          ),
-          if (_asked != null) ...[
-            SizedBox(height: 16.h),
-            Container(
-              padding: EdgeInsets.all(14.w),
-              decoration: BoxDecoration(
-                color: AppColors.mintCream,
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(color: AppColors.lightMint),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(context.tr('you_asked', {'q': _asked!}),
-                      style: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary)),
-                  SizedBox(height: 8.h),
-                  if (_answer != null)
-                    Text(_q(_answer!),
-                        style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700, color: AppColors.deepGreen)),
-                  SizedBox(height: 6.h),
-                  Text(_answer == null ? context.tr('faq_no_match') : _a(_answer!),
-                      style: TextStyle(fontSize: 14.sp, height: 1.7, color: AppColors.textPrimary)),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: IconButton(
-                      onPressed: () => _speak(_answer == null ? context.tr('faq_no_match') : _a(_answer!)),
-                      icon: const Icon(Icons.volume_up_rounded),
-                      color: AppColors.forestGreen,
-                      tooltip: context.tr('listen'),
-                    ),
+                Gap(12.h),
+                VoiceMicButton(
+                  onTranscript: (t) async {
+                    _input.text = t;
+                    _ask(t);
+                  },
+                  builder: (context, recording, busy, onTap) => ZButton(
+                    kind: recording ? ZButtonKind.danger : ZButtonKind.tonal,
+                    label: context.tr(recording ? 'tap_to_stop' : 'ask_by_voice'),
+                    icon: recording ? ZIcons.stop : ZIcons.mic,
+                    loading: busy,
+                    onPressed: onTap,
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+          ),
+          if (exchange != null) ...[
+            Gap(16.h),
+            _AnswerPanel(
+              asked: exchange.question,
+              title: exchange.answer == null ? null : _q(exchange.answer!),
+              answer: exchange.answer == null ? context.tr('faq_no_match') : _a(exchange.answer!),
+              onListen: () =>
+                  _speak(exchange.answer == null ? context.tr('faq_no_match') : _a(exchange.answer!)),
             ),
           ],
-          SizedBox(height: 20.h),
-          Text(context.tr('common_questions'),
-              style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
-          SizedBox(height: 6.h),
-          for (final e in faqEntries)
-            Card(
-              margin: EdgeInsets.only(bottom: 8.h),
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10.r),
-                side: BorderSide(color: AppColors.lightMint),
-              ),
-              child: ExpansionTile(
-                title: Text(_q(e), style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w600)),
-                childrenPadding: EdgeInsets.fromLTRB(16.w, 0, 8.w, 8.h),
-                children: [
-                  Text(_a(e), style: TextStyle(fontSize: 13.sp, height: 1.7)),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: IconButton(
-                      onPressed: () => _speak(_a(e)),
-                      icon: const Icon(Icons.volume_up_rounded),
-                      color: AppColors.forestGreen,
-                      tooltip: context.tr('listen'),
+          Gap(24.h),
+          ZSectionHeader(title: context.tr('common_questions')),
+          ZPanel(
+            child: Column(
+              children: [
+                for (var i = 0; i < faqEntries.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  Theme(
+                    // No extra lines from ExpansionTile; the panel draws them.
+                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      tilePadding: EdgeInsets.symmetric(horizontal: 14.w),
+                      childrenPadding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 10.h),
+                      iconColor: ZaraiColors.nehar,
+                      collapsedIconColor: ZaraiColors.matti,
+                      title: Text(_q(faqEntries[i]), style: ZType.label),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_a(faqEntries[i]), style: ZType.bodySm),
+                        _ListenButton(onPressed: () => _speak(_a(faqEntries[i]))),
+                      ],
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
-          SizedBox(height: 8.h),
-          Text(context.tr('faq_disclaimer'),
-              style: TextStyle(fontSize: 11.sp, color: AppColors.textSecondary, fontStyle: FontStyle.italic)),
-          SizedBox(height: 80.h), // room for the floating mic
+          ),
+          Gap(12.h),
+          Text(context.tr('faq_disclaimer'), style: ZType.caption),
         ],
+      ),
+    );
+  }
+}
+
+class _AnswerPanel extends StatelessWidget {
+  final String asked;
+  final String? title;
+  final String answer;
+  final VoidCallback onListen;
+  const _AnswerPanel({required this.asked, required this.title, required this.answer, required this.onListen});
+
+  @override
+  Widget build(BuildContext context) {
+    return ZPanel(
+      color: ZaraiColors.selectedTint,
+      borderColor: ZaraiColors.neharSoft,
+      padding: EdgeInsets.all(16.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.tr('you_asked', {'q': asked}), style: ZType.caption),
+          if (title != null) ...[
+            Gap(6.h),
+            Text(title!, style: ZType.h3.copyWith(color: ZaraiColors.nehar)),
+          ],
+          Gap(6.h),
+          Text(answer, style: ZType.body),
+          _ListenButton(onPressed: onListen),
+        ],
+      ),
+    );
+  }
+}
+
+class _ListenButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  const _ListenButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: TextButton.icon(
+        onPressed: onPressed,
+        icon: Icon(ZIcons.speaker, size: 18.sp),
+        label: Text(context.tr('listen')),
       ),
     );
   }

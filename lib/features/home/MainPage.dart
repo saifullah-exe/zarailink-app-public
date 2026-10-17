@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/disease_detection/providers/photo_guide_provider.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/home/HomeScreen.dart';
 import 'package:zarailink_app/features/profile/screens/farmer_profile_screen.dart';
@@ -10,7 +11,7 @@ import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
 import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/widgets.dart';
 import '../../../core/voice/intent_router.dart';
 import '../../../core/voice/voice_confirm.dart';
 import '../../../core/voice/voice_mic_button.dart';
@@ -19,13 +20,12 @@ import '../marketplace/screens/MarketPlacePage.dart';
 import '../marketplace/screens/InsightsScreen.dart';
 import 'voice_understanding.dart';
 
-class MainPage extends StatefulWidget {
-  @override
-  State<StatefulWidget> createState() => MainState();
-}
+/// Selected farmer tab: 0 home, 1 soil, 2 disease, 3 help, 4 profile.
+/// Profile is opened from the top bar, not the nav bar.
+final farmerTabProvider = StateProvider<int>((_) => 0);
 
-class MainState extends State<MainPage> {
-  int _currentIndex = 0;
+class MainPage extends ConsumerWidget {
+  const MainPage({super.key});
 
   static const _tabFor = {
     VoiceIntent.home: 0,
@@ -35,9 +35,15 @@ class MainState extends State<MainPage> {
     VoiceIntent.profile: 4,
   };
 
-  void _onVoiceIntent(VoiceIntent intent, {String? crop}) {
+  // Titles for the top bar (Home draws its own header)
+  static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_ai_assistant', 'nav_profile'];
+
+  void _onVoiceIntent(BuildContext context, WidgetRef ref, VoiceIntent intent, {String? crop}) {
     final tab = _tabFor[intent];
-    if (tab != null) return setState(() => _currentIndex = tab);
+    if (tab != null) {
+      ref.read(farmerTabProvider.notifier).state = tab;
+      return;
+    }
     final screen = switch (intent) {
       // "my crops" = the farmer's listings (first tab of the marketplace)
       VoiceIntent.marketplace || VoiceIntent.crop => Marketplacepage(),
@@ -48,71 +54,71 @@ class MainState extends State<MainPage> {
 
   /// Mic transcript -> screen. Weak (fuzzy-only) matches are confirmed first,
   /// and every outcome is spoken back (SDS FR11.1, FR11.2).
-  Future<void> _onTranscript(String text) async {
-    final voice = ProviderScope.containerOf(context).read(voiceServiceProvider);
+  Future<void> _onTranscript(BuildContext context, WidgetRef ref, String text) async {
+    final voice = ref.read(voiceServiceProvider);
     final heard = understandCommand(text);
     final intent = heard.intent;
     if (intent == null) {
       // not a screen name: a farming / app question goes to Zarai Madad
       if (heard.faq != null) {
-        ProviderScope.containerOf(context).read(pendingQuestionProvider.notifier).state = text;
-        setState(() => _currentIndex = _tabFor[VoiceIntent.aiHelp]!);
+        ref.read(pendingQuestionProvider.notifier).state = text;
+        ref.read(farmerTabProvider.notifier).state = _tabFor[VoiceIntent.aiHelp]!;
         return;
       }
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('${context.tr('not_understood')}: $text')));
+      showZSnack(context, '${context.tr('not_understood')}: $text');
       unawaited(speakAloud(voice, context.tr('say_again')));
       return;
     }
     final screen = context.tr('screen_${intent.name}');
     if (!heard.exact) {
       final yes = await confirmByVoice(context, context.tr('did_you_mean', {'screen': screen}));
-      if (!yes || !mounted) return;
+      if (!yes || !context.mounted) return;
     }
     // the rates screen speaks the asked crop's rate itself
     final crop = heard.rateCrop;
     if (crop == null) unawaited(speakAloud(voice, context.tr('opening', {'screen': screen})));
-    _onVoiceIntent(intent, crop: crop);
+    if (context.mounted) _onVoiceIntent(context, ref, intent, crop: crop);
   }
 
-  // Titles for the top bar (Home draws its own header)
-  static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_ai_assistant', 'nav_profile'];
-
-  void _openTab(int index) => setState(() => _currentIndex = index);
-
   @override
-  Widget build(BuildContext context) {
-    final onProfile = _currentIndex == 4;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = ref.watch(farmerTabProvider);
+    void open(int i) => ref.read(farmerTabProvider.notifier).state = i;
+    // Opening the disease check (nav bar, home tile or voice) first shows how to take the photo.
+    ref.listen<int>(farmerTabProvider, (prev, next) {
+      if (next == 2 && prev != 2) maybeOpenPhotoGuide(context, ref);
+    });
+    // Nav bar slots: home, soil, [mic], disease, help -> tab index.
     return Scaffold(
       backgroundColor: ZaraiColors.chuna,
-      appBar: _currentIndex == 0
+      appBar: tab == 0
           ? null
-          : AppBar(
-              titleSpacing: 20.w,
-              title: Text(
-                context.tr(_titleKeys[_currentIndex]),
-                style: TextStyle(fontSize: 21.sp, fontWeight: FontWeight.w700, height: 1.6),
-              ),
-              actions: [
-                if (!onProfile) _ProfileButton(onTap: () => _openTab(4)),
-                SizedBox(width: 12.w),
-              ],
+          : ZAppBar(
+              title: context.tr(_titleKeys[tab]),
+              showBack: false,
+              actions: [if (tab != 4) _ProfileButton(onTap: () => open(4))],
             ),
       body: IndexedStack(
-        index: _currentIndex,
+        index: tab,
         children: [
-          HomeScreen(onOpenTab: _openTab),
-          SoilAnalysis(),
+          HomeScreen(onOpenTab: open),
+          const SoilAnalysis(),
           const DiseaseScanScreen(showAppBar: false), // the top bar above is its app bar
-          Askaiscreen(),
-          FarmerProfileScreen(),
+          const Askaiscreen(),
+          const FarmerProfileScreen(),
         ],
       ),
-      bottomNavigationBar: _FarmNavBar(
-        current: _currentIndex,
-        onTap: _openTab,
-        mic: VoiceMicButton(
-          onTranscript: _onTranscript,
+      bottomNavigationBar: ZNavBar(
+        current: tab == 4 ? -1 : tab,
+        onTap: open,
+        items: [
+          ZNavItem(ZIcons.home, context.tr('nav_home')),
+          ZNavItem(ZIcons.soil, context.tr('nav_soil')),
+          ZNavItem(ZIcons.disease, context.tr('nav_disease')),
+          ZNavItem(ZIcons.help, context.tr('nav_ai')),
+        ],
+        center: VoiceMicButton(
+          onTranscript: (t) => _onTranscript(context, ref, t),
           builder: (context, recording, busy, onTap) =>
               _DockedMic(recording: recording, busy: busy, onTap: onTap),
         ),
@@ -134,98 +140,7 @@ class _ProfileButton extends StatelessWidget {
         backgroundColor: ZaraiColors.surface,
         side: const BorderSide(color: ZaraiColors.rule),
       ),
-      icon: Icon(Icons.person_rounded, color: ZaraiColors.nehar, size: 22.sp),
-    );
-  }
-}
-
-/// Four destinations around the voice button. Profile lives in the top bar.
-class _FarmNavBar extends StatelessWidget {
-  final int current;
-  final ValueChanged<int> onTap;
-  final Widget mic;
-  const _FarmNavBar({required this.current, required this.onTap, required this.mic});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget item(int index, IconData icon, IconData active, String key) => Expanded(
-          child: _NavItem(
-            selected: current == index,
-            icon: current == index ? active : icon,
-            label: context.tr(key),
-            onTap: () => onTap(index),
-          ),
-        );
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: ZaraiColors.surface,
-        border: Border(top: BorderSide(color: ZaraiColors.rule)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 70.h,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              item(0, Icons.home_outlined, Icons.home_rounded, 'nav_home'),
-              item(1, Icons.landscape_outlined, Icons.landscape_rounded, 'nav_soil'),
-              Expanded(child: mic),
-              item(2, Icons.eco_outlined, Icons.eco_rounded, 'nav_disease'),
-              item(3, Icons.forum_outlined, Icons.forum_rounded, 'nav_ai'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final bool selected;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  const _NavItem({required this.selected, required this.icon, required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? ZaraiColors.nehar : AppColors.textSecondary;
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          children: [
-            // A short canal-coloured mark on the bar's top edge, like a tab
-            // pulled up from a ledger.
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              height: 3,
-              width: selected ? 28.w : 0,
-              decoration: const BoxDecoration(
-                color: ZaraiColors.nehar,
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
-              ),
-            ),
-            const Spacer(),
-            Icon(icon, color: color, size: 24.sp),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.sp,
-                height: 1.7,
-                color: color,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      ),
+      icon: Icon(ZIcons.profile, color: ZaraiColors.nehar, size: 22.sp),
     );
   }
 }
@@ -271,7 +186,7 @@ class _DockedMic extends StatelessWidget {
                             height: 22.w,
                             child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
                           )
-                        : Icon(recording ? Icons.stop_rounded : Icons.mic_rounded, color: ink, size: 28.sp),
+                        : Icon(recording ? ZIcons.stop : ZIcons.mic, color: ink, size: 26.sp),
                   ),
                 ),
                 Text(

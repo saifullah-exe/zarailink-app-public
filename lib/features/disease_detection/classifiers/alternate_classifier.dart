@@ -1,21 +1,3 @@
-// ============================================================================
-// alternate_classifier.dart (was farmguardian_classifier.dart)
-//
-// Runs the FarmGuardian project's TFLite models (a friend's project, kept
-// separate from our own models) so both can be compared on the same photo.
-//
-// assets (pubspec.yaml lists assets/models/alternates/):
-//   assets/models/alternates/<crop>.tflite
-//   assets/models/alternates/<crop>_labels.txt   (order from their modelConfig.js)
-//   crops: tomato, wheat (rice, maize, potato removed)
-//   (maize removed 2026-10-10: failed the phone test, our own maize model is used)
-//
-// MODEL INPUT (different from OUR models!):
-//   RGB, float32, pixels DIVIDED BY 255 (0-1), whole image squashed to 224x224
-//   with bilinear filtering, exactly like their TFLiteClassifierModule.java.
-//   Checked on a PC: their tomato model scored 91% on our tomato test images
-//   with /255 and 11% with raw 0-255 pixels.
-// ============================================================================
 
 import 'dart:io';
 
