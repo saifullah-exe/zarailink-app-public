@@ -5,12 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/voice/voice_service.dart';
+import '../../../shared/widgets/widgets.dart';
 import '../mandi_rates.dart';
+import '../widgets/mandi_board.dart';
+import '../widgets/market_widgets.dart';
+import '../widgets/rate_range_chart.dart';
 
-/// Mandi Rates: average / lowest / highest asking price per crop on ZaraiLink.
-/// Opened by voice with [spokenCrop] ('wheat'), it reads that crop's rate aloud.
 class Insightscreen extends ConsumerStatefulWidget {
   final String? spokenCrop;
   const Insightscreen({super.key, this.spokenCrop});
@@ -22,8 +23,6 @@ class Insightscreen extends ConsumerStatefulWidget {
 class InsightState extends ConsumerState<Insightscreen> {
   bool _spoken = false;
 
-  String _rs(double v) => v.toStringAsFixed(0);
-
   void _speakRate(List<CropRate> rates) {
     final crop = widget.spokenCrop;
     if (_spoken || crop == null) return;
@@ -32,92 +31,53 @@ class InsightState extends ConsumerState<Insightscreen> {
     final r = rateFor(rates, crop);
     final text = r == null
         ? context.tr('rate_none', {'crop': name})
-        : context.tr('rate_spoken', {'crop': name, 'avg': _rs(r.avg), 'n': '${r.listings}'});
+        : context.tr('rate_spoken', {'crop': name, 'avg': r.avg.toStringAsFixed(0), 'n': '${r.listings}'});
     unawaited(speakAloud(ref.read(voiceServiceProvider), text));
   }
 
   @override
   Widget build(BuildContext context) {
     final rates = ref.watch(mandiRatesProvider);
-    return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
-      appBar: AppBar(
-        backgroundColor: AppColors.backgroundColor,
-        elevation: 0,
-        title: Text(context.tr('screen_insights'),
-            style: TextStyle(fontSize: 18.sp, color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
-      ),
-      body: RefreshIndicator(
+    final list = rates.valueOrNull;
+    // Speak once, as soon as the rates are on screen.
+    if (list != null && !_spoken && widget.spokenCrop != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _speakRate(list);
+      });
+    }
+
+    return ZScaffold(
+      title: context.tr('screen_insights'),
+      body: ZScrollBody(
         onRefresh: () => ref.refresh(mandiRatesProvider.future),
-        child: rates.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => ListView(children: [
-            SizedBox(height: 120.h),
-            Center(child: Text(context.tr('listings_failed'))),
-            Center(
-              child: TextButton(
-                  onPressed: () => ref.invalidate(mandiRatesProvider), child: Text(context.tr('retry'))),
+        children: [
+          Text(context.tr('rates_sub'), style: ZType.bodySm.copyWith(color: ZaraiColors.matti)),
+          Gap(14.h),
+          ZAsyncView<List<CropRate>>(
+            value: rates,
+            onRetry: () => ref.invalidate(mandiRatesProvider),
+            isEmpty: (l) => l.isEmpty,
+            empty: ZEmptyState(icon: ZIcons.chart, title: context.tr('no_listings_found')),
+            loading: const MandiBoard(
+              body: Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator(color: ZaraiColors.sarson)),
+              ),
             ),
-          ]),
-          data: (list) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _speakRate(list);
-            });
-            return ListView(
-              padding: EdgeInsets.all(16.w),
-              children: [
-                Text(context.tr('rates_sub'),
-                    style: TextStyle(fontSize: 13.sp, color: AppColors.textSecondary, height: 1.5)),
-                SizedBox(height: 12.h),
-                if (list.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(top: 80.h),
-                    child: Center(child: Text(context.tr('no_listings_found'))),
-                  ),
-                for (final r in list)
-                  Card(
-                    elevation: 0,
-                    margin: EdgeInsets.only(bottom: 10.h),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12.r),
-                      side: BorderSide(color: AppColors.lightMint),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.all(14.w),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(context.trValue(r.crop),
-                                    style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w700)),
-                                SizedBox(height: 4.h),
-                                Text(
-                                  context.tr('rate_range', {'min': _rs(r.min), 'max': _rs(r.max)}),
-                                  style: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary),
-                                ),
-                                Text(
-                                  context.tr('rate_count', {
-                                    'n': '${r.listings}',
-                                    'qty': r.availableMaund.toStringAsFixed(0),
-                                  }),
-                                  style: TextStyle(fontSize: 12.sp, color: AppColors.textSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(context.tr('price_per_maund', {'price': _rs(r.avg)}),
-                              style: TextStyle(
-                                  fontSize: 16.sp, fontWeight: FontWeight.w800, color: AppColors.forestGreen)),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
+            data: (l) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [RateRangeChart(rates: l), Gap(16.h), MandiBoard(rates: l, showRange: true)],
+            ),
+          ),
+          Gap(10.h),
+          Text(
+            context.tr('rates_total', {
+              'n': '${list?.fold<int>(0, (n, r) => n + r.listings) ?? 0}',
+              'qty': rs(list?.fold<double>(0, (q, r) => q + r.availableMaund) ?? 0),
+            }),
+            style: ZType.caption,
+          ),
+        ],
       ),
     );
   }

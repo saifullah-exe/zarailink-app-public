@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
@@ -36,14 +37,14 @@ void main() {
   });
 
   testWidgets('DiseaseScanScreen renders scanner UI with crop selector and supports Cotton', (WidgetTester tester) async {
-    await tester.pumpWidget(
+    await tester.pumpWidget(ProviderScope(child:
       ScreenUtilInit(
         designSize: const Size(393, 873),
         builder: (context, child) => const MaterialApp(
           home: DiseaseScanScreen(),
         ),
       ),
-    );
+    ));
 
     // Initial frame
     await tester.pump();
@@ -78,14 +79,14 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(
+    await tester.pumpWidget(ProviderScope(child:
       ScreenUtilInit(
         designSize: const Size(320, 600),
         builder: (context, child) => const MaterialApp(
           home: DiseaseScanScreen(),
         ),
       ),
-    );
+    ));
 
     await tester.pump();
     expect(find.text('Select Crop Model'), findsOneWidget);

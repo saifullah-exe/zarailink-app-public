@@ -2,9 +2,6 @@ import '../../core/voice/intent_router.dart';
 import '../../core/voice/mandate_parser.dart';
 import '../zarai_bot/faq.dart';
 
-/// What the main (floating) mic does with a transcript. Pure Dart: used by
-/// MainPage and compiled to JavaScript for the Voice Lab test page, so both
-/// always behave the same.
 class CommandUnderstanding {
   /// Screen to open, or null when the sentence names no screen.
   final VoiceIntent? intent;

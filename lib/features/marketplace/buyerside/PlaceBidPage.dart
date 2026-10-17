@@ -1,412 +1,218 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../core/theme/app_theme.dart';
 
-class PlaceBidPage extends StatefulWidget {
-  final Map<String, dynamic> product;
+import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/shared/widgets/widgets.dart';
 
-  const PlaceBidPage({Key? key, required this.product}) : super(key: key);
+import '../mandi_rates.dart';
+import '../models/negotiation_models.dart';
+import '../providers/marketplace_providers.dart';
+import '../screens/BidCompleteScreen.dart';
+import '../services/listing_services.dart';
+import '../widgets/market_widgets.dart';
+
+class PlaceBidPage extends ConsumerStatefulWidget {
+  final MarketListing listing;
+  const PlaceBidPage({super.key, required this.listing});
+
+  /// ZaraiLink's service fee on a bid's value.
+  static const platformFeeRate = 0.01;
 
   @override
-  State<PlaceBidPage> createState() => _PlaceBidPageState();
+  ConsumerState<PlaceBidPage> createState() => _PlaceBidPageState();
 }
 
-class _PlaceBidPageState extends State<PlaceBidPage> {
-  static const Color _green = AppColors.pineGreen;
-  static const Color _textDark = AppColors.almostBlack;
-  static const Color _textGrey = AppColors.slate500;
-  static const Color _border = AppColors.slate200;
-  static const Color _bg = AppColors.floralWhite;
-  static const double _platformFeeRate = 0.01;
-
-  late final TextEditingController _priceController;
-  late final TextEditingController _quantityController;
-
-  double _offerPrice = 0;
-  double _quantity = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    final double asking = (widget.product['askingPrice'] as double?) ?? 315.0;
-    final int minOrder = (widget.product['minOrder'] as int?) ?? 1000;
-    _offerPrice = asking - 5;
-    _quantity = minOrder.toDouble() * 5;
-    _priceController = TextEditingController(text: _offerPrice.toInt().toString());
-    _quantityController = TextEditingController(text: _quantity.toInt().toString());
-  }
+class _PlaceBidPageState extends ConsumerState<PlaceBidPage> {
+  late final _price = TextEditingController(text: widget.listing.unitPricePkr.toStringAsFixed(0));
+  late final _qty = TextEditingController(
+    text: qty(widget.listing.minPartitionSizeMaund > 0 ? widget.listing.minPartitionSizeMaund : 1),
+  );
+  final _note = TextEditingController();
 
   @override
   void dispose() {
-    _priceController.dispose();
-    _quantityController.dispose();
+    for (final c in [_price, _qty, _note]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  double get _subtotal => _offerPrice * _quantity;
-  double get _platformFee => _subtotal * _platformFeeRate;
-  double get _total => _subtotal + _platformFee;
+  double get _p => double.tryParse(_price.text.trim()) ?? 0;
+  double get _q => double.tryParse(_qty.text.trim()) ?? 0;
 
-  void _onPriceChanged(String val) {
-    setState(() => _offerPrice = double.tryParse(val) ?? _offerPrice);
+  /// Key of the first problem, or null.
+  String? get _problem {
+    final l = widget.listing;
+    if (_p <= 0) return 'err_valid_price';
+    if (_q <= 0) return 'err_valid_qty';
+    if (_q > l.quantityAvailableMaund) return 'bid_err_too_much';
+    if (l.minPartitionSizeMaund > 0 && _q < l.minPartitionSizeMaund) return 'bid_err_too_little';
+    return null;
   }
 
-  void _onQtyChanged(String val) {
-    setState(() => _quantity = double.tryParse(val) ?? _quantity);
+  Future<void> _submit() async {
+    final problem = _problem;
+    if (problem != null) {
+      showZSnack(context, context.tr(problem, {'qty': qty(widget.listing.minPartitionSizeMaund)}), tone: ZTone.bad);
+      return;
+    }
+    final threadId = await ref.read(placeBidProvider.notifier).place(
+          listingId: widget.listing.id,
+          price: _p,
+          quantityMaund: _q,
+          note: _note.text.trim(),
+        );
+    if (!mounted) return;
+    if (threadId == null) {
+      showZSnack(context, context.tr('load_failed'), tone: ZTone.bad);
+      return;
+    }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BidPlacedScreen(
+          listing: widget.listing,
+          price: _p,
+          quantityMaund: _q,
+          note: _note.text.trim(),
+          threadId: threadId,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final double asking = (widget.product['askingPrice'] as double?) ?? 315.0;
-    final double mktMin = (widget.product['marketMin'] as double?) ?? (asking * 0.97);
-    final double mktMax = (widget.product['marketMax'] as double?) ?? (asking * 1.03);
-    final int minOrder = (widget.product['minOrder'] as int?) ?? 1000;
-    final String unit = (widget.product['unit'] as String?) ?? '/ kg';
-    final String name = (widget.product['name'] as String?) ?? 'Product';
-    final String badge = (widget.product['badge'] as String?) ?? 'Premium';
-    final String location = (widget.product['location'] as String?) ?? 'Pakistan';
-    final String image = (widget.product['image'] as String?) ?? '';
+    final l = widget.listing;
+    final busy = ref.watch(placeBidProvider).isLoading;
+    final rate = rateFor(ref.watch(mandiRatesProvider).valueOrNull ?? const [], l.cropType);
+    final number = [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,7}(\.\d{0,2})?'))];
 
-    return Scaffold(
-      backgroundColor: _bg,
-      appBar: AppBar(
-        backgroundColor: AppColors.matWhite,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        shadowColor: _border,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: _textDark, size: 22.sp),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Place Bid',
-          style: TextStyle(
-            fontSize: 17.sp,
-            fontWeight: FontWeight.w700,
-            color: _textDark,
+    return ZScaffold(
+      title: context.tr('place_bid'),
+      body: ZScrollBody(
+        children: [
+          ZPanel(
+            child: ListingRow(
+              crop: l.cropType,
+              variety: l.variety,
+              imageUrl: l.imageUrl,
+              quantityMaund: l.quantityAvailableMaund,
+              pricePerMaund: l.unitPricePkr,
+              grade: l.qualityGrade,
+              place: l.pickupLocation,
+            ),
           ),
-        ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Product Image
-            _buildProductImage(image, name, badge, location, asking, unit),
-            SizedBox(height: 20.h),
-            // Offer Price
-            _buildLabel('Offer Price'),
-            SizedBox(height: 8.h),
-            _buildPriceField(unit),
-            SizedBox(height: 6.h),
-            Text(
-              'Suggested market range: Rs. ${mktMin.toInt()} – ${mktMax.toInt()}',
-              style: TextStyle(fontSize: 11.sp, color: _textGrey),
+          if (rate != null) ...[
+            Gap(10.h),
+            ZBanner(
+              tone: ZTone.info,
+              icon: ZIcons.chart,
+              message: context.tr('bid_market_range', {'min': rs(rate.min), 'max': rs(rate.max)}),
             ),
-            SizedBox(height: 16.h),
-            // Quantity
-            _buildLabel('Quantity Requested'),
-            SizedBox(height: 8.h),
-            _buildQuantityField(),
-            SizedBox(height: 6.h),
-            Text(
-              'Minimum order: $minOrder kg',
-              style: TextStyle(fontSize: 11.sp, color: _textGrey),
-            ),
-            SizedBox(height: 20.h),
-            // Summary
-            _buildSummaryCard(),
-            SizedBox(height: 24.h),
-            // Submit Button
-            _buildSubmitButton(),
-            SizedBox(height: 24.h),
           ],
-        ),
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Product Info Block
-  // ─────────────────────────────────────────────
-  Widget _buildProductImage(
-    String image, String name, String badge, String location, double asking, String unit,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: _border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(14.r)),
-            child: Image.asset(
-              image,
-              height: 200.h,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                height: 200.h,
-                color: AppColors.bone,
-                child: Icon(Icons.image, color: _textGrey, size: 48.sp),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(14.w),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: 20.sp,
-                          fontWeight: FontWeight.w700,
-                          color: _textDark,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
-                      decoration: BoxDecoration(
-                        color: AppColors.orange50,
-                        borderRadius: BorderRadius.circular(20.r),
-                      ),
-                      child: Text(
-                        badge,
-                        style: TextStyle(
-                          fontSize: 11.sp,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.orange800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 6.h),
-                Row(
-                  children: [
-                    Icon(Icons.location_on_outlined, size: 13.sp, color: _textGrey),
-                    SizedBox(width: 3.w),
-                    Text(location, style: TextStyle(fontSize: 12.sp, color: _textGrey)),
-                  ],
-                ),
-                SizedBox(height: 12.h),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Asking Price',
-                      style: TextStyle(
-                        fontSize: 13.sp,
-                        fontWeight: FontWeight.w600,
-                        color: _textDark,
-                      ),
-                    ),
-                    Text(
-                      'Rs. ${asking.toInt()} ${unit.trim()}',
-                      style: TextStyle(
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Label
-  // ─────────────────────────────────────────────
-  Widget _buildLabel(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 14.sp,
-        fontWeight: FontWeight.w600,
-        color: _textDark,
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Price Field
-  // ─────────────────────────────────────────────
-  Widget _buildPriceField(String unit) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _priceController,
-              keyboardType: TextInputType.number,
-              style: TextStyle(fontSize: 15.sp, color: _textDark, fontWeight: FontWeight.w500),
-              onChanged: _onPriceChanged,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-                hintText: 'Rs. 0',
-                hintStyle: TextStyle(color: _textGrey),
-                prefixText: 'Rs.  ',
-                prefixStyle: TextStyle(fontSize: 15.sp, color: _textDark, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 14.w),
-            child: Text(
-              unit.trim(),
-              style: TextStyle(fontSize: 13.sp, color: _textGrey, fontWeight: FontWeight.w500),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Quantity Field
-  // ─────────────────────────────────────────────
-  Widget _buildQuantityField() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.matWhite,
-        borderRadius: BorderRadius.circular(10.r),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _quantityController,
-              keyboardType: TextInputType.number,
-              style: TextStyle(fontSize: 15.sp, color: _textDark, fontWeight: FontWeight.w500),
-              onChanged: _onQtyChanged,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
-                hintText: '0',
-                hintStyle: TextStyle(color: _textGrey),
-              ),
-            ),
-          ),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 14.w),
-            child: Text(
-              'kg',
-              style: TextStyle(fontSize: 13.sp, color: _textGrey, fontWeight: FontWeight.w500),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Summary Card
-  // ─────────────────────────────────────────────
-  Widget _buildSummaryCard() {
-    return Container(
-      padding: EdgeInsets.all(16.w),
-      decoration: BoxDecoration(
-        color: AppColors.mintCream,
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(color: AppColors.lightMint),
-      ),
-      child: Column(
-        children: [
-          _buildSummaryRow('Subtotal', 'Rs. ${_subtotal.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}'),
-          SizedBox(height: 8.h),
-          _buildSummaryRow('Platform Fee (1%)', 'Rs. ${_platformFee.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}'),
-          SizedBox(height: 12.h),
-          Divider(color: AppColors.lightMint, thickness: 1),
-          SizedBox(height: 10.h),
+          Gap(20.h),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Total Bid Value',
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
+              Expanded(
+                child: ZField(
+                  label: context.tr('price_per_maund_rs'),
+                  controller: _price,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: number,
+                  textDirection: TextDirection.ltr,
                 ),
               ),
-              Text(
-                'Rs. ${_total.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}',
-                style: TextStyle(
-                  fontSize: 20.sp,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
+              Gap(10.w),
+              Expanded(
+                child: ZField(
+                  label: context.tr('qty_maunds_label'),
+                  controller: _qty,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: number,
+                  textDirection: TextDirection.ltr,
+                  helper: l.minPartitionSizeMaund > 0
+                      ? context.tr('bid_min_qty', {'qty': qty(l.minPartitionSizeMaund)})
+                      : null,
                 ),
               ),
             ],
           ),
+          Gap(14.h),
+          ZField(label: context.tr('note_optional'), controller: _note, maxLines: 2),
+          Gap(20.h),
+          ListenableBuilder(
+            listenable: Listenable.merge([_price, _qty]),
+            builder: (context, _) {
+              final subtotal = _p * _q;
+              final fee = subtotal * PlaceBidPage.platformFeeRate;
+              return ZPanel(
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
+                child: Column(
+                  children: [
+                    ZInfoRow(icon: ZIcons.money, label: context.tr('subtotal'), value: fmt(subtotal)),
+                    ZInfoRow(icon: ZIcons.info, label: context.tr('platform_fee'), value: fmt(fee)),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10.h),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(context.tr('total_bid_value'), style: ZType.label)),
+                          Text(
+                            '${context.tr('rs')} ${rs(subtotal + fee)}',
+                            textDirection: TextDirection.ltr,
+                            style: ZType.figure(28, color: ZaraiColors.nehar),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSummaryRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: TextStyle(fontSize: 13.sp, color: _textGrey)),
-        Text(
-          value,
-          style: TextStyle(fontSize: 13.sp, fontWeight: FontWeight.w600, color: _textDark),
-        ),
-      ],
-    );
-  }
-
-  // ─────────────────────────────────────────────
-  // Submit Button
-  // ─────────────────────────────────────────────
-  Widget _buildSubmitButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 54.h,
-      child: ElevatedButton.icon(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Bid submitted successfully!')),
-          );
-          Navigator.pop(context);
-        },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _green,
-          foregroundColor: AppColors.matWhite,
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.r)),
-        ),
-        icon: Icon(Icons.check_circle_outline, size: 20.sp),
-        label: Text(
-          'Submit Bid',
-          style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w700),
-        ),
+      bottomBar: ZBottomBar(
+        children: [ZButton(label: context.tr('submit_bid'), icon: ZIcons.bids, loading: busy, onPressed: _submit)],
       ),
     );
   }
 }
+
+/// Opens (or reuses) the negotiation for a listing and sends the bid as an
+/// offer on it. Returns the thread id, or null on error.
+class PlaceBidNotifier extends AutoDisposeAsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<String?> place({
+    required String listingId,
+    required double price,
+    required double quantityMaund,
+    required String note,
+  }) async {
+    state = const AsyncLoading();
+    String? id;
+    state = await AsyncValue.guard(() async {
+      final thread = await ListingService.startNegotiation(listingId);
+      await ListingService.sendOffer(
+        threadId: thread.id,
+        offeredPricePkr: price,
+        offeredQuantityMaund: quantityMaund,
+        messageToOtherParty: note.isEmpty ? null : note,
+      );
+      id = thread.id;
+    });
+    if (id != null) {
+      ref.invalidate(myThreadsProvider);
+      ref.invalidate(myOrdersProvider);
+    }
+    return id;
+  }
+}
+
+final placeBidProvider = AutoDisposeAsyncNotifierProvider<PlaceBidNotifier, void>(PlaceBidNotifier.new);

@@ -1,22 +1,3 @@
-// ============================================================================
-// tomato_combined_classifier.dart
-//
-// Tomato scan = two models on the same photo, one answer shown to the user:
-//   * main model   : our tomato_model_quant.tflite
-//   * Mosaic virus : assets/models/alternates/tomato.tflite (better on mosaic
-//                    in the phone comparison, 2026-10-08)
-//
-// Rules, in order:
-//  1. The second model says Mosaic virus with confidence >= kMosaicMinConf
-//     -> Mosaic virus.
-//  2. Our answer is a class that failed in the phone test (both models got it
-//     wrong: Bacterial spot, Septoria, Spider mites, Target spot)
-//     -> "Not sure - confirm with an expert"; the model's guesses are listed
-//        under "Other Possibilities".
-//  3. Otherwise our answer.
-// Tune kMosaicMinConf after more photos. Update kUnreliable when a class holds
-// up on 10+ phone photos.
-// ============================================================================
 
 import 'dart:io';
 

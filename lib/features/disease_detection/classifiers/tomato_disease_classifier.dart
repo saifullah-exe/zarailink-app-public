@@ -1,22 +1,3 @@
-// ============================================================================
-// tomato_disease_classifier.dart   (drop-in replacement for your current file)
-//
-// pubspec.yaml assets:
-//   - assets/models/tomato_model_quant.tflite
-//   - assets/models/tomato_labels.txt      (labels.txt from Kaggle, renamed)
-//   - assets/models/tomato_config.json     (config.json from Kaggle, renamed)
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-//
-// healthy_boost (tomato_config.json, default 1.0 = no change): the Healthy
-//   probability is multiplied by it, then all scores are renormalised, before
-//   the top class is picked (same rule as maize/sugarcane).
-//   > 1 = says Healthy more often (and calls more diseased leaves Healthy),
-//   < 1 = says Healthy less often. Change it only after phone-testing Healthy.
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';

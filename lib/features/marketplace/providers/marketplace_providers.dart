@@ -85,24 +85,7 @@ final listingBidsProvider = FutureProvider.autoDispose.family<List<FarmerBidMode
   return allBids;
 });
 
-// Provider for farmer's confirmed sales
-final confirmedSalesProvider = FutureProvider.autoDispose<List<ConfirmedOrder>>((ref) async {
-  // Assuming ListingService has a getConfirmedSales() or similar, if not we'll need to aggregate
-  // For now we'll rely on the backend, or just return an empty list if not implemented
-  try {
-     final response = await ListingService.getMyOrders();
-     return response.confirmedOrders; // Farmers are also buyers, but maybe we need farmer-specific sales?
-  } catch (_) {
-     return [];
-  }
-});
-
 // Provider for negotiation threads
 final myThreadsProvider = FutureProvider.autoDispose<List<ThreadSummary>>((ref) async {
   return await ListingService.getMyThreads();
-});
-
-// Provider for specific thread details
-final threadDetailProvider = FutureProvider.autoDispose.family<ThreadDetail, String>((ref, threadId) async {
-  return await ListingService.getThread(threadId);
 });

@@ -1,103 +1,44 @@
-import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/BidsPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/HomePage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MarketPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/ProfilePage.dart';
 import 'package:zarailink_app/features/marketplace/screens/NegotiationInboxScreen.dart';
+import 'package:zarailink_app/shared/widgets/widgets.dart';
 
-import '../../../core/theme/app_theme.dart';
+/// Selected buyer tab: 0 home, 1 market, 2 negotiations, 3 bids, 4 profile.
+final buyerTabProvider = StateProvider<int>((_) => 0);
 
-class MainPageBuyer extends StatefulWidget {
-  @override
-  State<StatefulWidget> createState() => MainState();
-}
-
-class MainState extends State<MainPageBuyer> {
-  int _currentIndex = 0;
-
-  // IndexedStack keeps all screens alive — preserves scroll & state
-  final List<Widget> _screens = [
-    HomePage(),
-    MarketPage(),
-    NegotiationInboxScreen(),
-    BidsPage(),
-    ProfilePage(),
-  ];
+/// Buyer dashboard. Tabs stay alive (IndexedStack) so scroll and search are
+/// kept when switching.
+class MainPageBuyer extends ConsumerWidget {
+  const MainPageBuyer({super.key});
 
   static const _titles = ['nav_home', 'nav_market', 'nav_negotiate', 'nav_my_bids', 'nav_profile'];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = ref.watch(buyerTabProvider);
     return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
-      appBar: AppBar(
-        backgroundColor: AppColors.backgroundColor,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: Text(
-          context.tr(_titles[_currentIndex]),
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-      ),
+      backgroundColor: ZaraiColors.chuna,
+      appBar: ZAppBar(title: context.tr(_titles[tab]), showBack: false),
       body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
+        index: tab,
+        children: const [HomePage(), MarketPage(), NegotiationInboxScreen(), BidsPage(), ProfilePage()],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.matBlack.withOpacity(0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          backgroundColor: AppColors.matWhite,
-          selectedItemColor: AppColors.forestGreen,
-          unselectedItemColor: AppColors.gray700,
-          type: BottomNavigationBarType.fixed,
-          selectedLabelStyle: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-          unselectedLabelStyle: const TextStyle(fontSize: 11),
-          onTap: (index) => setState(() => _currentIndex = index),
-          items: [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: context.tr('nav_home'),
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.storefront_outlined),
-              activeIcon: Icon(Icons.storefront_rounded),
-              label: context.tr('nav_market'),
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.forum_outlined),
-              activeIcon: Icon(Icons.forum_rounded),
-              label: context.tr('nav_negotiate'),
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.gavel_outlined),
-              activeIcon: Icon(Icons.gavel_rounded),
-              label: context.tr('nav_bids'),
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline_rounded),
-              activeIcon: Icon(Icons.person_rounded),
-              label: context.tr('nav_profile'),
-            ),
-          ],
-        ),
+      bottomNavigationBar: ZNavBar(
+        current: tab,
+        onTap: (i) => ref.read(buyerTabProvider.notifier).state = i,
+        items: [
+          ZNavItem(ZIcons.home, context.tr('nav_home')),
+          ZNavItem(ZIcons.market, context.tr('nav_market')),
+          ZNavItem(ZIcons.chat, context.tr('nav_negotiate')),
+          ZNavItem(ZIcons.bids, context.tr('nav_bids')),
+          ZNavItem(ZIcons.profile, context.tr('nav_profile')),
+        ],
       ),
     );
   }

@@ -1,17 +1,3 @@
-// ============================================================================
-// sugarcane_disease_classifier.dart
-// Adapted from tomato_disease_classifier.dart (only names/assets changed).
-//
-// pubspec.yaml assets:
-//   - assets/models/sugarcane_model_quant.tflite
-//   - assets/models/sugarcane_labels.txt      (from the Kaggle export zip)
-//   - assets/models/sugarcane_config.json     (from the Kaggle export zip)
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';

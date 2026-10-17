@@ -1,12 +1,9 @@
 import 'dart:developer' as dev;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/core/models/auth_response.dart';
 import 'package:zarailink_app/core/services/api_service.dart';
 import 'package:zarailink_app/features/auth/repositories/auth_repository.dart';
-
-// ============================================================
-// Auth State
-// ============================================================
 
 class AuthState {
   final bool isLoading;
@@ -96,10 +93,6 @@ class AuthState {
   }
 }
 
-// ============================================================
-// Auth Notifier
-// ============================================================
-
 class AuthNotifier extends Notifier<AuthState> {
   @override
   AuthState build() => const AuthState();
@@ -183,10 +176,6 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  // ── Resend OTP (OtpVerificationScreen) ──────────────────────
-  // Farmers: resend via farmerLogin or farmerSignup.
-  // Buyers: resend via buyerSignup (OTP fallback path).
-  // Does NOT set isOtpSent again (user is already on the OTP screen).
   Future<void> resendOtp() async {
     final phoneNumber = state.phoneNumber;
     if (phoneNumber == null) return;
@@ -221,14 +210,6 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  // ── Verify OTP (OtpVerificationScreen) ──────────────────────
-  // Farmers always use this path.
-  // Buyers reach this only when server sent OTP on signup (fallback).
-  //
-  // 503 "provision" recovery: if the server can't provision the account
-  // during verify-otp for a NEW farmer, it likely means a previous partial
-  // signup left the Supabase user already created. We try farmerLogin to
-  // send a fresh OTP so the user can verify against the existing account.
   Future<void> verifyOtp(String otp) async {
     if (state.phoneNumber == null) return;
     state = state.copyWith(
@@ -250,9 +231,6 @@ class AuthNotifier extends Notifier<AuthState> {
         );
       }
 
-      // Determine if profile setup is needed:
-      // isNewUser=false → returning farmer → dashboard
-      // isNewUser=true  → new farmer → ProfileSetupScreen
       final realName = await AuthRepository.instance.getRealFullName();
       final hasProfile =
           realName != null && realName.isNotEmpty && realName != 'New User';
@@ -270,11 +248,6 @@ class AuthNotifier extends Notifier<AuthState> {
         name: 'AuthNotifier',
       );
       
-      // 503 "provision" recovery:
-      // If the backend thinks this is a signup (because of the registration cache) 
-      // but Supabase says the user already exists, it returns 503.
-      // We recover by switching to the login flow (which ignores the signup cache)
-      // and sending a fresh OTP.
       if (e.statusCode == 503 && state.isNewUser && e.message.contains('provision')) {
         dev.log('[AuthNotifier.verifyOtp] Attempting 503 provision recovery...', name: 'AuthNotifier');
         try {
@@ -287,7 +260,11 @@ class AuthNotifier extends Notifier<AuthState> {
           return;
         } catch (recoveryErr) {
           dev.log('[AuthNotifier.verifyOtp] Recovery failed: $recoveryErr', name: 'AuthNotifier');
-          // Fall through to standard error handling if recovery fails
+          // Sign-in exists on the server but the farmer record does not: say so.
+          if (recoveryErr is ApiException && recoveryErr.statusCode == 404) {
+            state = state.copyWith(isLoading: false, error: tr('err_half_registered'));
+            return;
+          }
         }
       }
       
@@ -340,16 +317,6 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  // ── Buyer Signup (BuyerSignupScreen) ────────────────────────
-  // POST /auth/buyer/signup.
-  //
-  // Two possible server behaviours:
-  //   A) Server returns JWT tokens (per authentication_flow.md) →
-  //      sets isLoggedInViaPassword = true → BuyerSignupScreen navigates
-  //      straight to MainPageBuyer.
-  //   B) Server sends OTP instead (current server behaviour) →
-  //      sets isOtpSent = true → BuyerSignupScreen navigates to
-  //      OtpVerificationScreen → verifyOtp() → MainPageBuyer.
   Future<void> registerBuyer({
     required String phoneNumber,
     required String fullName,
@@ -472,7 +439,7 @@ class AuthNotifier extends Notifier<AuthState> {
       }
       if (e.statusCode == 404) return 'Phone number not registered.';
       if (e.statusCode == 503) {
-        return 'Server error. Please try again in a moment.';
+        return e.message.isNotEmpty ? e.message : 'Server error. Please try again in a moment.';
       }
       if (e.statusCode >= 500) {
         return e.message.isNotEmpty
@@ -499,10 +466,6 @@ class AuthNotifier extends Notifier<AuthState> {
     return match?.group(1) ?? 'Something went wrong. Please try again.';
   }
 }
-
-// ============================================================
-// Provider
-// ============================================================
 
 final authProvider = NotifierProvider<AuthNotifier, AuthState>(
   AuthNotifier.new,

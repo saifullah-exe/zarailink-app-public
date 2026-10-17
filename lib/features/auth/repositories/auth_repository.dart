@@ -9,9 +9,6 @@ class AuthRepository {
   final ApiClient _api = ApiClient.instance;
   final StorageService _storage = StorageService.instance;
 
-  // ── 1. Farmer Signup ───────────────────────────────────────
-  // Returns void on 201. Server sends OTP to the phone.
-  // Throws ApiException(409) if phone already registered.
   Future<void> farmerSignup({
     required String phoneNumber,
     required String fullName,
@@ -31,10 +28,6 @@ class AuthRepository {
     await _storage.savePhoneNumber(phoneNumber);
   }
 
-  // ── 2. Farmer Login ────────────────────────────────────────
-  // Returns void on 200. Server sends OTP to the phone.
-  // Throws ApiException(404) if not registered.
-  // Throws ApiException(403) if user has only buyer role.
   Future<void> farmerLogin({required String phoneNumber}) async {
     await _api.post('/api/v1/auth/farmer/login', {
       'phone_number': phoneNumber,
@@ -42,9 +35,6 @@ class AuthRepository {
     await _storage.savePhoneNumber(phoneNumber);
   }
 
-  // ── 3. Farmer Verify OTP ────────────────────────────────────
-  // Returns AuthResponse with tokens + user info.
-  // Throws ApiException(401) if OTP invalid/expired.
   Future<AuthResponse> farmerVerifyOtp(String phoneNumber, String otp) async {
     final res = await _api.post('/api/v1/auth/farmer/verify-otp', {
       'phone_number': phoneNumber,
@@ -75,15 +65,6 @@ class AuthRepository {
     }
   }
 
-  // ── 4. Buyer Signup ────────────────────────────────────────
-  // Per authentication_flow.md, POST /buyer/signup should return tokens (201).
-  // However, the server may still send OTP instead of tokens.
-  //
-  // Returns:
-  //   AuthResponse — server returned tokens directly (log in immediately)
-  //   null         — server sent OTP instead (proceed to OTP screen)
-  //
-  // Throws ApiException(409) if phone already registered.
   Future<AuthResponse?> buyerSignup({
     required String phoneNumber,
     required String fullName,
@@ -130,9 +111,6 @@ class AuthRepository {
     }
   }
 
-  // ── 4b. Buyer Verify OTP ─────────────────────────────────────
-  // Used when buyer signup sends OTP instead of tokens.
-  // Verifies OTP and returns tokens.
   Future<AuthResponse> buyerVerifyOtp(String phoneNumber, String otp) async {
     final res = await _api.post('/api/v1/auth/buyer/verify-otp', {
       'phone_number': phoneNumber,
@@ -163,11 +141,6 @@ class AuthRepository {
     }
   }
 
-  // ── 5. Buyer Login ─────────────────────────────────────────
-  // Returns AuthResponse with tokens directly.
-  // Throws ApiException(404) if not registered.
-  // Throws ApiException(403) if not a buyer.
-  // Throws ApiException(401) if wrong password.
   Future<AuthResponse> buyerLogin({
     required String phoneNumber,
     required String password,
@@ -244,9 +217,6 @@ class AuthRepository {
   // ── Get real full name from storage ────────────────────────
   Future<String?> getRealFullName() => _storage.getUserName();
 
-  // ── Private: flatten auth response ─────────────────────────
-  /// Handles both flat `{access_token, user}` and nested `{session: {access_token}, user}`.
-  /// Also handles the verify-otp shape: `{access_token, refresh_token, user_id, user: {id, phone}}`
   Map<String, dynamic> _flattenAuthResponse(
     Map<String, dynamic> json,
     String phoneNumber, {

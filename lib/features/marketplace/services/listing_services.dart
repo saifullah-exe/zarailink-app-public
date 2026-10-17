@@ -381,14 +381,6 @@ class ListingService {
     if (response.statusCode != 200) _throwFromResponse(response);
   }
 
-  // ══════════════════════════════════════════════════════════════
-  // MARKET (BUYER) ENDPOINTS
-  // ══════════════════════════════════════════════════════════════
-
-  // ── GET /api/v1/market/listings ───────────────────────────────────────
-  // Browse active listings. Redis-cached 120s on the backend.
-  // Uses optional auth: sends token if available, falls back to no-auth
-  // (handles both public access and role-gated access).
   static Future<MarketBrowseResponse> browseListings({
     String? cropType,
     String? category,
@@ -452,10 +444,6 @@ class ListingService {
     _throwFromResponse(response);
     throw Exception('Unreachable');
   }
-
-  // ══════════════════════════════════════════════════════════════
-  // NEGOTIATION ENDPOINTS (/negotiations)
-  // ══════════════════════════════════════════════════════════════
 
   // ── POST /api/v1/negotiations/listings/{listing_id}/start ────────────
   // Creates or resumes a negotiation thread. Returns ThreadDetail.
@@ -628,10 +616,6 @@ class ListingService {
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode != 201) _throwFromResponse(response);
   }
-
-  // ══════════════════════════════════════════════════════════════
-  // HELPERS
-  // ══════════════════════════════════════════════════════════════
 
   static Map<String, String> _authHeader(String token) => {
     'Authorization': 'Bearer $token',

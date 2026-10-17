@@ -1,15 +1,3 @@
-// ============================================================================
-// weather_features.dart
-// Turns hourly weather into the numbers the disease rules use.
-//
-// Windows end at "now" (the place's wall clock):
-//  * hourly features: the last 168 hours (7 days); rain_mm_14d: last 336 h
-//  * daily features: the last 7 COMPLETE local days (yesterday back 7 days)
-//  * next24_*: the next 24 hours (forecast)
-// A "wet hour" = relative humidity >= 90% or rain >= 0.1 mm (stand-in for
-// leaf wetness, which Open-Meteo does not give).
-// Disease follows weather by 1-2 weeks, so the past days matter most.
-// ============================================================================
 
 import 'weather_data.dart';
 

@@ -1,20 +1,3 @@
-// ============================================================================
-// disease_rules.dart
-// Loads assets/disease_context/disease_weather_rules.json and decides, for a
-// diagnosis, whether last week's weather SUPPORTS it, is NEUTRAL, is AGAINST
-// it, or does not matter (NO_LINK). Also finds a good time to spray.
-//
-// Hard rules (also in the backend spec):
-//  * this never changes the diagnosis and never turns anything into Healthy;
-//  * "Not sure" results get no verdict;
-//  * weather checks are code, not the LLM.
-//
-// Condition format in the JSON (nestable):
-//   {"f": "<feature>", "op": ">=|<=|>|<|between", "v": number | [lo, hi]}
-//   {"wet_hours": [lo, hi], "op": ..., "v": n}  wet hours at lo..hi °C (7 d)
-//   {"wet_spell": [lo, hi], "op": ..., "v": n}  longest wet run at lo..hi °C
-//   {"all": [ ... ]}, {"any": [ ... ]}
-// ============================================================================
 
 import 'dart:convert';
 

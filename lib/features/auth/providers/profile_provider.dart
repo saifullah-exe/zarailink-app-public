@@ -2,10 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
 
-// ============================================================
-// Profile State
-// ============================================================
-
 class ProfileState {
   final bool isLoading;
   final String? error;
@@ -32,10 +28,6 @@ class ProfileState {
     );
   }
 }
-
-// ============================================================
-// Profile Notifier
-// ============================================================
 
 class ProfileNotifier extends Notifier<ProfileState> {
   @override
@@ -77,10 +69,6 @@ class ProfileNotifier extends Notifier<ProfileState> {
     return match?.group(1) ?? msg;
   }
 }
-
-// ============================================================
-// Provider
-// ============================================================
 
 final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(
   ProfileNotifier.new,

@@ -1,46 +1,27 @@
-import 'dart:ui';
+import 'package:flutter/widgets.dart';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../../shared/widgets/widgets.dart';
 
+/// Older name for a status label. Picks the design-system tone closest to
+/// the colour it was given; prefer [ZStatusPill] in new code.
 class StatusBadge extends StatelessWidget {
   final Color bg;
   final Color textColor;
   final String label;
   final IconData? icon;
 
-  const StatusBadge({
-    required this.bg,
-    required this.textColor,
-    required this.label,
-    this.icon,
-  });
+  const StatusBadge({super.key, required this.bg, required this.textColor, required this.label, this.icon});
+
+  ZTone get _tone {
+    final hsl = HSLColor.fromColor(textColor);
+    if (hsl.saturation < 0.2) return ZTone.neutral;
+    final h = hsl.hue;
+    if (h < 20 || h >= 340) return ZTone.bad;
+    if (h < 60) return ZTone.warn;
+    if (h < 170) return ZTone.good;
+    return ZTone.info;
+  }
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20.r),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 13.sp, color: textColor),
-            SizedBox(width: 4.w),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.sp,
-              fontWeight: FontWeight.w700,
-              color: textColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ZStatusPill(label: label, tone: _tone, icon: icon);
 }

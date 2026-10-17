@@ -1,214 +1,183 @@
-import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import '../../../core/theme/app_theme.dart';
+
+import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/shared/widgets/widgets.dart';
+
+import '../models/negotiation_models.dart';
+import '../providers/marketplace_providers.dart';
 import '../services/listing_services.dart';
+import '../widgets/market_widgets.dart';
 import 'NegotiationThreadScreen.dart';
 
-// BuyProductDetails — shown when buyer taps a listing card.
-// The "Start Negotiation" button calls POST /negotiations/listings/{id}/start
-// and navigates to NegotiationThreadScreen with the returned thread_id.
+/// A listing as a buyer sees it. "Start negotiation" opens (or reuses) a
+/// thread with the farmer: POST /negotiations/listings/{id}/start.
+class BuyProductDetails extends ConsumerWidget {
+  final MarketListing listing;
+  const BuyProductDetails({super.key, required this.listing});
 
-class BuyProductDetails extends StatefulWidget {
-  final Map<String, String> item;
-  const BuyProductDetails({Key? key, required this.item}) : super(key: key);
-
-  @override
-  State<BuyProductDetails> createState() => _BuyProductDetailsState();
-}
-
-class _BuyProductDetailsState extends State<BuyProductDetails> {
-  static const Color _green = AppColors.pineGreen;
-  static const Color _greenLight = AppColors.green50;
-  static const Color _textDark = AppColors.almostBlack;
-  static const Color _textGrey = AppColors.slate500;
-  static const Color _border = AppColors.slate200;
-  static const Color _bg = AppColors.floralWhite;
-  static const Color _tan = AppColors.wheat;
-
-  bool _starting = false;
-
-  Future<void> _startNegotiation() async {
-    final listingId = widget.item['id'] ?? '';
-    if (listingId.isEmpty) return;
-    setState(() => _starting = true);
-    try {
-      final thread = await ListingService.startNegotiation(listingId);
-      if (mounted) {
-        Navigator.push(context, MaterialPageRoute(
-            builder: (_) => NegotiationThreadScreen(threadId: thread.id)));
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString().replaceFirst('Exception: ', '')),
-          backgroundColor: AppColors.red800,
-          behavior: SnackBarBehavior.floating,
-        ));
-      }
-    } finally {
-      if (mounted) setState(() => _starting = false);
+  Future<void> _start(BuildContext context, WidgetRef ref) async {
+    final threadId = await ref.read(startNegotiationProvider.notifier).start(listing.id);
+    if (!context.mounted) return;
+    if (threadId == null) {
+      final err = ref.read(startNegotiationProvider).error;
+      showZSnack(context, '$err'.replaceFirst('Exception: ', ''), tone: ZTone.bad);
+      return;
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final item = widget.item;
-    final name = item['name'] ?? 'Product';
-    final price = item['price'] ?? '0';
-    final quantity = item['quantity'] ?? '';
-    final photo = item['photo'] ?? '';
-
-    return Scaffold(
-      backgroundColor: _bg,
-      body: Stack(children: [
-        SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-            Stack(children: [
-              SizedBox(height: 280.h, width: double.infinity,
-                  child: photo.isNotEmpty
-                      ? (photo.startsWith('http')
-                      ? Image.network(photo, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _imagePlaceholder())
-                      : Image.asset(photo, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _imagePlaceholder()))
-                      : _imagePlaceholder()),
-              Positioned(top: 44.h, left: 16.w,
-                  child: GestureDetector(onTap: () => Navigator.pop(context),
-                      child: Container(width: 38.w, height: 38.w,
-                          decoration: BoxDecoration(
-                            color: AppColors.matWhite.withOpacity(0.92),
-                            shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(
-                                color: AppColors.matBlack.withOpacity(0.12),
-                                blurRadius: 8, offset: const Offset(0, 2))],
-                          ),
-                          child: Icon(Icons.arrow_back_ios_new_rounded,
-                              size: 16.sp, color: _textDark)))),
-            ]),
-            Container(
-              decoration: BoxDecoration(color: AppColors.matWhite,
-                  borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24.r))),
-              padding: EdgeInsets.fromLTRB(20.w, 24.h, 20.w, 120.h),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: Text(name, style: TextStyle(fontSize: 22.sp,
-                      fontWeight: FontWeight.w800, color: _textDark))),
-                  SizedBox(width: 8.w),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
-                    decoration: BoxDecoration(color: _greenLight,
-                        borderRadius: BorderRadius.circular(20.r)),
-                    child: Text(context.tr('available'), style: TextStyle(fontSize: 11.sp,
-                        fontWeight: FontWeight.w600, color: _green)),
-                  ),
-                ]),
-                SizedBox(height: 8.h),
-                Text(context.tr('price_per_maund', {'price': '$price'}), style: TextStyle(fontSize: 18.sp,
-                    fontWeight: FontWeight.w700, color: _green)),
-                SizedBox(height: 20.h),
-                Row(children: [
-                  _infoChip(Icons.inventory_2_outlined, context.tr('stock'), quantity),
-                  SizedBox(width: 10.w),
-                  _infoChip(Icons.location_on_outlined, context.tr('location'),
-                      item['location'] ?? 'Pakistan'),
-                  SizedBox(width: 10.w),
-                  _infoChip(Icons.grade_rounded, context.tr('grade'),
-                      item['grade'] ?? '—'),
-                ]),
-                SizedBox(height: 24.h),
-                Divider(color: _border),
-                SizedBox(height: 20.h),
-                Text(context.tr('product_description'), style: TextStyle(fontSize: 15.sp,
-                    fontWeight: FontWeight.w700, color: _textDark)),
-                SizedBox(height: 8.h),
-                Text(context.tr('product_description_body', {'name': context.trValue('$name')}),
-                    style: TextStyle(fontSize: 13.sp, color: _textGrey,
-                        height: 1.6)),
-                SizedBox(height: 24.h),
-                Divider(color: _border),
-                SizedBox(height: 20.h),
-                Text(context.tr('seller_info'), style: TextStyle(fontSize: 15.sp,
-                    fontWeight: FontWeight.w700, color: _textDark)),
-                SizedBox(height: 12.h),
-                Card(elevation: 0, color: _bg,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14.r),
-                        side: BorderSide(color: _border)),
-                    child: Padding(padding: EdgeInsets.all(14.w),
-                        child: Row(children: [
-                      CircleAvatar(radius: 22.r, backgroundColor: _tan,
-                          child: Icon(Icons.person_rounded, color: _green,
-                              size: 22.sp)),
-                      SizedBox(width: 12.w),
-                      Expanded(child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        Text(item['farmer']?.isNotEmpty == true
-                            ? item['farmer']! : 'Verified Farmer',
-                            style: TextStyle(fontSize: 14.sp,
-                                fontWeight: FontWeight.w700,
-                                color: _textDark)),
-                        Text(context.tr('verified_seller'),
-                            style: TextStyle(fontSize: 12.sp,
-                                color: _textGrey)),
-                      ])),
-                      Icon(Icons.verified_rounded, color: _green, size: 20.sp),
-                    ]))),
-              ]),
-            ),
-          ]),
-        ),
-        // Start Negotiation button
-        Positioned(left: 0, right: 0, bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(20.w, 14.h, 20.w, 28.h),
-              decoration: BoxDecoration(color: AppColors.matWhite,
-                  boxShadow: [BoxShadow(
-                      color: AppColors.matBlack.withOpacity(0.07),
-                      blurRadius: 16, offset: const Offset(0, -4))]),
-              child: SizedBox(width: double.infinity, height: 50.h,
-                  child: ElevatedButton(
-                    onPressed: _starting ? null : _startNegotiation,
-                    style: ElevatedButton.styleFrom(backgroundColor: _green,
-                        foregroundColor: AppColors.matWhite, elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14.r))),
-                    child: _starting
-                        ? const SizedBox(width: 22, height: 22,
-                        child: CircularProgressIndicator(
-                            color: AppColors.matWhite, strokeWidth: 2))
-                        : Text(context.tr('start_negotiation'),
-                        style: TextStyle(fontSize: 16.sp,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4)),
-                  )),
-            )),
-      ]),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NegotiationThreadScreen(threadId: threadId, role: 'buyer')),
     );
   }
 
-  Widget _imagePlaceholder() => Container(color: AppColors.bone,
-      child: Center(child: Icon(Icons.image_rounded, color: _textGrey,
-          size: 48.sp)));
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = listing;
+    final busy = ref.watch(startNegotiationProvider).isLoading;
+    final name = context.trValue(l.cropType);
 
-  Widget _infoChip(IconData icon, String label, String value) => Expanded(
-    child: Container(
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
-      decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(12.r),
-          border: Border.all(color: _border)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 14.sp, color: _green),
-        SizedBox(height: 4.h),
-        Text(label, style: TextStyle(fontSize: 10.sp, color: _textGrey)),
-        SizedBox(height: 2.h),
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11.sp, fontWeight: FontWeight.w700,
-                color: _textDark)),
-      ]),
-    ),
-  );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.variety == null || l.variety!.isEmpty ? name : '$name (${l.variety})', style: ZType.h1),
+                  Gap(4.h),
+                  Wrap(spacing: 6.w, runSpacing: 6.h, children: [
+                    ZStatusPill(label: context.tr('available'), tone: ZTone.good),
+                    ZStatusPill(label: context.trValue(l.qualityGrade), tone: ZTone.brand, icon: ZIcons.grade),
+                    if (l.agentAutoNegotiate)
+                      ZStatusPill(label: 'ZaraiAgent', tone: ZTone.info, icon: ZIcons.bot),
+                  ]),
+                ],
+              ),
+            ),
+            Gap(12.w),
+            ZFigure(
+              value: rs(l.unitPricePkr),
+              unit: context.tr('per_maund_short'),
+              size: 36,
+              color: ZaraiColors.nehar,
+              align: CrossAxisAlignment.end,
+            ),
+          ],
+        ),
+        Gap(16.h),
+        ZPanel(
+          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
+          child: Column(
+            children: [
+              ZInfoRow(
+                icon: ZIcons.weight,
+                label: context.tr('stock'),
+                value: context.tr('qty_maunds', {'qty': qty(l.quantityAvailableMaund)}),
+              ),
+              if (l.minPartitionSizeMaund > 0 && l.minPartitionSizeMaund < l.quantityAvailableMaund) ...[
+                const Divider(height: 1),
+                ZInfoRow(
+                  icon: ZIcons.package,
+                  label: context.tr('min_order'),
+                  value: context.tr('qty_maunds', {'qty': qty(l.minPartitionSizeMaund)}),
+                ),
+              ],
+              const Divider(height: 1),
+              ZInfoRow(icon: ZIcons.location, label: context.tr('location'), value: l.pickupLocation ?? '—'),
+            ],
+          ),
+        ),
+        Gap(16.h),
+        ZPanel(
+          padding: EdgeInsets.all(14.w),
+          child: Row(
+            children: [
+              ZAvatar(name: l.farmerName, size: 46),
+              Gap(12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('seller_info'), style: ZType.caption),
+                    Text(l.farmerName ?? context.tr('farmer'), style: ZType.h3),
+                    if (l.farmerReliabilityScore != null)
+                      Text(
+                        '★ ${l.farmerReliabilityScore!.toStringAsFixed(1)}',
+                        textDirection: TextDirection.ltr,
+                        style: ZType.caption.copyWith(color: ZaraiColors.ink),
+                      ),
+                  ],
+                ),
+              ),
+              ZStatusPill(label: context.tr('verified_seller'), tone: ZTone.good, icon: ZIcons.verified),
+            ],
+          ),
+        ),
+        Gap(16.h),
+        Text(context.tr('product_description'), style: ZType.h3),
+        Gap(4.h),
+        Text(
+          (l.description?.trim().isNotEmpty ?? false) ? l.description! : context.tr('product_description_body', {'name': name}),
+          style: ZType.body.copyWith(color: ZaraiColors.matti),
+        ),
+      ],
+    );
+
+    return ZScaffold(
+      title: name,
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final photo = ZNetImage(
+            url: l.imageUrl,
+            width: double.infinity,
+            height: (box.maxWidth * 9 / 16).clamp(180.0, 320.0),
+            radius: ZaraiRadius.card,
+          );
+          if (ZBreakpoints.of(box.maxWidth) != ZWidth.wide) {
+            return ZScrollBody(children: [photo, Gap(16.h), details]);
+          }
+          return ZScrollBody(
+            maxWidth: 1100,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Expanded(child: photo), Gap(24.w), Expanded(child: details)],
+              ),
+            ],
+          );
+        },
+      ),
+      bottomBar: ZBottomBar(
+        children: [
+          ZButton(
+            label: context.tr('start_negotiation'),
+            icon: ZIcons.chat,
+            loading: busy,
+            onPressed: () => _start(context, ref),
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+/// Opens a negotiation thread for a listing; returns its id, or null on error.
+class StartNegotiationNotifier extends AutoDisposeAsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<String?> start(String listingId) async {
+    state = const AsyncLoading();
+    String? id;
+    state = await AsyncValue.guard(() async => id = (await ListingService.startNegotiation(listingId)).id);
+    if (id != null) ref.invalidate(myThreadsProvider);
+    return id;
+  }
+}
+
+final startNegotiationProvider =
+    AutoDisposeAsyncNotifierProvider<StartNegotiationNotifier, void>(StartNegotiationNotifier.new);

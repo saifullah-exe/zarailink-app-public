@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/disease_detection/providers/photo_guide_provider.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/home/HomeScreen.dart';
 import 'package:zarailink_app/features/profile/screens/farmer_profile_screen.dart';
@@ -10,7 +11,7 @@ import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
 import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/widgets.dart';
 import '../../../core/voice/intent_router.dart';
 import '../../../core/voice/voice_confirm.dart';
 import '../../../core/voice/voice_mic_button.dart';
@@ -19,21 +20,12 @@ import '../marketplace/screens/MarketPlacePage.dart';
 import '../marketplace/screens/InsightsScreen.dart';
 import 'voice_understanding.dart';
 
-class MainPage extends StatefulWidget {
-  @override
-  State<StatefulWidget> createState() => MainState();
-}
+/// Selected farmer tab: 0 home, 1 soil, 2 disease, 3 help, 4 profile.
+/// Profile is opened from the top bar, not the nav bar.
+final farmerTabProvider = StateProvider<int>((_) => 0);
 
-class MainState extends State<MainPage> {
-  int _currentIndex = 0;
-
-  final List<Widget> _screens = [
-    HomeScreen(),
-    SoilAnalysis(),
-    const DiseaseScanScreen(showAppBar: false), // MainPage has its own app bar
-    Askaiscreen(),
-    FarmerProfileScreen(),
-  ];
+class MainPage extends ConsumerWidget {
+  const MainPage({super.key});
 
   static const _tabFor = {
     VoiceIntent.home: 0,
@@ -43,9 +35,15 @@ class MainState extends State<MainPage> {
     VoiceIntent.profile: 4,
   };
 
-  void _onVoiceIntent(VoiceIntent intent, {String? crop}) {
+  // Titles for the top bar (Home draws its own header)
+  static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_ai_assistant', 'nav_profile'];
+
+  void _onVoiceIntent(BuildContext context, WidgetRef ref, VoiceIntent intent, {String? crop}) {
     final tab = _tabFor[intent];
-    if (tab != null) return setState(() => _currentIndex = tab);
+    if (tab != null) {
+      ref.read(farmerTabProvider.notifier).state = tab;
+      return;
+    }
     final screen = switch (intent) {
       // "my crops" = the farmer's listings (first tab of the marketplace)
       VoiceIntent.marketplace || VoiceIntent.crop => Marketplacepage(),
@@ -56,113 +54,153 @@ class MainState extends State<MainPage> {
 
   /// Mic transcript -> screen. Weak (fuzzy-only) matches are confirmed first,
   /// and every outcome is spoken back (SDS FR11.1, FR11.2).
-  Future<void> _onTranscript(String text) async {
-    final voice = ProviderScope.containerOf(context).read(voiceServiceProvider);
+  Future<void> _onTranscript(BuildContext context, WidgetRef ref, String text) async {
+    final voice = ref.read(voiceServiceProvider);
     final heard = understandCommand(text);
     final intent = heard.intent;
     if (intent == null) {
       // not a screen name: a farming / app question goes to Zarai Madad
       if (heard.faq != null) {
-        ProviderScope.containerOf(context).read(pendingQuestionProvider.notifier).state = text;
-        setState(() => _currentIndex = _tabFor[VoiceIntent.aiHelp]!);
+        ref.read(pendingQuestionProvider.notifier).state = text;
+        ref.read(farmerTabProvider.notifier).state = _tabFor[VoiceIntent.aiHelp]!;
         return;
       }
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('${context.tr('not_understood')}: $text')));
+      showZSnack(context, '${context.tr('not_understood')}: $text');
       unawaited(speakAloud(voice, context.tr('say_again')));
       return;
     }
     final screen = context.tr('screen_${intent.name}');
     if (!heard.exact) {
       final yes = await confirmByVoice(context, context.tr('did_you_mean', {'screen': screen}));
-      if (!yes || !mounted) return;
+      if (!yes || !context.mounted) return;
     }
     // the rates screen speaks the asked crop's rate itself
     final crop = heard.rateCrop;
     if (crop == null) unawaited(speakAloud(voice, context.tr('opening', {'screen': screen})));
-    _onVoiceIntent(intent, crop: crop);
+    if (context.mounted) _onVoiceIntent(context, ref, intent, crop: crop);
   }
 
-  // Labels synced with bottom nav
-  static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_ai_assistant', 'nav_profile'];
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = ref.watch(farmerTabProvider);
+    void open(int i) => ref.read(farmerTabProvider.notifier).state = i;
+    // Opening the disease check (nav bar, home tile or voice) first shows how to take the photo.
+    ref.listen<int>(farmerTabProvider, (prev, next) {
+      if (next == 2 && prev != 2) maybeOpenPhotoGuide(context, ref);
+    });
+    // Nav bar slots: home, soil, [mic], disease, help -> tab index.
+    return Scaffold(
+      backgroundColor: ZaraiColors.chuna,
+      appBar: tab == 0
+          ? null
+          : ZAppBar(
+              title: context.tr(_titleKeys[tab]),
+              showBack: false,
+              actions: [if (tab != 4) _ProfileButton(onTap: () => open(4))],
+            ),
+      body: IndexedStack(
+        index: tab,
+        children: [
+          HomeScreen(onOpenTab: open),
+          const SoilAnalysis(),
+          const DiseaseScanScreen(showAppBar: false), // the top bar above is its app bar
+          const Askaiscreen(),
+          const FarmerProfileScreen(),
+        ],
+      ),
+      bottomNavigationBar: ZNavBar(
+        current: tab == 4 ? -1 : tab,
+        onTap: open,
+        items: [
+          ZNavItem(ZIcons.home, context.tr('nav_home')),
+          ZNavItem(ZIcons.soil, context.tr('nav_soil')),
+          ZNavItem(ZIcons.disease, context.tr('nav_disease')),
+          ZNavItem(ZIcons.help, context.tr('nav_ai')),
+        ],
+        center: VoiceMicButton(
+          onTranscript: (t) => _onTranscript(context, ref, t),
+          builder: (context, recording, busy, onTap) =>
+              _DockedMic(recording: recording, busy: busy, onTap: onTap),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _ProfileButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.backgroundColor,
+    return IconButton(
+      onPressed: onTap,
+      tooltip: context.tr('nav_profile'),
+      style: IconButton.styleFrom(
+        backgroundColor: ZaraiColors.surface,
+        side: const BorderSide(color: ZaraiColors.rule),
+      ),
+      icon: Icon(ZIcons.profile, color: ZaraiColors.nehar, size: 22.sp),
+    );
+  }
+}
 
-      appBar: AppBar(
-        backgroundColor: AppColors.backgroundColor,
-        elevation: 0,
-        title: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Text(
-            context.tr(_titleKeys[_currentIndex]),
-            style: TextStyle(
-              fontSize: 18.sp,
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
+/// The voice button, raised out of the bar: mustard at rest, blight-red with a
+/// stop icon while listening.
+class _DockedMic extends StatelessWidget {
+  final bool recording, busy;
+  final VoidCallback onTap;
+  const _DockedMic({required this.recording, required this.busy, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = recording ? ZaraiColors.blight : ZaraiColors.sarson;
+    final ink = recording ? Colors.white : ZaraiColors.sarsonInk;
+    return Semantics(
+      button: true,
+      label: context.tr(recording ? 'tap_to_stop' : 'speak'),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: OverflowBox(
+          maxHeight: double.infinity,
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: 10.h),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 62.w,
+                  height: 62.w,
+                  decoration: BoxDecoration(
+                    color: fill,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ZaraiColors.surface, width: 4),
+                  ),
+                  child: Center(
+                    child: busy
+                        ? SizedBox(
+                            width: 22.w,
+                            height: 22.w,
+                            child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
+                          )
+                        : Icon(recording ? ZIcons.stop : ZIcons.mic, color: ink, size: 26.sp),
+                  ),
+                ),
+                Text(
+                  context.tr(recording ? 'listening' : 'speak'),
+                  style: TextStyle(
+                    fontSize: 12.sp,
+                    height: 1.7,
+                    fontWeight: FontWeight.w600,
+                    color: recording ? ZaraiColors.blight : ZaraiColors.ink,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ),
-
-      floatingActionButton: VoiceMicButton(onTranscript: _onTranscript),
-
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
-
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.matBlack.withOpacity(0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          backgroundColor: AppColors.matWhite,
-          selectedItemColor: AppColors.forestGreen,
-          unselectedItemColor: AppColors.gray700,
-          type: BottomNavigationBarType.fixed,
-          selectedLabelStyle: TextStyle(
-            fontSize: 11.sp,
-            fontWeight: FontWeight.w600,
-          ),
-          unselectedLabelStyle: TextStyle(fontSize: 11.sp),
-          onTap: (index) => setState(() => _currentIndex = index),
-          items: [
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home_rounded),
-              label: context.tr('nav_home'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.landscape_outlined),
-              activeIcon: Icon(Icons.landscape_rounded),
-              label: context.tr('nav_soil'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.eco_outlined),
-              activeIcon: Icon(Icons.eco_rounded),
-              label: context.tr('nav_disease'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.smart_toy_outlined),
-              activeIcon: Icon(Icons.smart_toy_rounded),
-              label: context.tr('nav_ai'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.person_outline_rounded),
-              activeIcon: Icon(Icons.person_rounded),
-              label: context.tr('nav_profile'),
-            ),
-          ],
         ),
       ),
     );

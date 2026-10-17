@@ -1,13 +1,3 @@
-// ============================================================================
-// weather_data.dart
-// Hourly weather for one place: the last 14 days + the next 3 days, as
-// returned by Open-Meteo (free, no API key). Kept on the phone (see
-// weather_cache.dart) so the weather context also works offline.
-//
-// Times are the place's local wall-clock times. They are stored as UTC-flagged
-// DateTimes holding the wall-clock value, so they can be compared with
-// [nowWall] without any time-zone library.
-// ============================================================================
 
 class WeatherData {
   final double lat;

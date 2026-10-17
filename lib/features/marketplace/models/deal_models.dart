@@ -1,7 +1,3 @@
-// ============================================================
-// Deal Models
-// Mirrors POST /negotiations/{thread_id}/confirm-deal response
-// ============================================================
 
 class DealConfirmation {
   final String id;

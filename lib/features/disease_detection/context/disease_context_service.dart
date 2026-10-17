@@ -1,16 +1,3 @@
-// ============================================================================
-// disease_context_service.dart
-// Weather context for a scan result ("multi-contextual" disease detection).
-//
-//   diagnosis (on-device model, unchanged)
-//     + saved weather (weather_cache.dart; refreshed when online)
-//     -> features (weather_features.dart) -> rules (disease_rules.dart)
-//     -> template text in English + Urdu (context_texts.dart)   [works offline]
-//     -> optional: backend LLM rewrites the same facts            [online only]
-//        POST /api/v1/disease/context-text  (spec: disease_context_layer.md)
-//
-// The diagnosis is never changed here. "Not sure" gets no verdict.
-// ============================================================================
 
 import 'dart:async';
 

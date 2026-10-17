@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zarailink_app/features/disease_detection/providers/photo_guide_provider.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
@@ -41,6 +43,8 @@ class ZaraiRoutes {
   static void toProfileSetup(BuildContext context) =>
       Navigator.pushNamed(context, profileSetup);
 
-  static void toDiseaseScan(BuildContext context) =>
-      Navigator.pushNamed(context, diseaseScan);
+  static void toDiseaseScan(BuildContext context, WidgetRef ref) {
+    Navigator.pushNamed(context, diseaseScan);
+    maybeOpenPhotoGuide(context, ref);
+  }
 }

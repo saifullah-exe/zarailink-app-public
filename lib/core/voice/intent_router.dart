@@ -17,18 +17,10 @@ const _keywords = <VoiceIntent, List<String>>{
       'rate', 'price', 'bhao'],
 };
 
-/// Everyday words one letter away from a keyword of a different meaning; they
-/// never count as a misspelling of it. Grow this list from MISS lines in
-/// voice_eval (e.g. میری "my" ~ میٹی soil, قسمت "fate" ~ قیمت price,
-/// بیچے / پیچھے "back" ~ بیچنے sell, بیجنی "to sow" ~ بیچنی "to sell",
-/// Punjabi کنی "how much" ~ کنگی rust).
 final _neverFuzzy = {
   'میری', 'میرے', 'قسمت', 'پیچھے', 'بیچھے', 'بیچے', 'بیجنا', 'بیجنی', 'بیجنے', 'بیجو', 'کنی',
 }.map(normalizeVoiceText).toSet();
 
-/// Sound-alike letters Urdu STT spells interchangeably (منڈی/مندی, مٹی/مطی, فصل/فسل),
-/// plus Arabic code points Whisper sometimes emits for Urdu letters (ه for ہ).
-/// Folded on both sides, so keywords and transcripts still compare equal.
 const _soundAlike = {
   'ط': 'ت', 'ٹ': 'ت', 'ص': 'س', 'ث': 'س', 'ذ': 'ز', 'ض': 'ز', 'ظ': 'ز',
   'ڈ': 'د', 'ڑ': 'ر', 'ح': 'ہ', 'ه': 'ہ', 'ں': 'ن', 'ى': 'ی', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا',

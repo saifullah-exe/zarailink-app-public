@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/z_scale.dart';
 import 'features/disease_detection/context/weather_cache.dart';
 
 
@@ -40,17 +41,17 @@ class MyApp extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     currentLang = locale.languageCode;
     return ScreenUtilInit(
+      designSize: ZScale.designSize,
       minTextAdapt: true,
-      designSize: Size(393, 873),
       splitScreenMode: true,
+      fontSizeResolver: ZScale.fontSize,
+      enableScaleWH: ZScale.scaleSpacing,
       builder: (context, child) {
         return MaterialApp(
           locale: locale,
           supportedLocales: const [Locale('ur'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: ThemeData(
-            colorScheme: .fromSeed(seedColor: AppColors.matDeeppurple),
-          ),
+          theme: AppTheme.lightTheme,
           home: child,
         );
       },

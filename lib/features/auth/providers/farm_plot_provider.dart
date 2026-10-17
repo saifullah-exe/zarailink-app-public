@@ -2,10 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zarailink_app/core/models/farm_plot.dart';
 import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
 
-// ============================================================
-// Farm Plot State
-// ============================================================
-
 class FarmPlotState {
   final bool isLoading;
   final String? error;
@@ -38,10 +34,6 @@ class FarmPlotState {
     );
   }
 }
-
-// ============================================================
-// Farm Plot Notifier
-// ============================================================
 
 class FarmPlotNotifier extends Notifier<FarmPlotState> {
   @override
@@ -83,10 +75,6 @@ class FarmPlotNotifier extends Notifier<FarmPlotState> {
     return match?.group(1) ?? msg;
   }
 }
-
-// ============================================================
-// Provider
-// ============================================================
 
 final farmPlotProvider = NotifierProvider<FarmPlotNotifier, FarmPlotState>(
   FarmPlotNotifier.new,

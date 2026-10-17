@@ -1,30 +1,3 @@
-// wheat_disease_classifier.dart
-//
-// Runs the wheat_model.tflite file on-device to classify a wheat leaf
-// photo into a disease class + confidence score. No server call — the
-// model ships as an asset inside the Flutter app.
-//
-// SETUP
-// 1. Copy wheat_model.tflite and labels.txt into  assets/
-// 2. pubspec.yaml:
-//
-//      dependencies:
-//        tflite_flutter: ^0.10.4
-//        image: ^4.1.7
-//
-//      flutter:
-//        assets:
-//          - assets/wheat_model.tflite
-//          - assets/labels.txt
-//
-// 3. flutter pub get
-//
-// USAGE
-//   final classifier = WheatDiseaseClassifier();
-//   await classifier.loadModel();
-//   final result = await classifier.classify(imageFile);
-//   print('${result.label} (${(result.confidence * 100).toStringAsFixed(1)}%)');
-//   classifier.dispose(); // when the screen/widget is done with it
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -39,10 +12,6 @@ class DiseasePrediction {
   final double confidence; // 0.0 - 1.0
   final List<MapEntry<String, double>> topPredictions; // top-3, sorted desc
 
-  /// Top-3 raw class names exactly as in the model's labels file (e.g.
-  /// "Late_Blight"), sorted desc. Used by the weather context layer, which
-  /// needs the class, not the display text. Empty if a classifier does not
-  /// fill it.
   final List<MapEntry<String, double>> rawTop;
 
   /// true when the app shows "Not sure - confirm with an expert" (below the
@@ -107,12 +76,6 @@ class WheatDiseaseClassifier {
     _isLoaded = true;
   }
 
-  /// Resizes and formats the image the way the model expects.
-  ///
-  /// IMPORTANT: EfficientNetV2's pixel rescaling is baked into the model's
-  /// first layer (this matches how it was trained/exported). Feed raw
-  /// 0-255 float values here — do NOT divide by 255, or predictions will
-  /// be wrong.
   Float32List _preprocess(File imageFile) {
     var decoded = img.decodeImage(imageFile.readAsBytesSync());
     if (decoded == null) {

@@ -35,14 +35,12 @@ dependencies:
   intl: any
 
   # Voice (SDS Module 11)
-  record: ^5.1.0
+  record: ^6.0.0
   path_provider: ^2.1.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  google_fonts: ^8.0.2
-
   # Supabase
   supabase_flutter: ^2.3.4
 
@@ -76,6 +74,11 @@ dependencies:
   #for screen sizes adaptation
   flutter_screenutil: ^5.9.3
   audioplayers: ^6.8.1
+  skeletonizer: ^3.0.0
+  gap: ^3.0.1
+  pinput: 6.0.2
+  cached_network_image: ^3.4.1
+  lucide_icons_flutter: 3.1.20
 
 
 dev_dependencies:
@@ -108,6 +111,35 @@ flutter:
     - assets/models/alternates/
     - assets/disease_context/
     - .env
+
+  # Bundled so Urdu and prices render the same offline (see core/theme/app_theme.dart).
+  # Gulzar has one weight; it is listed for the bold weights too so Flutter
+  # never fakes a bold Nastaliq.
+  fonts:
+    - family: Gulzar
+      fonts:
+        - asset: assets/fonts/Gulzar-Regular.ttf
+        - asset: assets/fonts/Gulzar-Regular.ttf
+          weight: 600
+        - asset: assets/fonts/Gulzar-Regular.ttf
+          weight: 700
+        - asset: assets/fonts/Gulzar-Regular.ttf
+          weight: 800
+    - family: HankenGrotesk
+      fonts:
+        - asset: assets/fonts/HankenGrotesk-Regular.ttf
+        - asset: assets/fonts/HankenGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HankenGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HankenGrotesk-Bold.ttf
+          weight: 700
+    - family: BigShoulders
+      fonts:
+        - asset: assets/fonts/BigShoulders-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BigShoulders-ExtraBold.ttf
+          weight: 800
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

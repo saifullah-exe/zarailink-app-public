@@ -1,31 +1,3 @@
-// ============================================================================
-// potato_disease_classifier.dart
-// Copy of potato_disease_classifier.dart for the potato model (v1, 2026-10-10).
-// From potato_config.json:
-//   - healthy_boost: Healthy probability is multiplied by it, then the scores
-//     are renormalised (set to 1.0: 2.0 gave more diseased-called-Healthy on
-//     never-trained-on photos).
-//   - unsure_threshold: below it the answer becomes kPotatoNotSureLabel and the
-//     model's guesses are still listed under "Other possibilities".
-//
-// pubspec.yaml assets (already covered by "- assets/models/"):
-//   - assets/models/potato_model_quant.tflite
-//   - assets/models/potato_labels.txt
-//   - assets/models/potato_config.json
-//
-// MODEL INPUT (must match training):
-//   RGB, float32, RAW 0-255 pixels (NO /255), whole image squashed to the
-//   model's input size (300x300 for the B3 model, read from the model itself).
-//   Large photos are shrunk with an averaging (antialiased) filter.
-//
-// Classes (v2, 2026-10-11): Early_Blight, Healthy, Late_Blight.
-// v1 (6 classes) failed the phone test. v2 trains on PLDD-UP, PLD,
-// PlantVillage, Indonesia and hand-checked web photos; test 97.1%.
-// The model only knows the two blights: leaves with virus / pest / bacterial
-// damage were often called Healthy (Virus 85%), so a Healthy answer is shown
-// as kPotatoHealthyLabel ("no blight found"), never as "the plant is fine".
-// kPotatoPossible is kept for older 6-class models; v2 has none of those labels.
-// ============================================================================
 
 import 'dart:convert';
 import 'dart:io';

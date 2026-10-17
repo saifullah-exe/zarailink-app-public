@@ -55,8 +55,10 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('گندم'), findsOneWidget);
-    expect(find.text('4200 روپے فی من'), findsOneWidget);
+    expect(find.text('گندم'), findsWidgets); // in the range chart and on the rate board
+    // The rate board shows the average as a figure with its unit beneath.
+    expect(find.text('4,200'), findsOneWidget);
+    expect(find.text('روپے فی من'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }
