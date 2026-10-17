@@ -1,3 +1,4 @@
+import 'json_num.dart';
 
 /// Where a negotiation stands, seen from one side of it.
 enum NegotiationStage {
@@ -65,7 +66,7 @@ class ThreadSummary {
         otherPartyRole:     j['other_party_role'] as String?,
         status:             j['status'] as String,
         lastMessagePreview: j['last_message_preview'] as String?,
-        unreadCount:        (j['unread_count'] as num?)?.toInt() ?? 0,
+        unreadCount:        numOr(j['unread_count']).toInt(),
         dealId:             j['deal_id'] as String?,
         updatedAt:          (j['last_message_at'] as String?) ??
                             (j['updated_at'] as String?) ??
@@ -110,8 +111,8 @@ class OfferDetail {
       id:                    j['id'] as String,
       proposerId:            proposer,
       proposerName:          j['proposer_name'] as String?,
-      offeredPricePkr:       (j['offered_price_pkr'] as num).toDouble(),
-      offeredQuantityMaund:  (j['offered_quantity_maund'] as num).toDouble(),
+      offeredPricePkr:       numOr(j['offered_price_pkr']),
+      offeredQuantityMaund:  numOr(j['offered_quantity_maund']),
       status:                j['status'] as String,
       proposedBy:            (j['proposed_by'] as String?) ??
                              (proposer != null && proposer == sellerId ? 'farmer' : 'buyer'),
@@ -222,9 +223,9 @@ class ThreadDetail {
       listingId:             j['listing_id'] as String,
       cropType:              (j['listing_crop_type'] as String?) ?? (j['crop_type'] as String?) ?? 'Crop',
       imageUrl:              (j['listing_image_url'] as String?) ?? j['image_url'] as String?,
-      listingPrice:          (j['listing_unit_price_pkr'] as num?)?.toDouble(),
-      listingAvailableMaund: (j['listing_quantity_available_maund'] as num?)?.toDouble(),
-      listingMinOrderMaund:  (j['listing_min_partition_size_maund'] as num?)?.toDouble(),
+      listingPrice:          numOrNull(j['listing_unit_price_pkr']),
+      listingAvailableMaund: numOrNull(j['listing_quantity_available_maund']),
+      listingMinOrderMaund:  numOrNull(j['listing_min_partition_size_maund']),
       buyerId:               j['buyer_id'] as String?,
       buyerName:             (j['buyer_name'] as String?) ?? 'Buyer',
       sellerId:              sellerId,
@@ -343,16 +344,16 @@ class MarketListing {
         cropType:                 j['crop_type'] as String,
         variety:                  j['variety'] as String?,
         category:                 j['category'] as String,
-        quantityMaund:            (j['quantity_maund'] as num).toDouble(),
-        quantityAvailableMaund:   (j['quantity_available_maund'] as num? ?? j['quantity_maund'] as num).toDouble(),
-        minPartitionSizeMaund:    (j['min_partition_size_maund'] as num? ?? 1).toDouble(),
-        unitPricePkr:             (j['unit_price_pkr'] as num).toDouble(),
+        quantityMaund:            numOr(j['quantity_maund']),
+        quantityAvailableMaund:   numOr(j['quantity_available_maund'] ?? j['quantity_maund']),
+        minPartitionSizeMaund:    numOr(j['min_partition_size_maund'], 1),
+        unitPricePkr:             numOr(j['unit_price_pkr']),
         qualityGrade:             j['quality_grade'] as String,
         description:              j['description'] as String?,
         imageUrl:                 j['image_url'] as String?,
         pickupLocation:           j['pickup_location'] as String?,
         farmerName:               j['farmer_name'] as String?,
-        farmerReliabilityScore:   (j['farmer_reliability_score'] as num?)?.toDouble(),
+        farmerReliabilityScore:   numOrNull(j['farmer_reliability_score']),
         agentAutoNegotiate:       j['agent_auto_negotiate'] as bool? ?? false,
         status:                   j['status'] as String? ?? 'active',
         createdAt:                j['created_at'] as String? ?? '',

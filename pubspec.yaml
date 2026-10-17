@@ -85,6 +85,7 @@ dependencies:
   flutter_cache_manager: ^3.4.5
   firebase_core: ^5.0.0
   firebase_messaging: ^17.0.0
+  lottie: ^3.6.1
 
 
 dev_dependencies:
@@ -116,6 +117,7 @@ flutter:
     - assets/models/
     - assets/models/alternates/
     - assets/disease_context/
+    - assets/animations/
     - .env
 
   # Bundled so Urdu and prices render the same offline (see core/theme/app_theme.dart).

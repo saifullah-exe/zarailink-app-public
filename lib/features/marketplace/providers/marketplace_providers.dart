@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/services/storage_service.dart';
+import '../../../core/services/current_user.dart';
 import '../models/deal_models.dart';
 import '../models/listing_model.dart';
 import '../models/negotiation_models.dart';
@@ -25,9 +25,6 @@ final myListingsProvider = FutureProvider.autoDispose<List<ListingModel>>((ref) 
 final myThreadsProvider = FutureProvider.autoDispose<List<ThreadSummary>>((ref) async {
   return await ListingService.getMyThreads();
 });
-
-/// The signed-in user's id, used to tell which side of a thread or deal we are.
-final myUserIdProvider = FutureProvider<String?>((ref) => StorageService.instance.getUserId());
 
 /// Every deal I am part of, as buyer or farmer (GET /deals/mine/).
 final myDealsProvider = FutureProvider.autoDispose<List<Deal>>((ref) async {
@@ -64,16 +61,25 @@ Future<List<NegotiationView>> _withDetails(List<ThreadSummary> threads, String? 
 /// details. Includes threads whose offer was accepted but not yet confirmed.
 final activeNegotiationsProvider =
     FutureProvider.autoDispose.family<List<NegotiationView>, String>((ref, side) async {
-  final myId = await ref.watch(myUserIdProvider.future);
+  final myId = await currentUserId();
   final threads = await ref.watch(myThreadsProvider.future);
   final mine = threads.where((t) => t.isActive && (side == 'farmer') == t.iAmSeller).toList();
   return _withDetails(mine, myId);
 });
 
+/// Where each of my open threads stands (by thread id), for the inbox: an
+/// accepted offer waiting for the farmer counts as a deal, not "negotiating".
+final openThreadStagesProvider = FutureProvider.autoDispose<Map<String, NegotiationView>>((ref) async {
+  final myId = await currentUserId();
+  final threads = await ref.watch(myThreadsProvider.future);
+  final views = await _withDetails(threads.where((t) => t.isActive).toList(), myId);
+  return {for (final v in views) v.summary.id: v};
+});
+
 /// Every negotiation on one of my listings (farmer), newest first.
 final listingNegotiationsProvider =
     FutureProvider.autoDispose.family<List<NegotiationView>, String>((ref, listingId) async {
-  final myId = await ref.watch(myUserIdProvider.future);
+  final myId = await currentUserId();
   final threads = await ListingService.getListingThreads(listingId);
   return _withDetails(threads, myId);
 });
@@ -107,7 +113,7 @@ class DealView {
 /// My deals as farmer (side 'farmer') or buyer, with crop and the other
 /// party's name taken from the matching thread.
 final myDealViewsProvider = FutureProvider.autoDispose.family<List<DealView>, String>((ref, side) async {
-  final myId = await ref.watch(myUserIdProvider.future);
+  final myId = await currentUserId();
   final deals = await ref.watch(myDealsProvider.future);
   final threads = await ref.watch(myThreadsProvider.future).catchError((_) => <ThreadSummary>[]);
   final byThread = {for (final t in threads) t.id: t};
@@ -136,5 +142,6 @@ void refreshMarketActivity(void Function(ProviderOrFamily) invalidate) {
   invalidate(myDealsProvider);
   invalidate(myOrdersProvider);
   invalidate(activeNegotiationsProvider);
+  invalidate(openThreadStagesProvider);
   invalidate(listingNegotiationsProvider);
 }

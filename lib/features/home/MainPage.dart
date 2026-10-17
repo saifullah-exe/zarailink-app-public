@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/disease_detection/providers/disease_scan_provider.dart';
 import 'package:zarailink_app/features/disease_detection/providers/photo_guide_provider.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/home/HomeScreen.dart';
@@ -88,7 +89,10 @@ class MainPage extends ConsumerWidget {
     void open(int i) => ref.read(farmerTabProvider.notifier).state = i;
     // Opening the disease check (nav bar, home tile or voice) first shows how to take the photo.
     ref.listen<int>(farmerTabProvider, (prev, next) {
-      if (next == 2 && prev != 2) maybeOpenPhotoGuide(context, ref);
+      if (next == 2 && prev != 2) {
+        ref.read(diseaseScanProvider.notifier).warmUp();
+        maybeOpenPhotoGuide(context, ref);
+      }
     });
     // Nav bar slots: home, soil, [mic], disease, reels -> tab index.
     return Scaffold(
@@ -106,7 +110,8 @@ class MainPage extends ConsumerWidget {
         children: [
           HomeScreen(onOpenTab: open),
           const SoilAnalysis(),
-          const DiseaseScanScreen(showAppBar: false), // the top bar above is its app bar
+          // the top bar above is its app bar; the model loads when the tab opens
+          const DiseaseScanScreen(showAppBar: false, autoLoad: false),
           ReelsScreen(active: tab == 3),
           const FarmerProfileScreen(),
         ],
@@ -184,11 +189,7 @@ class _DockedMic extends StatelessWidget {
                   ),
                   child: Center(
                     child: busy
-                        ? SizedBox(
-                            width: 22.w,
-                            height: 22.w,
-                            child: CircularProgressIndicator(strokeWidth: 2.5, color: ink),
-                          )
+                        ? ZDots(color: ink, size: 5.w)
                         : Icon(recording ? ZIcons.stop : ZIcons.mic, color: ink, size: 26.sp),
                   ),
                 ),

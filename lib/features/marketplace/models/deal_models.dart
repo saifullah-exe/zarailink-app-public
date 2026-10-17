@@ -1,3 +1,5 @@
+import 'json_num.dart';
+
 /// A confirmed deal (POST /negotiations/{id}/confirm-deal, GET /deals/{id}).
 ///
 /// Status: confirmed → ready_for_pickup (farmer) → picked_up (buyer) →
@@ -47,8 +49,8 @@ class Deal {
         offerId:             j['offer_id'] as String?,
         farmerId:            j['farmer_id'] as String? ?? '',
         buyerId:             j['buyer_id'] as String? ?? '',
-        agreedPrice:         (j['agreed_price'] as num? ?? 0).toDouble(),
-        agreedQuantity:      (j['agreed_quantity'] as num? ?? 0).toDouble(),
+        agreedPrice:         numOr(j['agreed_price'], 0),
+        agreedQuantity:      numOr(j['agreed_quantity'], 0),
         status:              j['status'] as String? ?? 'confirmed',
         pickupAddress:       j['pickup_address'] as String? ?? '',
         preferredPickupDate: j['preferred_pickup_date'] as String?,

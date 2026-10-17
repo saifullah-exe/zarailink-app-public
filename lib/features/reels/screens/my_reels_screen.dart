@@ -70,7 +70,7 @@ class _MyReelSheet extends ConsumerWidget {
     final err = await ref.read(reelFeedProvider(ReelFeedKey.mine).notifier).delete(reel);
     if (!context.mounted) return;
     if (err != null) {
-      showZSnack(context, err, tone: ZTone.bad);
+      showZErrorDialog(context, err);
     } else {
       Navigator.pop(context);
     }
@@ -114,7 +114,7 @@ class _MyReelSheet extends ConsumerWidget {
               ZPanel(
                 padding: EdgeInsets.all(14.w),
                 child: stats == null
-                    ? const Center(child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2)))
+                    ? const Center(child: ZDots())
                     : Row(
                         children: [
                           Expanded(child: ZStat(value: compactCount((stats['unique_viewers'] as num?)?.toInt() ?? 0), label: context.tr('reel_viewers'))),

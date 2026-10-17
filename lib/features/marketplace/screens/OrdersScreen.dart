@@ -4,15 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/shared/widgets/widgets.dart';
 
+import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
 import '../widgets/negotiation_card.dart';
 
 export '../widgets/market_widgets.dart' show fmt, shortId;
 
 /// The farmer's sales:
-///  - Active bids: open negotiations on my listings. An accepted offer waits
-///    here with "Confirm deal" until pickup and payment are filled in.
-///  - In progress: confirmed deals (ready, picked up, being completed).
+///  - Active bids: open negotiations on my listings.
+///  - In progress: accepted offers (first, with "Confirm deal": pickup and
+///    payment still to fill in), then confirmed deals being picked up/paid.
 ///  - Completed: finished and cancelled deals.
 class OrderScreen extends ConsumerWidget {
   const OrderScreen({super.key});
@@ -21,6 +22,10 @@ class OrderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeNegotiationsProvider('farmer'));
     final deals = ref.watch(myDealViewsProvider('farmer'));
+    final accepted = [
+      for (final v in active.valueOrNull ?? const <NegotiationView>[])
+        if (v.stage == NegotiationStage.accepted) v,
+    ];
     final tabs = [context.tr('tab_active_bids'), context.tr('tab_in_progress'), context.tr('tab_completed')];
     Future<void> refresh() async {
       refreshMarketActivity(ref.invalidate);
@@ -34,6 +39,8 @@ class OrderScreen extends ConsumerWidget {
             onRefresh: refresh,
             emptyText: context.tr(empty),
             children: [
+              if (!finished)
+                for (final v in accepted) NegotiationCard(view: v),
               for (final v in all.where((v) => v.deal.isFinished == finished))
                 DealCard(
                   dealId: v.deal.id,
@@ -73,7 +80,10 @@ class OrderScreen extends ConsumerWidget {
                       onRefresh: refresh,
                       emptyIcon: ZIcons.bids,
                       emptyText: context.tr('no_pending_bids'),
-                      children: [for (final v in list) NegotiationCard(view: v)],
+                      children: [
+                        for (final v in list)
+                          if (v.stage != NegotiationStage.accepted) NegotiationCard(view: v),
+                      ],
                     ),
                   ),
                   dealList(false, 'no_confirmed_orders'),

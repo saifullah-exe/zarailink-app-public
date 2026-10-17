@@ -61,7 +61,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   Widget build(BuildContext context) {
     ref.listen<ProfileState>(profileProvider, (prev, next) {
       if (next.error != null && next.error != prev?.error) {
-        showZSnack(context, next.error!, tone: ZTone.bad);
+        showZErrorDialog(context, next.error!);
         ref.read(profileProvider.notifier).clearError();
       }
       if (!next.isSuccess) return;

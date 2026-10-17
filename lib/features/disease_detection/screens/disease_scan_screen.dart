@@ -16,14 +16,21 @@ import '../widgets/weather_context_card.dart';
 export '../crop_type.dart';
 
 class DiseaseScanScreen extends ConsumerWidget {
-  const DiseaseScanScreen({super.key, this.showAppBar = true});
+  const DiseaseScanScreen({super.key, this.showAppBar = true, this.autoLoad = true});
 
   /// false when the screen is a tab inside a page that has its own app bar
   /// (MainPage bottom navigation).
   final bool showAppBar;
 
+  /// Load the crop model as soon as the screen appears. MainPage builds this
+  /// tab at start-up and passes false: it loads the model when the tab opens.
+  final bool autoLoad;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      autoLoad ? _LoadModelOnShow(child: _screen(context, ref)) : _screen(context, ref);
+
+  Widget _screen(BuildContext context, WidgetRef ref) {
     final s = ref.watch(diseaseScanProvider);
     final lang = Localizations.localeOf(context).languageCode;
 
@@ -104,7 +111,8 @@ class _CropSelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scan = ref.read(diseaseScanProvider.notifier);
     Widget row(CropType c, {required bool compact}) {
-      final ready = state.statusOf(c).ready;
+      // Only the selected crop's model is loaded; others are not an error.
+      final failed = state.statusOf(c).load == ModelLoad.failed;
       return Row(
         children: [
           Text(c.emoji, style: TextStyle(fontSize: 22.sp)),
@@ -120,7 +128,7 @@ class _CropSelector extends ConsumerWidget {
                     lang == 'ur' ? c.modelDescUr : c.modelDesc,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: ZType.caption.copyWith(color: ready ? ZaraiColors.healthy : ZTone.warn.ink),
+                    style: ZType.caption.copyWith(color: failed ? ZaraiColors.blight : ZaraiColors.matti),
                   ),
               ],
             ),
@@ -185,7 +193,7 @@ class _ModelStatusLine extends ConsumerWidget {
     final status = state.current;
     final (Widget lead, String text, Color color) = switch (status.load) {
       ModelLoad.loading => (
-          SizedBox.square(dimension: 14.w, child: const CircularProgressIndicator(strokeWidth: 2)),
+          ZDots(size: 4.w, color: ZaraiColors.matti),
           context.tr('ds_loading_models'),
           ZaraiColors.matti,
         ),
@@ -383,7 +391,7 @@ class _Analyzing extends StatelessWidget {
         padding: EdgeInsets.all(16.w),
         child: Row(
           children: [
-            SizedBox.square(dimension: 28.w, child: const CircularProgressIndicator(strokeWidth: 3)),
+            const ZLoader(size: 48),
             Gap(14.w),
             Expanded(
               child: Column(
@@ -531,4 +539,26 @@ class _Bar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Starts loading the selected crop's model once, when first shown.
+class _LoadModelOnShow extends ConsumerStatefulWidget {
+  final Widget child;
+  const _LoadModelOnShow({required this.child});
+
+  @override
+  ConsumerState<_LoadModelOnShow> createState() => _LoadModelOnShowState();
+}
+
+class _LoadModelOnShowState extends ConsumerState<_LoadModelOnShow> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(diseaseScanProvider.notifier).warmUp();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

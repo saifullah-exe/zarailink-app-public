@@ -11,6 +11,7 @@ import 'package:zarailink_app/shared/widgets/widgets.dart';
 import '../providers/thread_provider.dart';
 import '../widgets/market_widgets.dart';
 import '../widgets/negotiation_card.dart' show DealCard, openNegotiationChat;
+import 'package:zarailink_app/core/errors/app_error.dart';
 
 /// A confirmed deal, for both sides: what was agreed, how the buyer pays and
 /// into which account, the farmer's number, pickup, and the next step
@@ -24,10 +25,16 @@ class DealScreen extends ConsumerWidget {
     final async = ref.watch(dealProvider(dealId));
     return ZScaffold(
       title: context.tr('deal_title'),
-      body: ZAsyncView<DealState>(
-        value: async,
-        loading: const Center(child: CircularProgressIndicator()),
-        onRetry: () => ref.invalidate(dealProvider(dealId)),
+      body: async.when(
+        skipLoadingOnRefresh: true,
+        loading: () => const Center(child: ZLoader()),
+        // The server's reason, not a generic "check your internet".
+        error: (e, _) => Center(
+          child: ZErrorState(
+            message: [describeError(e).message, ?describeError(e).detail].join('\n\n'),
+            onRetry: () => ref.invalidate(dealProvider(dealId)),
+          ),
+        ),
         data: (s) => _DealBody(state: s, dealId: dealId),
       ),
       bottomBar: async.valueOrNull == null ? null : _Actions(state: async.valueOrNull!, dealId: dealId),
@@ -272,7 +279,7 @@ class _Actions extends ConsumerWidget {
       if (!ok) return;
     }
     final err = await ref.read(dealProvider(dealId).notifier).setStatus(status);
-    if (err != null && context.mounted) showZSnack(context, err, tone: ZTone.bad);
+    if (err != null && context.mounted) showZErrorDialog(context, err, onRetry: () => _run(context, ref, status));
   }
 
   @override
@@ -328,7 +335,7 @@ class _RateSheetState extends ConsumerState<_RateSheet> {
     if (!mounted) return;
     setState(() => _sending = false);
     if (err != null) {
-      showZSnack(context, err, tone: ZTone.bad);
+      showZErrorDialog(context, err, onRetry: _send);
       return;
     }
     Navigator.pop(context);

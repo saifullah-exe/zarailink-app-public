@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../../core/errors/app_error.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/z_type.dart';
@@ -36,7 +37,8 @@ class ZAsyncView<T> extends StatelessWidget {
       skipLoadingOnRefresh: true,
       skipLoadingOnReload: true,
       loading: () => loading ?? const ZSkeletonList(),
-      error: (e, _) => ZErrorState(message: errorMessage ?? context.tr('load_failed'), onRetry: onRetry),
+      // Says why (offline, server busy, not found…) in the app's language.
+      error: (e, _) => ZErrorState(message: errorMessage ?? describeError(e).message, onRetry: onRetry),
       data: (d) => (isEmpty?.call(d) ?? false) && empty != null ? empty! : data(d),
     );
   }
@@ -229,6 +231,85 @@ Future<bool> showZConfirm(
     ),
   );
   return ok ?? false;
+}
+
+/// Error alert in the app's language: what went wrong and what to do, the
+/// server's own words in small print when they add something, and "Try
+/// again" when [onRetry] is given and trying again can help.
+Future<void> showZErrorDialog(BuildContext context, Object error, {VoidCallback? onRetry}) {
+  final e = describeError(error);
+  return showZAlert(
+    context,
+    title: e.title,
+    message: e.message,
+    detail: e.detail,
+    retryLabel: onRetry != null && e.canRetry ? context.tr('try_again') : null,
+    onRetry: onRetry,
+  );
+}
+
+/// Alert with an icon, a title and a message, closed with OK. [tone] good or
+/// info gives a calm icon for notices that are not failures.
+Future<void> showZAlert(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String? detail,
+  String? retryLabel,
+  VoidCallback? onRetry,
+  ZTone tone = ZTone.bad,
+}) async {
+  if (!context.mounted) return;
+  final retry = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: Container(
+        width: 52.w,
+        height: 52.w,
+        decoration: BoxDecoration(color: tone.fill, shape: BoxShape.circle),
+        child: Icon(
+          tone == ZTone.bad ? ZIcons.error : (tone == ZTone.good ? ZIcons.ok : ZIcons.info),
+          size: 26.sp,
+          color: tone.ink,
+        ),
+      ),
+      title: Text(title, textAlign: TextAlign.center, style: ZType.h3),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(message, textAlign: TextAlign.center, style: ZType.body.copyWith(color: ZaraiColors.ink)),
+          if (detail != null && detail.isNotEmpty) ...[
+            SizedBox(height: 10.h),
+            // The server answers in English only; shown small, left to right.
+            Text(
+              detail,
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
+              style: ZType.caption.copyWith(color: ZaraiColors.matti),
+            ),
+          ],
+        ],
+      ),
+      actionsPadding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
+      actions: [
+        Row(
+          children: [
+            if (retryLabel != null) ...[
+              Expanded(
+                child: ZButton.secondary(label: ctx.tr('ok'), onPressed: () => Navigator.pop(ctx, false), height: 46.h),
+              ),
+              SizedBox(width: 10.w),
+              Expanded(
+                child: ZButton(label: retryLabel, onPressed: () => Navigator.pop(ctx, true), height: 46.h),
+              ),
+            ] else
+              Expanded(child: ZButton(label: ctx.tr('ok'), onPressed: () => Navigator.pop(ctx, false), height: 46.h)),
+          ],
+        ),
+      ],
+    ),
+  );
+  if (retry == true) onRetry?.call();
 }
 
 /// Bottom sheet with a grab handle and the page gutter.

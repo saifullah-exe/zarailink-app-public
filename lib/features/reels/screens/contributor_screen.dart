@@ -22,7 +22,7 @@ class ContributorScreen extends ConsumerWidget {
       title: profile.valueOrNull?.fullName ?? '',
       body: ZAsyncView<ContributorProfile>(
         value: profile,
-        loading: const Center(child: CircularProgressIndicator()),
+        loading: const Center(child: ZLoader()),
         onRetry: () => ref.invalidate(contributorProvider(contributorId)),
         data: (p) => ReelGrid(
           feed: ReelFeedKey(ReelFeedKind.contributor, contributorId: contributorId),
@@ -55,7 +55,7 @@ class _HeaderState extends ConsumerState<_Header> {
 
   Future<void> _follow() async {
     final err = await ref.read(contributorProvider(widget.profile.id).notifier).toggleFollow();
-    if (err != null && mounted) showZSnack(context, err, tone: ZTone.bad);
+    if (err != null && mounted) showZErrorDialog(context, err, onRetry: _follow);
   }
 
   @override

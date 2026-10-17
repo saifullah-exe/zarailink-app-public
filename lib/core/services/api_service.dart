@@ -24,6 +24,10 @@ class ApiClient {
 
   bool _isRefreshing = false;
 
+  /// A request that hangs ends with a clear "taking too long" instead of an
+  /// endless spinner (TimeoutException, see core/errors/app_error.dart).
+  static const _timeout = Duration(seconds: 25);
+
   Future<Map<String, String>> _headers({
     bool auth = true,
     String? overrideToken,
@@ -83,7 +87,7 @@ class ApiClient {
           'Accept': 'application/json',
         },
         body: jsonEncode({'refresh_token': refreshToken}),
-      );
+      ).timeout(_timeout);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -114,14 +118,14 @@ class ApiClient {
     bool auth = true,
   }) async {
     final headers = await _headers(auth: auth);
-    var response = await request(headers);
+    var response = await request(headers).timeout(_timeout);
 
     if (response.statusCode == 401 && auth) {
       final newToken = await _tryRefresh();
       if (newToken != null) {
         final retryHeaders =
             await _headers(auth: true, overrideToken: newToken);
-        response = await request(retryHeaders);
+        response = await request(retryHeaders).timeout(_timeout);
       }
     }
     return _parse(response);
@@ -187,7 +191,7 @@ class ApiClient {
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     request.fields.addAll(fields);
     request.files.addAll(files);
-    final streamed = await request.send();
+    final streamed = await request.send().timeout(const Duration(minutes: 2));
     final response = await http.Response.fromStream(streamed);
     return _parse(response);
   }

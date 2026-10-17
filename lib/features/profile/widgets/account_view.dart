@@ -22,7 +22,7 @@ class AccountView extends ConsumerWidget {
       child: ZAsyncView<AccountInfo>(
         value: account,
         onRetry: () => ref.invalidate(accountProvider),
-        loading: const Center(child: CircularProgressIndicator()),
+        loading: const Center(child: ZLoader()),
         data: (a) => ZScrollBody(
           onRefresh: () => ref.refresh(accountProvider.future),
           padding: EdgeInsets.only(top: 8.h, bottom: 40.h),
@@ -146,16 +146,16 @@ class AccountView extends ConsumerWidget {
               title: context.tr('upgrade_farmer_account'),
               subtitle: context.tr('upgrade_farmer_sub'),
               trailing: ref.watch(accountControllerProvider).isLoading
-                  ? SizedBox.square(dimension: 20.w, child: const CircularProgressIndicator(strokeWidth: 2))
+                  ? const ZDots()
                   : null,
               onTap: () async {
                 final ok = await ref.read(accountControllerProvider.notifier).upgradeToFarmer();
                 if (!context.mounted) return;
-                showZSnack(
-                  context,
-                  ok ? context.tr('upgrade_farmer_ok') : context.tr('upgrade_failed'),
-                  tone: ok ? ZTone.good : ZTone.bad,
-                );
+                if (ok) {
+                  showZSnack(context, context.tr('upgrade_farmer_ok'), tone: ZTone.good);
+                } else {
+                  showZErrorDialog(context, ref.read(accountControllerProvider).error ?? Exception());
+                }
               },
             ),
     ];
@@ -286,8 +286,13 @@ class _UpgradeToBuyerSheetState extends ConsumerState<_UpgradeToBuyerSheet> {
     }
     final ok = await ref.read(accountControllerProvider.notifier).upgradeToBuyer(_password.text.trim());
     if (!mounted) return;
+    if (!ok) {
+      // Keep the sheet open so the password can be tried again.
+      showZErrorDialog(context, ref.read(accountControllerProvider).error ?? Exception(), onRetry: _submit);
+      return;
+    }
     Navigator.pop(context);
-    showZSnack(context, context.tr(ok ? 'upgrade_ok' : 'upgrade_failed'), tone: ok ? ZTone.good : ZTone.bad);
+    showZSnack(context, context.tr('upgrade_ok'), tone: ZTone.good);
   }
 
   @override

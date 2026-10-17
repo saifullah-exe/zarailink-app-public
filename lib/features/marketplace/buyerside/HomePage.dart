@@ -157,7 +157,7 @@ class _Rates extends ConsumerWidget {
       body: rates.isLoading && list.isEmpty
           ? Padding(
               padding: EdgeInsets.symmetric(vertical: 24.h),
-              child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: ZaraiColors.sarson)),
+              child: const Center(child: ZDots(color: ZaraiColors.sarson, size: 8)),
             )
           : null,
       footer: InkWell(

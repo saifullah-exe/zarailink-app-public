@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/services/storage_service.dart';
+import '../../../core/services/current_user.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../models/reel_models.dart';
 import '../providers/reels_providers.dart';
 import 'reel_common.dart';
 
-final _myIdProvider = FutureProvider<String?>((ref) => StorageService.instance.getUserId());
+// Per sheet (autoDispose): a cached id would outlive a logout.
+final _myIdProvider = FutureProvider.autoDispose<String?>((ref) => currentUserId());
 
 /// Comments on a reel in a bottom sheet. [onAdded] / [onRemoved] keep the
 /// reel's comment count in step.
@@ -69,7 +70,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     if (!mounted) return;
     setState(() => _sending = false);
     if (err != null) {
-      showZSnack(context, err, tone: ZTone.bad);
+      showZErrorDialog(context, err, onRetry: _send);
       return;
     }
     if (parent != null) {
@@ -97,7 +98,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
     final err = await ref.read(reelCommentsProvider(list).notifier).delete(c);
     if (!mounted) return;
     if (err != null) {
-      showZSnack(context, err, tone: ZTone.bad);
+      showZErrorDialog(context, err);
     } else {
       widget.onRemoved?.call();
     }
@@ -126,7 +127,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
         Expanded(
           child: ZAsyncView<CommentsState>(
             value: comments,
-            loading: const Center(child: CircularProgressIndicator()),
+            loading: const Center(child: ZLoader()),
             onRetry: () => ref.invalidate(reelCommentsProvider(_top)),
             data: (s) {
               if (s.items.isEmpty) {
@@ -146,7 +147,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                     if (i >= s.items.length) {
                       return Padding(
                         padding: EdgeInsets.all(12.w),
-                        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                        child: const Center(child: ZDots()),
                       );
                     }
                     final c = s.items[i];
@@ -247,7 +248,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                       onPressed: _sending ? null : _send,
                       style: IconButton.styleFrom(backgroundColor: ZaraiColors.nehar),
                       icon: _sending
-                          ? SizedBox.square(dimension: 18.w, child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? ZDots(color: Colors.white, size: 4.w)
                           : Icon(ZIcons.send, size: 20.sp, color: Colors.white),
                     ),
                   ],
@@ -275,7 +276,7 @@ class _Replies extends ConsumerWidget {
       skipLoadingOnRefresh: true,
       loading: () => Padding(
         padding: EdgeInsets.all(8.w),
-        child: const Center(child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))),
+        child: const Center(child: ZDots()),
       ),
       error: (_, _) => TextButton(
         onPressed: () => ref.invalidate(reelCommentsProvider(listKey)),

@@ -28,33 +28,27 @@ class CropModel {
   const CropModel({required this.load, required this.classify, required this.dispose});
 }
 
-/// The ten crop models. Released when no scan screen uses them.
+CropModel _wrap(dynamic c) => CropModel(
+      load: () => c.loadModel() as Future<void>,
+      classify: (f) => c.classify(f) as Future<DiseasePrediction>,
+      dispose: () => c.dispose(),
+    );
+
+/// Makes each crop's model (not loaded yet). The models total ~250 MB, so
+/// only the selected crop's is ever in memory; see [DiseaseScanNotifier].
 /// Override in tests to supply fakes.
-final cropModelsProvider = Provider.autoDispose<Map<CropType, CropModel>>((ref) {
-  CropModel wrap(dynamic c) => CropModel(
-        load: () => c.loadModel() as Future<void>,
-        classify: (f) => c.classify(f) as Future<DiseasePrediction>,
-        dispose: () => c.dispose(),
-      );
-  final models = {
-    CropType.wheat: wrap(WheatCombinedClassifier()),
-    CropType.tomato: wrap(TomatoCombinedClassifier()),
-    CropType.cotton: wrap(CottonDiseaseClassifier()),
-    CropType.sugarcane: wrap(SugarcaneDiseaseClassifier()),
-    CropType.maize: wrap(MaizeDiseaseClassifier()),
-    CropType.potato: wrap(PotatoDiseaseClassifier()),
-    CropType.apple: wrap(AppleDiseaseClassifier()),
-    CropType.banana: wrap(BananaDiseaseClassifier()),
-    CropType.mango: wrap(MangoDiseaseClassifier()),
-    CropType.chilli: wrap(ChilliDiseaseClassifier()),
-  };
-  ref.onDispose(() {
-    for (final m in models.values) {
-      m.dispose();
-    }
-  });
-  return models;
-});
+final cropModelsProvider = Provider<Map<CropType, CropModel Function()>>((ref) => {
+      CropType.wheat: () => _wrap(WheatCombinedClassifier()),
+      CropType.tomato: () => _wrap(TomatoCombinedClassifier()),
+      CropType.cotton: () => _wrap(CottonDiseaseClassifier()),
+      CropType.sugarcane: () => _wrap(SugarcaneDiseaseClassifier()),
+      CropType.maize: () => _wrap(MaizeDiseaseClassifier()),
+      CropType.potato: () => _wrap(PotatoDiseaseClassifier()),
+      CropType.apple: () => _wrap(AppleDiseaseClassifier()),
+      CropType.banana: () => _wrap(BananaDiseaseClassifier()),
+      CropType.mango: () => _wrap(MangoDiseaseClassifier()),
+      CropType.chilli: () => _wrap(ChilliDiseaseClassifier()),
+    });
 
 /// Urdu disease names and weather rules (null until loaded / if missing).
 final diseaseRulesProvider = FutureProvider<DiseaseRules?>((ref) async {
@@ -129,20 +123,28 @@ class ScanState {
       );
 }
 
+/// Holds one crop model at a time: loading all ten (~250 MB) at start made
+/// phones kill or freeze the app. A model loads when the disease screen
+/// opens ([warmUp]) or its crop is chosen, and the previous one is freed.
 class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
-  late Map<CropType, CropModel> _models;
+  late Map<CropType, CropModel Function()> _factories;
   final _picker = ImagePicker();
   bool _alive = true;
 
+  CropModel? _model; // loaded model, for [_modelCrop]
+  CropType? _modelCrop;
+  CropType? _wanted; // latest crop asked for; older loads are thrown away
+  Future<void>? _loading;
+
   @override
   ScanState build() {
-    _models = ref.watch(cropModelsProvider);
+    _factories = ref.watch(cropModelsProvider);
     _alive = true;
-    ref.onDispose(() => _alive = false);
-    // Weather for the advice card: refresh the saved copy in the background
-    // (no permission pop-up here; the card asks when needed).
-    WeatherCache.instance.warmUp();
-    Future.microtask(() => Future.wait(CropType.values.map(_load)));
+    ref.onDispose(() {
+      _alive = false;
+      _model?.dispose();
+      _model = null;
+    });
     return ScanState(models: {for (final c in CropType.values) c: const ModelStatus(ModelLoad.loading)});
   }
 
@@ -151,33 +153,75 @@ class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
     state = state.copyWith(models: {...state.models, c: s});
   }
 
-  Future<void> _load(CropType c) async {
-    _setModel(c, const ModelStatus(ModelLoad.loading));
-    try {
-      await _models[c]!.load();
-      _setModel(c, const ModelStatus(ModelLoad.ready));
-    } catch (e) {
-      debugPrint('Disease model ${c.name} failed to load: $e');
-      _setModel(c, ModelStatus(ModelLoad.failed, e.toString()));
+  /// The disease screen is showing: get the selected crop's model ready, and
+  /// refresh the saved weather for the advice card (no permission pop-up).
+  void warmUp() {
+    WeatherCache.instance.warmUp();
+    _ensure(state.crop);
+  }
+
+  /// [c]'s model, loading it (and freeing the previous one) if needed.
+  /// Null if it failed or another crop was chosen meanwhile.
+  Future<CropModel?> _ensure(CropType c) async {
+    _wanted = c;
+    if (_modelCrop == c && _model != null) return _model;
+    final inFlight = _loading;
+    if (inFlight != null) {
+      await inFlight;
+      if (_modelCrop == c && _model != null) return _model;
+      if (_wanted != c) return null;
     }
+    final previous = _modelCrop;
+    _model?.dispose();
+    _model = null;
+    _modelCrop = null;
+    if (previous != null && previous != c) _setModel(previous, const ModelStatus(ModelLoad.loading));
+
+    final m = _factories[c]!();
+    _setModel(c, const ModelStatus(ModelLoad.loading));
+    final load = () async {
+      try {
+        await m.load();
+        if (!_alive || _wanted != c) {
+          m.dispose(); // not needed any more
+          return;
+        }
+        _model = m;
+        _modelCrop = c;
+        _setModel(c, const ModelStatus(ModelLoad.ready));
+      } catch (e) {
+        debugPrint('Disease model ${c.name} failed to load: $e');
+        _setModel(c, ModelStatus(ModelLoad.failed, e.toString()));
+      }
+    }();
+    _loading = load;
+    await load;
+    if (identical(_loading, load)) _loading = null;
+    return _modelCrop == c ? _model : null;
   }
 
   /// Try loading the selected crop's model again.
-  Future<void> retryModel() => _load(state.crop);
+  Future<void> retryModel() => _ensure(state.crop);
 
   /// Choose a crop; a photo already on screen is checked again with it.
   Future<void> selectCrop(CropType c) async {
     if (c == state.crop) return;
     state = state.copyWith(crop: c, clearError: true);
     final img = state.image;
-    if (img != null) await _classify(img);
+    if (img != null) {
+      await _classify(img);
+    } else {
+      await _ensure(c);
+    }
   }
 
   void clearPhoto() => state = state.copyWith(clearImage: true, clearResult: true, clearError: true);
 
   Future<void> pickAndClassify(ImageSource source) async {
     try {
-      final picked = await _picker.pickImage(source: source, imageQuality: 90);
+      // Camera photos are 12+ MP; the models look at 224 px (chilli tiles a
+      // 3x3 grid), so a smaller copy is plenty and decodes much faster.
+      final picked = await _picker.pickImage(source: source, imageQuality: 90, maxWidth: 1280, maxHeight: 1280);
       if (picked == null || !_alive) return; // cancelled
       final file = File(picked.path);
       state = state.copyWith(image: file, clearError: true);
@@ -190,14 +234,19 @@ class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
 
   Future<void> _classify(File image) async {
     final crop = state.crop;
-    final status = state.statusOf(crop);
-    if (!status.ready) {
-      state = state.copyWith(error: ScanError(ScanErrorKind.notReady, crop, status.error));
+    state = state.copyWith(classifying: true, clearError: true, clearResult: true);
+    // The model may still be loading (first scan after opening): wait for it.
+    final model = await _ensure(crop);
+    if (!_alive) return;
+    if (model == null) {
+      state = state.copyWith(
+        classifying: false,
+        error: ScanError(ScanErrorKind.notReady, crop, state.statusOf(crop).error),
+      );
       return;
     }
-    state = state.copyWith(classifying: true, clearError: true, clearResult: true);
     try {
-      final p = await _models[crop]!.classify(image);
+      final p = await model.classify(image);
       if (_alive) state = state.copyWith(result: p, resultCrop: crop);
     } catch (e) {
       debugPrint('Disease scan: ${crop.name} classify failed: $e');

@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zarailink_app/core/models/farm_plot.dart';
 import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
+import 'package:zarailink_app/core/errors/app_error.dart';
+import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/core/services/api_service.dart';
 
 class FarmPlotState {
   final bool isLoading;
-  final String? error;
+  final Object? error; // worded by describeError
 
   /// True after createPlot() completes — triggers snackbar + pop
   final bool isSuccess;
@@ -21,7 +24,7 @@ class FarmPlotState {
 
   FarmPlotState copyWith({
     bool? isLoading,
-    String? error,
+    Object? error,
     bool clearError = false,
     bool? isSuccess,
     List<FarmPlot>? plots,
@@ -68,11 +71,11 @@ class FarmPlotNotifier extends Notifier<FarmPlotState> {
   void resetSuccess() => state = state.copyWith(isSuccess: false);
   void clearError()   => state = state.copyWith(clearError: true);
 
-  String _friendlyError(Object e) {
-    final msg = e.toString();
-    if (msg.contains('409')) return 'You have reached the maximum of 10 plots.';
-    final match = RegExp(r'ApiException\(\d+\): (.+)').firstMatch(msg);
-    return match?.group(1) ?? msg;
+  Object _friendlyError(Object e) {
+    if (e is ApiException && e.statusCode == 409) {
+      return AppError(title: tr('err_t_cannot'), message: tr('err_plot_limit'));
+    }
+    return e;
   }
 }
 

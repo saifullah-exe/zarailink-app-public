@@ -66,7 +66,7 @@ class _PlaceBidPageState extends ConsumerState<PlaceBidPage> {
         );
     if (!mounted) return;
     if (threadId == null) {
-      showZSnack(context, context.tr('load_failed'), tone: ZTone.bad);
+      showZErrorDialog(context, ref.read(placeBidProvider).error ?? Exception(), onRetry: _submit);
       return;
     }
     Navigator.pushReplacement(

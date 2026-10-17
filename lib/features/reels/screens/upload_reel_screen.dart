@@ -138,6 +138,11 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
   @override
   Widget build(BuildContext context) {
     final upload = ref.watch(reelUploadProvider);
+    ref.listen(reelUploadProvider, (prev, next) {
+      if (next.phase == UploadPhase.failed && prev?.phase != UploadPhase.failed && next.error != null) {
+        showZErrorDialog(context, next.error!, onRetry: _submit);
+      }
+    });
     final tags = ref.watch(reelTagsProvider);
     if (upload.phase == UploadPhase.done) return const _Submitted();
 
@@ -176,7 +181,7 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
             Gap(14.h),
             ZAsyncView<ReelTags>(
               value: tags,
-              loading: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              loading: const Center(child: ZDots()),
               onRetry: () => ref.invalidate(reelTagsProvider),
               data: (t) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -197,13 +202,6 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
                 ],
               ),
             ),
-            if (upload.phase == UploadPhase.failed && upload.error != null) ...[
-              Gap(16.h),
-              ZBanner(
-                tone: ZTone.bad,
-                message: upload.error == 'too_big' ? context.tr('reel_err_size') : upload.error!,
-              ),
-            ],
           ],
         ),
         bottomBar: ZBottomBar(
@@ -289,7 +287,7 @@ class _VideoPicker extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (checking)
-                    const CircularProgressIndicator(strokeWidth: 2)
+                    const ZLoader(size: 56)
                   else
                     ZIconDisc(icon: picked ? ZIcons.ok : ZIcons.video, color: ZaraiColors.nehar, size: 56),
                   Gap(10.h),

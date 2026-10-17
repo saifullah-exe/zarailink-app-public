@@ -187,10 +187,7 @@ class _Loading extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: 8.h),
       child: Row(
         children: [
-          SizedBox.square(
-            dimension: 18.w,
-            child: const CircularProgressIndicator(strokeWidth: 2.2, color: ZaraiColors.rain),
-          ),
+          ZDots(size: 5.w, color: ZaraiColors.rain),
           Gap(12.w),
           Expanded(
             child: Column(

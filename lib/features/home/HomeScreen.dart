@@ -215,7 +215,7 @@ class _WeatherPanel extends ConsumerWidget {
       child: weather.when(
         loading: () => SizedBox(
           height: 120.h,
-          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: const Center(child: ZLoader(size: 56)),
         ),
         error: (_, __) => _noWeather(context, ref),
         data: (w) => w == null ? _noWeather(context, ref) : _body(context, w),
@@ -454,7 +454,7 @@ class _MandiBoard extends ConsumerWidget {
         skipLoadingOnRefresh: true,
         loading: () => Padding(
           padding: EdgeInsets.symmetric(vertical: 28.h),
-          child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: ZaraiColors.sarson)),
+          child: const Center(child: ZDots(color: ZaraiColors.sarson, size: 8)),
         ),
         error: (_, _) => message(
           context.tr('board_failed'),
@@ -492,7 +492,7 @@ class _MyListings extends ConsumerWidget {
     return listings.when(
       loading: () => Padding(
         padding: EdgeInsets.symmetric(vertical: 24.h),
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: const Center(child: ZLoader(size: 56)),
       ),
       error: (_, __) => _empty(context),
       data: (list) => list.isEmpty

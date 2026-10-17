@@ -60,8 +60,8 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
     });
   }
 
-  void _report(String? error) {
-    if (error != null && mounted) showZSnack(context, error, tone: ZTone.bad);
+  void _report(Object? error) {
+    if (error != null && mounted) showZErrorDialog(context, error);
   }
 
   Future<void> _sendText() async {
@@ -179,7 +179,7 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
       ),
       body: ZAsyncView<ChatState>(
         value: async,
-        loading: const Center(child: CircularProgressIndicator()),
+        loading: const Center(child: ZLoader()),
         onRetry: () => ref.invalidate(threadProvider(widget.threadId)),
         data: (c) => _body(context, c),
       ),
@@ -571,7 +571,7 @@ class _InputBar extends StatelessWidget {
                 onPressed: busy ? null : onSend,
                 style: IconButton.styleFrom(backgroundColor: ZaraiColors.nehar),
                 icon: busy
-                    ? SizedBox.square(dimension: 18.w, child: const CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    ? ZDots(color: Colors.white, size: 4.w)
                     : Icon(ZIcons.send, size: 20.sp, color: Colors.white),
               ),
             ],

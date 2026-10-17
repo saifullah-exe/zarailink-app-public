@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/services/storage_service.dart';
+import '../../../core/services/current_user.dart';
 import '../models/deal_models.dart';
 import '../models/negotiation_models.dart';
 import '../services/listing_services.dart';
@@ -44,7 +44,7 @@ class ThreadController extends AutoDisposeFamilyAsyncNotifier<ChatState, String>
     // Polling keeps both sides in step: the buyer sees the farmer accept and
     // confirm without leaving the chat.
     _poll ??= Timer.periodic(const Duration(seconds: 10), (_) => _reload());
-    _myId = await StorageService.instance.getUserId();
+    _myId = await currentUserId();
     return ChatState(await ListingService.getThread(threadId), myId: _myId);
   }
 
@@ -62,9 +62,9 @@ class ThreadController extends AutoDisposeFamilyAsyncNotifier<ChatState, String>
     }
   }
 
-  /// Runs [action]; returns null on success or the error message.
+  /// Runs [action]; returns null on success, else the error (screens word it).
   /// [lists]: the action changes what negotiation/deal lists show.
-  Future<String?> _act(Future<void> Function() action, {bool lists = true}) async {
+  Future<Object?> _act(Future<void> Function() action, {bool lists = true}) async {
     final current = state.valueOrNull;
     if (current != null) state = AsyncData(current.copyWith(busy: true));
     try {
@@ -75,16 +75,16 @@ class ThreadController extends AutoDisposeFamilyAsyncNotifier<ChatState, String>
     } catch (e) {
       final now = state.valueOrNull ?? current;
       if (now != null) state = AsyncData(now.copyWith(busy: false));
-      return e.toString().replaceFirst('Exception: ', '');
+      return e;
     }
   }
 
   Future<void> reload() => _reload();
 
-  Future<String?> sendText(String text) =>
+  Future<Object?> sendText(String text) =>
       _act(() => ListingService.sendTextMessage(threadId: arg, text: text), lists: false);
 
-  Future<String?> sendOffer({required double price, required double quantityMaund, String? note}) => _act(
+  Future<Object?> sendOffer({required double price, required double quantityMaund, String? note}) => _act(
         () => ListingService.sendOffer(
           threadId: arg,
           offeredPricePkr: price,
@@ -93,9 +93,9 @@ class ThreadController extends AutoDisposeFamilyAsyncNotifier<ChatState, String>
         ),
       );
 
-  Future<String?> accept(String offerId) => _act(() => ListingService.acceptOffer(offerId));
-  Future<String?> reject(String offerId) => _act(() => ListingService.rejectOffer(offerId));
-  Future<String?> close() => _act(() => ListingService.closeThread(arg));
+  Future<Object?> accept(String offerId) => _act(() => ListingService.acceptOffer(offerId));
+  Future<Object?> reject(String offerId) => _act(() => ListingService.rejectOffer(offerId));
+  Future<Object?> close() => _act(() => ListingService.closeThread(arg));
 }
 
 final threadProvider =
@@ -188,8 +188,16 @@ class DealState {
 class DealController extends AutoDisposeFamilyAsyncNotifier<DealState, String> {
   @override
   Future<DealState> build(String dealId) async {
-    final myId = await StorageService.instance.getUserId();
-    final deal = await ListingService.getDeal(dealId);
+    final myId = await currentUserId();
+    Deal deal;
+    try {
+      deal = await ListingService.getDeal(dealId);
+    } catch (e) {
+      // Look it up among my deals instead (by deal id, or the thread it came
+      // from); if it is not there either, show why GET /deals/{id} failed.
+      final mine = await ListingService.getMyDeals().catchError((_) => <Deal>[]);
+      deal = mine.firstWhere((d) => d.id == dealId || d.threadId == dealId, orElse: () => throw e);
+    }
     ThreadDetail? thread;
     try {
       thread = await ListingService.getThread(deal.threadId);
@@ -204,7 +212,7 @@ class DealController extends AutoDisposeFamilyAsyncNotifier<DealState, String> {
     return DealState(deal, thread: thread, myRole: role);
   }
 
-  Future<String?> _act(Future<Deal?> Function() action) async {
+  Future<Object?> _act(Future<Deal?> Function() action) async {
     final current = state.valueOrNull;
     if (current == null) return null;
     state = AsyncData(current.copyWith(busy: true));
@@ -215,13 +223,13 @@ class DealController extends AutoDisposeFamilyAsyncNotifier<DealState, String> {
       return null;
     } catch (e) {
       state = AsyncData(current.copyWith(busy: false));
-      return e.toString().replaceFirst('Exception: ', '');
+      return e;
     }
   }
 
-  Future<String?> setStatus(String status) => _act(() => ListingService.updateDealStatus(arg, status));
+  Future<Object?> setStatus(String status) => _act(() => ListingService.updateDealStatus(arg, status));
 
-  Future<String?> rate(int rating, String comment) {
+  Future<Object?> rate(int rating, String comment) {
     final s = state.valueOrNull;
     if (s == null) return Future.value(null);
     return _act(() async {

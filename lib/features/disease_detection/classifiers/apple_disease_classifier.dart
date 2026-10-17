@@ -62,6 +62,8 @@ Float32List _applePreprocess(List<Object> args) {
 
 class AppleDiseaseClassifier {
   late final Interpreter _interpreter;
+  // Runs the model off the UI thread (a big model freezes the screen otherwise).
+  late final IsolateInterpreter _runner;
   late final List<String> _labels;
   int _inputSize = 300;
   double _unsureThreshold = 0.59; // overwritten from apple_config.json
@@ -113,6 +115,7 @@ class AppleDiseaseClassifier {
       );
     }
 
+    _runner = await IsolateInterpreter.create(address: _interpreter.address);
     _isLoaded = true;
   }
 
@@ -126,7 +129,7 @@ class AppleDiseaseClassifier {
     final input = flat.reshape([1, _inputSize, _inputSize, 3]);
     final output = [List<double>.filled(_labels.length, 0.0)];
 
-    _interpreter.run(input, output);
+    await _runner.run(input, output);
 
     final scores = List<double>.from(output[0]);
 
@@ -187,7 +190,7 @@ class AppleDiseaseClassifier {
 
   void dispose() {
     if (_isLoaded) {
-      _interpreter.close();
+      _runner.close().whenComplete(_interpreter.close);
       _isLoaded = false;
     }
   }

@@ -70,7 +70,7 @@ class ReelGrid extends ConsumerWidget {
         final body = async.when<List<Widget>>(
           skipLoadingOnRefresh: true,
           loading: () => [
-            const SliverFillRemaining(hasScrollBody: false, child: Center(child: CircularProgressIndicator())),
+            const SliverFillRemaining(hasScrollBody: false, child: Center(child: ZLoader())),
           ],
           error: (_, _) => [
             SliverToBoxAdapter(
@@ -104,7 +104,7 @@ class ReelGrid extends ConsumerWidget {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.all(16.w),
-                        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                        child: const Center(child: ZDots()),
                       ),
                     ),
                 ],

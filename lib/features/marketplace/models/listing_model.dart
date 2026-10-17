@@ -1,3 +1,5 @@
+import 'json_num.dart';
+
 class ListingModel {
   final String id;
   final String? farmerId;
@@ -42,9 +44,9 @@ class ListingModel {
       cropType: json['crop_type'] as String,
       variety: json['variety'] as String?,
       category: json['category'] as String,
-      quantityMaund: (json['quantity_maund'] as num).toDouble(),
-      quantityAvailableMaund: (json['quantity_available_maund'] as num?)?.toDouble(),
-      unitPricePkr: (json['unit_price_pkr'] as num).toDouble(),
+      quantityMaund: numOr(json['quantity_maund']),
+      quantityAvailableMaund: numOrNull(json['quantity_available_maund']),
+      unitPricePkr: numOr(json['unit_price_pkr']),
       qualityGrade: json['quality_grade'] as String,
       description: json['description'] as String?,
       imageUrl: json['image_url'] as String?,

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/reel_models.dart';
 import '../services/reels_service.dart';
+import '../../../core/errors/app_error.dart';
+import '../../../core/l10n/app_strings.dart';
 
 enum ReelFeedKind { forYou, following, saved, recent, browse, contributor, mine }
 
@@ -128,7 +130,7 @@ class ReelFeedNotifier extends AutoDisposeFamilyAsyncNotifier<ReelFeedState, Ree
 
   // ── Engagement: change on screen first, then reconcile with the server ──
 
-  Future<String?> toggleLike(Reel reel) async {
+  Future<Object?> toggleLike(Reel reel) async {
     final liked = !reel.likedByMe;
     patch(reel.id, (r) => r.copyWith(likedByMe: liked, likeCount: (r.likeCount + (liked ? 1 : -1)).clamp(0, 1 << 31)));
     try {
@@ -137,11 +139,11 @@ class ReelFeedNotifier extends AutoDisposeFamilyAsyncNotifier<ReelFeedState, Ree
       return null;
     } catch (e) {
       patch(reel.id, (r) => r.copyWith(likedByMe: reel.likedByMe, likeCount: reel.likeCount));
-      return _message(e);
+      return e;
     }
   }
 
-  Future<String?> toggleSave(Reel reel) async {
+  Future<Object?> toggleSave(Reel reel) async {
     final saved = !reel.savedByMe;
     patch(reel.id, (r) => r.copyWith(savedByMe: saved, saveCount: (r.saveCount + (saved ? 1 : -1)).clamp(0, 1 << 31)));
     try {
@@ -151,7 +153,7 @@ class ReelFeedNotifier extends AutoDisposeFamilyAsyncNotifier<ReelFeedState, Ree
       return null;
     } catch (e) {
       patch(reel.id, (r) => r.copyWith(savedByMe: reel.savedByMe, saveCount: reel.saveCount));
-      return _message(e);
+      return e;
     }
   }
 
@@ -164,18 +166,16 @@ class ReelFeedNotifier extends AutoDisposeFamilyAsyncNotifier<ReelFeedState, Ree
     }
   }
 
-  Future<String?> delete(Reel reel) async {
+  Future<Object?> delete(Reel reel) async {
     try {
       await ReelsService.delete(reel.id);
       remove(reel.id);
       return null;
     } catch (e) {
-      return _message(e);
+      return e;
     }
   }
 }
-
-String _message(Object e) => e.toString().replaceFirst(RegExp(r'^(ApiException\(\d+\): |Exception: )'), '');
 
 final reelFeedProvider =
     AsyncNotifierProvider.autoDispose.family<ReelFeedNotifier, ReelFeedState, ReelFeedKey>(ReelFeedNotifier.new);
@@ -229,7 +229,7 @@ class CommentsNotifier extends AutoDisposeFamilyAsyncNotifier<CommentsState, (St
   }
 
   /// Posts a comment (or a reply when this list is a comment's replies).
-  Future<String?> post(String text) async {
+  Future<Object?> post(String text) async {
     try {
       final c = await ReelsService.addComment(_reelId, text, parentId: _parentId);
       final s = state.valueOrNull ?? const CommentsState([]);
@@ -237,7 +237,7 @@ class CommentsNotifier extends AutoDisposeFamilyAsyncNotifier<CommentsState, (St
       state = AsyncData(CommentsState(items, cursor: s.cursor));
       return null;
     } catch (e) {
-      return _message(e);
+      return e;
     }
   }
 
@@ -260,14 +260,14 @@ class CommentsNotifier extends AutoDisposeFamilyAsyncNotifier<CommentsState, (St
 
   void bumpReplies(String id) => _patch(id, (x) => x.copyWith(replyCount: x.replyCount + 1));
 
-  Future<String?> delete(ReelComment c) async {
+  Future<Object?> delete(ReelComment c) async {
     try {
       await ReelsService.deleteComment(_reelId, c.id);
       final s = state.valueOrNull;
       if (s != null) state = AsyncData(CommentsState(s.items.where((x) => x.id != c.id).toList(), cursor: s.cursor));
       return null;
     } catch (e) {
-      return _message(e);
+      return e;
     }
   }
 }
@@ -281,7 +281,7 @@ class ContributorNotifier extends AutoDisposeFamilyAsyncNotifier<ContributorProf
   @override
   Future<ContributorProfile> build(String uid) => ReelsService.contributor(uid);
 
-  Future<String?> toggleFollow() async {
+  Future<Object?> toggleFollow() async {
     final p = state.valueOrNull;
     if (p == null) return null;
     final follow = !p.isFollowing;
@@ -293,7 +293,7 @@ class ContributorNotifier extends AutoDisposeFamilyAsyncNotifier<ContributorProf
       return null;
     } catch (e) {
       state = AsyncData(p);
-      return _message(e);
+      return e;
     }
   }
 }
@@ -308,7 +308,7 @@ enum UploadPhase { idle, preparing, uploading, submitting, done, failed }
 class UploadState {
   final UploadPhase phase;
   final double progress; // 0..1 while uploading
-  final String? error;
+  final Object? error; // worded by describeError
   const UploadState({this.phase = UploadPhase.idle, this.progress = 0, this.error});
 
   bool get busy => phase == UploadPhase.preparing || phase == UploadPhase.uploading || phase == UploadPhase.submitting;
@@ -331,7 +331,10 @@ class ReelUploadNotifier extends AutoDisposeNotifier<UploadState> {
       final sig = await ReelsService.uploadSignature();
       final size = await video.length();
       if (size > sig.maxBytes) {
-        state = const UploadState(phase: UploadPhase.failed, error: 'too_big');
+        state = UploadState(
+          phase: UploadPhase.failed,
+          error: AppError(title: tr('err_t_cannot'), message: tr('reel_err_size')),
+        );
         return false;
       }
       state = const UploadState(phase: UploadPhase.uploading);
@@ -350,7 +353,7 @@ class ReelUploadNotifier extends AutoDisposeNotifier<UploadState> {
       ref.invalidate(reelFeedProvider(ReelFeedKey.mine));
       return true;
     } catch (e) {
-      state = UploadState(phase: UploadPhase.failed, error: _message(e));
+      state = UploadState(phase: UploadPhase.failed, error: e);
       return false;
     }
   }

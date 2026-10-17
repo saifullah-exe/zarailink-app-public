@@ -6,6 +6,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/z_type.dart';
 import 'z_icons.dart';
+import 'z_loader.dart';
 
 TextDirection? textDirOf(String? text) {
   if (text == null) return null;
@@ -164,7 +165,7 @@ class ZButton extends StatelessWidget {
         : (bg0, fg0);
     final h = height ?? 54.h;
     final child = loading
-        ? SizedBox.square(dimension: 20.w, child: CircularProgressIndicator(strokeWidth: 2.4, color: fg))
+        ? ZDots(color: fg, size: 6)
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [

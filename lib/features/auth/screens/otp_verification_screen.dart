@@ -74,7 +74,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     ref.listen<AuthState>(authProvider, (prev, next) {
       if (next.isVerified && prev?.isVerified != true) _onVerified(next);
       if (next.error != null && next.error != prev?.error) {
-        showZSnack(context, next.error!, tone: ZTone.bad);
+        showZErrorDialog(context, next.error!);
         _code.clear();
         _focus.requestFocus();
         ref.read(authProvider.notifier).clearError();

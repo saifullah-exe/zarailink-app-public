@@ -1,3 +1,5 @@
+import 'json_num.dart';
+
 /// A buyer's deal as GET /market/my-orders returns it. [id] is the deal id.
 class ConfirmedOrder {
   final String id;
@@ -28,8 +30,8 @@ class ConfirmedOrder {
     id:             json['id']              as String? ?? '',
     listingId:      json['listing_id']      as String? ?? '',
     cropType:       json['crop_type']       as String? ?? 'Order',
-    agreedPrice:    (json['agreed_price']   as num? ?? 0).toDouble(),
-    agreedQuantity: (json['agreed_quantity'] as num? ?? 0).toDouble(),
+    agreedPrice:    numOr(json['agreed_price'], 0),
+    agreedQuantity: numOr(json['agreed_quantity'], 0),
     status:         json['status']          as String? ?? 'confirmed',
     confirmedAt:    json['confirmed_at']    as String? ?? '',
     farmerContact:  json['farmer_contact']  as String? ?? '',

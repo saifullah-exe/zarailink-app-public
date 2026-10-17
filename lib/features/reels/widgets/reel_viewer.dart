@@ -18,6 +18,7 @@ import '../services/reel_cache.dart';
 import '../services/reels_service.dart';
 import 'comments_sheet.dart';
 import 'reel_common.dart';
+import '../../../core/errors/app_error.dart';
 
 /// Lets reels pause when another page is pushed over them. Registered on
 /// the app's MaterialApp.
@@ -273,8 +274,8 @@ class _ReelViewerState extends ConsumerState<ReelViewer> with WidgetsBindingObse
     if (result.status != ShareResultStatus.dismissed) unawaited(_feed.shared(reel));
   }
 
-  void _report2(String? error) {
-    if (error != null && mounted) showZSnack(context, error, tone: ZTone.bad);
+  void _report2(Object? error) {
+    if (error != null && mounted) showZSnack(context, errorMessage(error), tone: ZTone.bad);
   }
 
   @override
@@ -284,7 +285,7 @@ class _ReelViewerState extends ConsumerState<ReelViewer> with WidgetsBindingObse
       color: Colors.black,
       child: async.when(
         skipLoadingOnRefresh: true,
-        loading: () => const Center(child: CircularProgressIndicator(color: Colors.white)),
+        loading: () => const Center(child: ZDots(color: Colors.white, size: 9)),
         error: (e, _) => _Message(
           icon: ZIcons.offline,
           text: context.tr('load_failed'),
@@ -326,7 +327,7 @@ class _ReelViewerState extends ConsumerState<ReelViewer> with WidgetsBindingObse
               },
               itemBuilder: (context, i) {
                 if (i >= s.items.length) {
-                  return const Center(child: CircularProgressIndicator(color: Colors.white));
+                  return const Center(child: ZDots(color: Colors.white, size: 9));
                 }
                 final reel = s.items[i];
                 return _ReelPage(
@@ -419,7 +420,7 @@ class _ReelPageState extends State<_ReelPage> {
           child: const SizedBox.expand(),
         ),
         if (c == null && !failed)
-          const Center(child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2.5)),
+          const Center(child: ZDots(color: Colors.white70, size: 9)),
         if (failed)
           Center(child: _Message(icon: ZIcons.offline, text: context.tr('reel_cant_play'))),
         if (widget.paused)

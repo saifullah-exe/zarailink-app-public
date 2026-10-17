@@ -70,9 +70,21 @@ class _ConfirmDealScreenState extends ConsumerState<ConfirmDealScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(confirmDealProvider(widget.threadId));
     ref.listen(confirmDealProvider(widget.threadId), (_, next) {
-      if (next.hasError && !next.isLoading) {
-        showZSnack(context, '${next.error}'.replaceFirst('Exception: ', ''), tone: ZTone.bad);
+      if (!next.hasError || next.isLoading) return;
+      // This phone is not the seller here (e.g. a buyer account): nothing to
+      // fill in, the farmer confirms and the deal then appears.
+      if ('${next.error}'.toLowerCase().contains('only the farmer')) {
+        showZAlert(
+          context,
+          tone: ZTone.info,
+          title: context.tr('err_t_not_allowed'),
+          message: context.tr('only_farmer_confirms'),
+        ).then((_) {
+          if (context.mounted) Navigator.pop(context);
+        });
+        return;
       }
+      showZErrorDialog(context, next.error!, onRetry: _submit);
     });
     final deal = state.valueOrNull;
     if (deal != null) return _Done(deal: deal);

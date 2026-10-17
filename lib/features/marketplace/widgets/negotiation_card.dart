@@ -91,7 +91,7 @@ class _NegotiationCardState extends ConsumerState<NegotiationCard> {
         showZSnack(context, context.tr('offer_accepted_wait_farmer'));
       }
     } catch (e) {
-      if (mounted) showZSnack(context, '$e'.replaceFirst('Exception: ', ''), tone: ZTone.bad);
+      if (mounted) showZErrorDialog(context, e, onRetry: () => _accept(offer));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -93,6 +93,8 @@ List<Float32List> _chilliPreprocess(List<Object> args) {
 
 class ChilliDiseaseClassifier {
   late final Interpreter _interpreter;
+  // Runs the model off the UI thread (a big model freezes the screen otherwise).
+  late final IsolateInterpreter _runner;
   late final List<String> _labels;
   int _inputSize = 300;
   double _unsureThreshold = 0.60; // overwritten from chilli_config.json
@@ -152,6 +154,7 @@ class ChilliDiseaseClassifier {
       );
     }
 
+    _runner = await IsolateInterpreter.create(address: _interpreter.address);
     _isLoaded = true;
   }
 
@@ -163,18 +166,18 @@ class ChilliDiseaseClassifier {
     final inputs = await compute(
         _chilliPreprocess, <Object>[imageFile.path, _inputSize, _tiles]);
 
-    List<double> run(Float32List flat) {
+    Future<List<double>> run(Float32List flat) async {
       final output = [List<double>.filled(_labels.length, 0.0)];
-      _interpreter.run(flat.reshape([1, _inputSize, _inputSize, 3]), output);
+      await _runner.run(flat.reshape([1, _inputSize, _inputSize, 3]), output);
       return List<double>.from(output[0]);
     }
 
     // Whole photo, then (tiled scanning) mixed with the mean of the 9 crops.
-    final scores = run(inputs.first);
+    final scores = await run(inputs.first);
     if (inputs.length > 1) {
       final cropMean = List<double>.filled(_labels.length, 0.0);
       for (final crop in inputs.skip(1)) {
-        final s = run(crop);
+        final s = await run(crop);
         for (var i = 0; i < s.length; i++) {
           cropMean[i] += s[i] / (inputs.length - 1);
         }
@@ -266,7 +269,7 @@ class ChilliDiseaseClassifier {
 
   void dispose() {
     if (_isLoaded) {
-      _interpreter.close();
+      _runner.close().whenComplete(_interpreter.close);
       _isLoaded = false;
     }
   }
