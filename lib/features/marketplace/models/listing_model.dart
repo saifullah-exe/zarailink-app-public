@@ -1,3 +1,5 @@
+import 'json_num.dart';
+
 class ListingModel {
   final String id;
   final String? farmerId;
@@ -5,6 +7,7 @@ class ListingModel {
   final String? variety;
   final String category;
   final double quantityMaund;
+  final double quantityAvailableMaund;
   final double unitPricePkr;
   final String qualityGrade;
   final String? description;
@@ -22,6 +25,7 @@ class ListingModel {
     this.variety,
     required this.category,
     required this.quantityMaund,
+    double? quantityAvailableMaund,
     required this.unitPricePkr,
     required this.qualityGrade,
     this.description,
@@ -31,7 +35,7 @@ class ListingModel {
     required this.status,
     required this.zaraiAgentActive,
     required this.createdAt,
-  });
+  }) : quantityAvailableMaund = quantityAvailableMaund ?? quantityMaund;
 
   factory ListingModel.fromJson(Map<String, dynamic> json) {
     return ListingModel(
@@ -40,69 +44,17 @@ class ListingModel {
       cropType: json['crop_type'] as String,
       variety: json['variety'] as String?,
       category: json['category'] as String,
-      quantityMaund: (json['quantity_maund'] as num).toDouble(),
-      unitPricePkr: (json['unit_price_pkr'] as num).toDouble(),
+      quantityMaund: numOr(json['quantity_maund']),
+      quantityAvailableMaund: numOrNull(json['quantity_available_maund']),
+      unitPricePkr: numOr(json['unit_price_pkr']),
       qualityGrade: json['quality_grade'] as String,
       description: json['description'] as String?,
       imageUrl: json['image_url'] as String?,
       expectedHarvestDt: json['expected_harvest_dt'] as String?,
       pickupLocation: json['pickup_location'] as String?,
       status: json['status'] as String,
-      zaraiAgentActive: json['zarai_agent_active'] as bool? ?? false,
+      zaraiAgentActive: json['agent_auto_negotiate'] as bool? ?? json['zarai_agent_active'] as bool? ?? false,
       createdAt: json['created_at'] as String,
     );
   }
-}
-
-class FarmerBidModel {
-  final String id;
-  final String buyerId;
-  final String buyerName;
-  final double buyerRating;
-  final int buyerReviewCount;
-  final double buyerOfferPrice;
-  final double? agentCounterPrice;
-  final String? threadId;
-  final String? offerId;
-  final String status; // pending | countered | accepted | rejected
-  final String? buyerMessage;
-  final String? agentMessage;
-  final int roundNumber;
-  final String createdAt;
-
-  FarmerBidModel({
-    required this.id,
-    required this.buyerId,
-    required this.buyerName,
-    required this.buyerRating,
-    required this.buyerReviewCount,
-    required this.buyerOfferPrice,
-    this.agentCounterPrice,
-    required this.status,
-    this.buyerMessage,
-    this.agentMessage,
-    required this.roundNumber,
-    required this.createdAt,
-    this.threadId,
-    this.offerId,
-  });
-
-  factory FarmerBidModel.fromJson(Map<String, dynamic> json) => FarmerBidModel(
-    id:               json['id'] as String,
-    buyerId:          json['buyer_id'] as String,
-    buyerName:        json['buyer_name'] as String? ?? 'Unknown',
-    buyerRating:      (json['buyer_rating'] as num?)?.toDouble() ?? 0.0,
-    buyerReviewCount: json['buyer_review_count'] as int? ?? 0,
-    buyerOfferPrice:  (json['buyer_offer_price'] as num).toDouble(),
-    agentCounterPrice: json['agent_counter_price'] != null
-        ? (json['agent_counter_price'] as num).toDouble()
-        : null,
-    status:           json['status'] as String,
-    buyerMessage:     json['buyer_message'] as String?,
-    agentMessage:     json['agent_message'] as String?,
-    roundNumber:      json['round_number'] as int,
-    createdAt:        json['created_at'] as String,
-    threadId:         json['thread_id'] as String?,
-    offerId:          json['offer_id'] as String?,
-  );
 }

@@ -25,6 +25,18 @@ String categoryLabel(BuildContext context, String category) => switch (category)
 /// Urdu lists use the Arabic comma.
 String listSep(BuildContext context) => Directionality.of(context) == TextDirection.rtl ? '، ' : ', ';
 
+/// Payment methods the API accepts, with their English display names.
+const paymentMethods = {
+  'cash': ('Cash', ZIcons.money),
+  'bank_transfer': ('Bank Transfer', ZIcons.price),
+  'jazzcash': ('JazzCash', ZIcons.phone),
+  'easypaisa': ('Easypaisa', ZIcons.phone),
+};
+
+/// Display name of a payment method (API value cash | bank_transfer | ...).
+String paymentLabel(BuildContext context, String method) =>
+    context.trValue(paymentMethods[method]?.$1 ?? method);
+
 /// Listing state: draft | active | sold | expired.
 class ListingStatusPill extends StatelessWidget {
   final String status;

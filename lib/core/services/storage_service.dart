@@ -42,6 +42,12 @@ class StorageService {
   }
 
 
+  Future<void> saveUserId(String id) async {
+    final prefs = await _prefs;
+    await prefs.setString(_keyUserId, id);
+  }
+
+
   Future<void> savePhoneNumber(String phone) async {
     final prefs = await _prefs;
     await prefs.setString(_keyPhoneNumber, phone);
@@ -102,5 +108,23 @@ class StorageService {
   }
 
 
-  Future<void> clearAll() async => (await _prefs).clear();
+  /// Ends the session: removes only what belongs to the signed-in user.
+  /// Settings of the phone (language, photo-guide choice, saved weather)
+  /// stay, so logging out or an expired token no longer resets the app to
+  /// Urdu.
+  Future<void> clearAll() async {
+    final prefs = await _prefs;
+    await Future.wait([
+      for (final k in [
+        _keyAccessToken,
+        _keyRefreshToken,
+        _keyUserId,
+        _keyUserRoles,
+        _keyUserName,
+        _keyPhoneNumber,
+        'active_role',
+      ])
+        prefs.remove(k),
+    ]);
+  }
 }

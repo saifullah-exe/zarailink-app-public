@@ -61,7 +61,7 @@ class InsightState extends ConsumerState<Insightscreen> {
             loading: const MandiBoard(
               body: Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator(color: ZaraiColors.sarson)),
+                child: Center(child: ZDots(color: ZaraiColors.sarson, size: 9)),
               ),
             ),
             data: (l) => Column(

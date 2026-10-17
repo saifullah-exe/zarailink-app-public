@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/current_user.dart';
 import '../models/deal_models.dart';
 import '../models/negotiation_models.dart';
 import '../services/listing_services.dart';
@@ -10,19 +11,21 @@ import 'marketplace_providers.dart';
 /// A negotiation thread on screen, plus whether an action is running.
 class ChatState {
   final ThreadDetail thread;
+  final String? myId;
   final bool busy;
-  const ChatState(this.thread, {this.busy = false});
+  const ChatState(this.thread, {this.myId, this.busy = false});
 
-  bool get open => thread.status == 'open' || thread.status == 'active';
+  ChatState copyWith({ThreadDetail? thread, bool? busy}) =>
+      ChatState(thread ?? this.thread, myId: myId, busy: busy ?? this.busy);
+
+  bool get open => thread.isActive;
   bool get sold => thread.listingStatus == 'sold';
 
-  /// The latest accepted offer, if any (the buyer then confirms the deal).
-  OfferDetail? get acceptedOffer {
-    for (final m in thread.messages.reversed) {
-      if (m.messageType == 'offer' && m.offer?.status == 'accepted') return m.offer;
-    }
-    return thread.activeOffer?.status == 'accepted' ? thread.activeOffer : null;
-  }
+  /// My side of this thread; [fallback] if my id is unknown.
+  String roleOf(String fallback) => thread.roleOf(myId, fallback: fallback);
+
+  /// The latest accepted offer, if any (the farmer then confirms the deal).
+  OfferDetail? get acceptedOffer => thread.acceptedOffer;
 
   /// The other side's offer waiting for [myRole]'s answer.
   OfferDetail? pendingFor(String myRole) {
@@ -33,42 +36,55 @@ class ChatState {
 
 class ThreadController extends AutoDisposeFamilyAsyncNotifier<ChatState, String> {
   Timer? _poll;
+  String? _myId;
 
   @override
   Future<ChatState> build(String threadId) async {
     ref.onDispose(() => _poll?.cancel());
+    // Polling keeps both sides in step: the buyer sees the farmer accept and
+    // confirm without leaving the chat.
     _poll ??= Timer.periodic(const Duration(seconds: 10), (_) => _reload());
-    return ChatState(await ListingService.getThread(threadId));
+    _myId = await currentUserId();
+    return ChatState(await ListingService.getThread(threadId), myId: _myId);
   }
 
   Future<void> _reload() async {
     try {
       final t = await ListingService.getThread(arg);
-      state = AsyncData(ChatState(t));
+      final before = state.valueOrNull?.thread;
+      state = AsyncData(ChatState(t, myId: _myId));
+      // A status change made by the other side (accept, deal) shows in the lists too.
+      if (before != null && (before.status != t.status || before.activeOffer?.id != t.activeOffer?.id)) {
+        refreshMarketActivity(ref.invalidate);
+      }
     } catch (_) {
       // keep showing what we have; the next poll tries again
     }
   }
 
-  /// Runs [action]; returns null on success or the error message.
-  Future<String?> _act(Future<void> Function() action) async {
+  /// Runs [action]; returns null on success, else the error (screens word it).
+  /// [lists]: the action changes what negotiation/deal lists show.
+  Future<Object?> _act(Future<void> Function() action, {bool lists = true}) async {
     final current = state.valueOrNull;
-    if (current != null) state = AsyncData(ChatState(current.thread, busy: true));
+    if (current != null) state = AsyncData(current.copyWith(busy: true));
     try {
       await action();
       await _reload();
-      ref.invalidate(myThreadsProvider);
-      ref.invalidate(incomingBidsProvider);
+      if (lists) refreshMarketActivity(ref.invalidate);
       return null;
     } catch (e) {
-      if (current != null) state = AsyncData(ChatState(state.valueOrNull?.thread ?? current.thread));
-      return e.toString().replaceFirst('Exception: ', '');
+      final now = state.valueOrNull ?? current;
+      if (now != null) state = AsyncData(now.copyWith(busy: false));
+      return e;
     }
   }
 
-  Future<String?> sendText(String text) => _act(() => ListingService.sendTextMessage(threadId: arg, text: text));
+  Future<void> reload() => _reload();
 
-  Future<String?> sendOffer({required double price, required double quantityMaund, String? note}) => _act(
+  Future<Object?> sendText(String text) =>
+      _act(() => ListingService.sendTextMessage(threadId: arg, text: text), lists: false);
+
+  Future<Object?> sendOffer({required double price, required double quantityMaund, String? note}) => _act(
         () => ListingService.sendOffer(
           threadId: arg,
           offeredPricePkr: price,
@@ -77,24 +93,26 @@ class ThreadController extends AutoDisposeFamilyAsyncNotifier<ChatState, String>
         ),
       );
 
-  Future<String?> accept(String offerId) => _act(() => ListingService.acceptOffer(offerId));
-  Future<String?> reject(String offerId) => _act(() => ListingService.rejectOffer(offerId));
-  Future<String?> close() => _act(() => ListingService.closeThread(arg));
+  Future<Object?> accept(String offerId) => _act(() => ListingService.acceptOffer(offerId));
+  Future<Object?> reject(String offerId) => _act(() => ListingService.rejectOffer(offerId));
+  Future<Object?> close() => _act(() => ListingService.closeThread(arg));
 }
 
 final threadProvider =
     AsyncNotifierProvider.autoDispose.family<ThreadController, ChatState, String>(ThreadController.new);
 
-/// Buyer seals an accepted offer with pickup and payment details.
-class ConfirmDealNotifier extends AutoDisposeFamilyAsyncNotifier<DealConfirmation?, String> {
+/// Farmer seals an accepted offer with pickup, payment and contact details
+/// (only the farmer may call confirm-deal).
+class ConfirmDealNotifier extends AutoDisposeFamilyAsyncNotifier<Deal?, String> {
   @override
-  Future<DealConfirmation?> build(String threadId) async => null;
+  Future<Deal?> build(String threadId) async => null;
 
   Future<void> confirm({
     required String pickupAddress,
     required String paymentMethod,
     required String phone,
     String? pickupDate,
+    String? paymentAccount,
     String? instructions,
   }) async {
     state = const AsyncLoading();
@@ -102,19 +120,19 @@ class ConfirmDealNotifier extends AutoDisposeFamilyAsyncNotifier<DealConfirmatio
           threadId: arg,
           pickupAddress: pickupAddress,
           paymentMethod: paymentMethod,
-          buyerPhoneForCoordination: phone,
+          farmerPhoneForCoordination: phone,
           preferredPickupDate: pickupDate,
-          specialInstructions: instructions,
+          specialInstructions: Deal.composeInstructions(account: paymentAccount, notes: instructions),
         ));
     if (state.hasValue) {
-      ref.invalidate(myThreadsProvider);
-      ref.invalidate(myOrdersProvider);
+      refreshMarketActivity(ref.invalidate);
+      ref.invalidate(threadProvider(arg));
     }
   }
 }
 
 final confirmDealProvider =
-    AsyncNotifierProvider.autoDispose.family<ConfirmDealNotifier, DealConfirmation?, String>(ConfirmDealNotifier.new);
+    AsyncNotifierProvider.autoDispose.family<ConfirmDealNotifier, Deal?, String>(ConfirmDealNotifier.new);
 
 /// Choices on the confirm-deal form (typed fields stay in the screen).
 class DealForm {
@@ -133,3 +151,93 @@ class DealFormNotifier extends AutoDisposeFamilyNotifier<DealForm, String> {
 
 final dealFormProvider =
     NotifierProvider.autoDispose.family<DealFormNotifier, DealForm, String>(DealFormNotifier.new);
+
+/// One deal on screen, with the thread it came from (crop and names) and
+/// the actions each side can take.
+class DealState {
+  final Deal deal;
+  final ThreadDetail? thread;
+  final String myRole; // buyer | farmer
+  final bool busy;
+  const DealState(this.deal, {this.thread, required this.myRole, this.busy = false});
+
+  DealState copyWith({Deal? deal, bool? busy}) =>
+      DealState(deal ?? this.deal, thread: thread, myRole: myRole, busy: busy ?? this.busy);
+
+  bool get isFarmer => myRole == 'farmer';
+  String get otherId => isFarmer ? deal.buyerId : deal.farmerId;
+  String get otherName => thread == null ? '' : (isFarmer ? thread!.buyerName : thread!.farmerName);
+
+  /// The status I can move the deal to next, if any.
+  String? get nextStatus => switch (deal.status) {
+        'confirmed' when isFarmer => 'ready_for_pickup',
+        'ready_for_pickup' when !isFarmer => 'picked_up',
+        'picked_up' => 'completed',
+        'completed_by_buyer' when isFarmer => 'completed',
+        'completed_by_farmer' when !isFarmer => 'completed',
+        _ => null,
+      };
+
+  bool get canCancel => deal.status == 'confirmed' || deal.status == 'ready_for_pickup';
+
+  /// I marked it completed; waiting for the other side.
+  bool get waitingForOther =>
+      (deal.status == 'completed_by_farmer' && isFarmer) || (deal.status == 'completed_by_buyer' && !isFarmer);
+}
+
+class DealController extends AutoDisposeFamilyAsyncNotifier<DealState, String> {
+  @override
+  Future<DealState> build(String dealId) async {
+    final myId = await currentUserId();
+    Deal deal;
+    try {
+      deal = await ListingService.getDeal(dealId);
+    } catch (e) {
+      // Look it up among my deals instead (by deal id, or the thread it came
+      // from); if it is not there either, show why GET /deals/{id} failed.
+      final mine = await ListingService.getMyDeals().catchError((_) => <Deal>[]);
+      deal = mine.firstWhere((d) => d.id == dealId || d.threadId == dealId, orElse: () => throw e);
+    }
+    ThreadDetail? thread;
+    try {
+      thread = await ListingService.getThread(deal.threadId);
+    } catch (_) {
+      // names and crop are extras; the deal itself is what matters
+    }
+    final role = myId == deal.farmerId
+        ? 'farmer'
+        : myId == deal.buyerId
+            ? 'buyer'
+            : (thread?.roleOf(myId) ?? 'buyer');
+    return DealState(deal, thread: thread, myRole: role);
+  }
+
+  Future<Object?> _act(Future<Deal?> Function() action) async {
+    final current = state.valueOrNull;
+    if (current == null) return null;
+    state = AsyncData(current.copyWith(busy: true));
+    try {
+      final updated = await action();
+      state = AsyncData(current.copyWith(deal: updated ?? current.deal, busy: false));
+      refreshMarketActivity(ref.invalidate);
+      return null;
+    } catch (e) {
+      state = AsyncData(current.copyWith(busy: false));
+      return e;
+    }
+  }
+
+  Future<Object?> setStatus(String status) => _act(() => ListingService.updateDealStatus(arg, status));
+
+  Future<Object?> rate(int rating, String comment) {
+    final s = state.valueOrNull;
+    if (s == null) return Future.value(null);
+    return _act(() async {
+      await ListingService.sendDealFeedback(dealId: arg, targetUserId: s.otherId, rating: rating, comment: comment);
+      return null;
+    });
+  }
+}
+
+final dealProvider =
+    AsyncNotifierProvider.autoDispose.family<DealController, DealState, String>(DealController.new);

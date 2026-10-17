@@ -74,12 +74,12 @@ class PkPhoneFormatter extends TextInputFormatter {
   }
 }
 
-/// Shows [AuthState.error] as a snack bar once, then clears it.
+/// Shows [AuthState.error] in an alert (English or Urdu) once, then clears it.
 /// Call at the top of build() in any auth screen.
 void listenAuthErrors(BuildContext context, WidgetRef ref) {
-  ref.listen<String?>(authProvider.select((s) => s.error), (prev, next) {
-    if (next == null || next == prev) return;
-    showZSnack(context, next, tone: ZTone.bad);
+  ref.listen<Object?>(authProvider.select((s) => s.error), (prev, next) {
+    if (next == null || identical(next, prev)) return;
+    showZErrorDialog(context, next);
     ref.read(authProvider.notifier).clearError();
   });
 }

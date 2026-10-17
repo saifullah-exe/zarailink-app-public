@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
+import 'package:zarailink_app/features/marketplace/providers/marketplace_providers.dart';
 import 'package:zarailink_app/features/marketplace/screens/NegotiationInboxScreen.dart';
 import 'package:zarailink_app/features/marketplace/screens/OrdersScreen.dart';
 import 'package:zarailink_app/features/marketplace/screens/SellScreen.dart';
@@ -44,7 +45,10 @@ class Marketplacepage extends ConsumerWidget {
       ),
       bottomBar: ZNavBar(
         current: tab,
-        onTap: (i) => ref.read(marketplaceTabProvider.notifier).state = i,
+        onTap: (i) {
+          if (i != tab && i > 0) refreshMarketActivity(ref.invalidate);
+          ref.read(marketplaceTabProvider.notifier).state = i;
+        },
         items: [
           ZNavItem(ZIcons.sell, context.tr('sell')),
           ZNavItem(ZIcons.chat, context.tr('negotiate')),

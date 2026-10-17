@@ -4,7 +4,7 @@ import 'package:zarailink_app/features/auth/repositories/user_repository.dart';
 
 class ProfileState {
   final bool isLoading;
-  final String? error;
+  final Object? error; // worded by describeError
 
   /// True after updateProfile() completes successfully — triggers navigation
   final bool isSuccess;
@@ -17,7 +17,7 @@ class ProfileState {
 
   ProfileState copyWith({
     bool? isLoading,
-    String? error,
+    Object? error,
     bool clearError = false,
     bool? isSuccess,
   }) {
@@ -63,11 +63,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
   void resetSuccess() => state = state.copyWith(isSuccess: false);
   void clearError()   => state = state.copyWith(clearError: true);
 
-  String _friendlyError(Object e) {
-    final msg = e.toString();
-    final match = RegExp(r'ApiException\(\d+\): (.+)').firstMatch(msg);
-    return match?.group(1) ?? msg;
-  }
+  Object _friendlyError(Object e) => e; // worded by describeError
 }
 
 final profileProvider = NotifierProvider<ProfileNotifier, ProfileState>(

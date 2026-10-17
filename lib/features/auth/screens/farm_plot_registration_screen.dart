@@ -63,7 +63,7 @@ class _FarmPlotRegistrationScreenState extends ConsumerState<FarmPlotRegistratio
   Widget build(BuildContext context) {
     ref.listen<FarmPlotState>(farmPlotProvider, (prev, next) {
       if (next.error != null && next.error != prev?.error) {
-        showZSnack(context, next.error!, tone: ZTone.bad);
+        showZErrorDialog(context, next.error!);
         ref.read(farmPlotProvider.notifier).clearError();
       }
       if (!next.isSuccess) return;

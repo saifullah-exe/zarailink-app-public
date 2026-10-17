@@ -9,6 +9,9 @@ import 'core/l10n/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/z_scale.dart';
 import 'features/disease_detection/context/weather_cache.dart';
+import 'features/notifications/push_listener.dart';
+import 'features/notifications/push_service.dart';
+import 'features/reels/widgets/reel_viewer.dart' show reelsRouteObserver;
 
 
 
@@ -23,8 +26,11 @@ void main() async {
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 
+  // Push notifications (FCM).
+
+  await PushService.instance.init();
+
   // Disease-scan weather context: refresh the saved 14-day weather in the
-  // background so the advice also works offline (no permission pop-up here).
   WeatherCache.instance.warmUp();
 
   runApp(const ProviderScope(child: MyApp()));
@@ -52,6 +58,12 @@ class MyApp extends ConsumerWidget {
           supportedLocales: const [Locale('ur'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: AppTheme.lightTheme,
+          // Push taps open screens and show banners through these.
+          navigatorKey: appNavigatorKey,
+          scaffoldMessengerKey: appMessengerKey,
+          builder: (context, app) => PushListener(child: app ?? const SizedBox()),
+          // Reels pause when another page opens over them.
+          navigatorObservers: [reelsRouteObserver],
           home: child,
         );
       },

@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
@@ -43,12 +44,39 @@ List<MapEntry<String, double>> rawTop3(List<String> labels, List<double> scores)
   return ranked.take(3).toList();
 }
 
+/// Decode, straighten and resize in a background isolate ([compute]):
+/// args = [path, inputSize].
+Float32List _wheatPreprocess(List<Object> args) {
+  final path = args[0] as String;
+  final size = args[1] as int;
+  var decoded = img.decodeImage(File(path).readAsBytesSync());
+  if (decoded == null) {
+    throw Exception('Could not decode image file: $path');
+  }
+  decoded = img.bakeOrientation(decoded);
+  final resized = img.copyResize(decoded, width: size, height: size);
+
+  final input = Float32List(size * size * 3);
+  var i = 0;
+  for (var y = 0; y < size; y++) {
+    for (var x = 0; x < size; x++) {
+      final pixel = resized.getPixel(x, y);
+      input[i++] = pixel.r.toDouble();
+      input[i++] = pixel.g.toDouble();
+      input[i++] = pixel.b.toDouble();
+    }
+  }
+  return input;
+}
+
 class WheatDiseaseClassifier {
   static const String _modelAsset = 'assets/models/wheat_model.tflite';
   static const String _labelsAsset = 'assets/models/labels_wheat.txt';
   static const int _inputSize = 224; // must match IMG_SIZE in training
 
   late final Interpreter _interpreter;
+  // Runs the model off the UI thread (a big model freezes the screen otherwise).
+  late final IsolateInterpreter _runner;
   late final List<String> _labels;
   bool _isLoaded = false;
   bool get isLoaded => _isLoaded;
@@ -73,32 +101,8 @@ class WheatDiseaseClassifier {
       );
     }
 
+    _runner = await IsolateInterpreter.create(address: _interpreter.address);
     _isLoaded = true;
-  }
-
-  Float32List _preprocess(File imageFile) {
-    var decoded = img.decodeImage(imageFile.readAsBytesSync());
-    if (decoded == null) {
-      throw Exception('Could not decode image file: ${imageFile.path}');
-    }
-    decoded = img.bakeOrientation(decoded);
-    final resized = img.copyResize(
-      decoded,
-      width: _inputSize,
-      height: _inputSize,
-    );
-
-    final input = Float32List(_inputSize * _inputSize * 3);
-    var i = 0;
-    for (var y = 0; y < _inputSize; y++) {
-      for (var x = 0; x < _inputSize; x++) {
-        final pixel = resized.getPixel(x, y);
-        input[i++] = pixel.r.toDouble();
-        input[i++] = pixel.g.toDouble();
-        input[i++] = pixel.b.toDouble();
-      }
-    }
-    return input;
   }
 
   /// Runs inference on [imageFile] and returns the predicted disease +
@@ -108,10 +112,11 @@ class WheatDiseaseClassifier {
       throw StateError('Call loadModel() before classify().');
     }
 
-    final input = _preprocess(imageFile).reshape([1, _inputSize, _inputSize, 3]);
+    final flat = await compute(_wheatPreprocess, <Object>[imageFile.path, _inputSize]);
+    final input = flat.reshape([1, _inputSize, _inputSize, 3]);
     final output = List.filled(1 * _labels.length, 0.0).reshape([1, _labels.length]);
 
-    _interpreter.run(input, output);
+    await _runner.run(input, output);
 
     final scores = List<double>.from(output[0] as List);
     final ranked = List.generate(
@@ -129,7 +134,7 @@ class WheatDiseaseClassifier {
 
   void dispose() {
     if (_isLoaded) {
-      _interpreter.close();
+      _runner.close().whenComplete(_interpreter.close);
     }
   }
 }

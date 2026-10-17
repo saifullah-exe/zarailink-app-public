@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -7,6 +9,7 @@ import 'package:zarailink_app/core/theme/app_theme.dart';
 import 'package:zarailink_app/features/auth/screens/welcome_screen.dart';
 import 'package:zarailink_app/features/home/MainPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MainPage.dart';
+import 'package:zarailink_app/features/notifications/push_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -86,6 +89,12 @@ class _SplashScreenState extends State<SplashScreen>
         context,
         MaterialPageRoute(builder: (_) => destination),
       );
+      if (destination is! WelcomeScreen) {
+        // Keep this phone's push token current, and open the push that
+        // launched the app (if any) over the dashboard.
+        unawaited(PushService.instance.register());
+        PushService.instance.openPendingTap();
+      }
     });
   }
 

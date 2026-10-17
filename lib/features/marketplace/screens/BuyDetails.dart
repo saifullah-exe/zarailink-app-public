@@ -22,7 +22,7 @@ class BuyProductDetails extends ConsumerWidget {
     if (!context.mounted) return;
     if (threadId == null) {
       final err = ref.read(startNegotiationProvider).error;
-      showZSnack(context, '$err'.replaceFirst('Exception: ', ''), tone: ZTone.bad);
+      showZErrorDialog(context, err ?? Exception(), onRetry: () => _start(context, ref));
       return;
     }
     Navigator.push(

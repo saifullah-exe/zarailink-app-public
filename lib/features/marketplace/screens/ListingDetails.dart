@@ -58,7 +58,11 @@ class ListingState extends ConsumerState<Listingdetails> {
       showZSnack(context, context.tr(publish ? 'listing_published' : 'draft_saved'), tone: ZTone.good);
       Navigator.pop(context);
     } else {
-      showZSnack(context, '${context.tr('error')}: ${ref.read(listingSubmitProvider).error}', tone: ZTone.bad);
+      showZErrorDialog(
+        context,
+        ref.read(listingSubmitProvider).error ?? Exception(),
+        onRetry: () => _send(publish: publish),
+      );
     }
   }
 

@@ -14,6 +14,8 @@ import '../marketplace/screens/MarketPlacePage.dart';
 import '../marketplace/screens/ProductDetails.dart';
 import '../marketplace/widgets/mandi_board.dart';
 import '../marketplace/widgets/market_widgets.dart' show ListingRow, ZPanelList;
+import '../marketplace/widgets/negotiation_card.dart' show OpenBidsBadge;
+import '../zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 import 'home_weather.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -23,6 +25,7 @@ class HomeScreen extends ConsumerWidget {
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(homeWeatherProvider);
     ref.invalidate(myListingsProvider);
+    ref.invalidate(myThreadsProvider);
     ref.invalidate(accountProvider);
     await ref.refresh(mandiRatesProvider.future).then((_) {}, onError: (_) {});
   }
@@ -45,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
             icon: ZIcons.help,
             color: ZaraiColors.sky,
             label: context.tr('nav_ai_assistant'),
-            onTap: () => onOpenTab?.call(3),
+            onTap: () => push(const ZaraiHelpScreen()),
           ),
           Gap(10.w),
           _ToolTile(icon: ZIcons.market, color: ZaraiColors.harvest, label: context.tr('tool_sell'), onTap: () => push(Marketplacepage())),
@@ -212,7 +215,7 @@ class _WeatherPanel extends ConsumerWidget {
       child: weather.when(
         loading: () => SizedBox(
           height: 120.h,
-          child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          child: const Center(child: ZLoader(size: 56)),
         ),
         error: (_, __) => _noWeather(context, ref),
         data: (w) => w == null ? _noWeather(context, ref) : _body(context, w),
@@ -451,7 +454,7 @@ class _MandiBoard extends ConsumerWidget {
         skipLoadingOnRefresh: true,
         loading: () => Padding(
           padding: EdgeInsets.symmetric(vertical: 28.h),
-          child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: ZaraiColors.sarson)),
+          child: const Center(child: ZDots(color: ZaraiColors.sarson, size: 8)),
         ),
         error: (_, _) => message(
           context.tr('board_failed'),
@@ -489,7 +492,7 @@ class _MyListings extends ConsumerWidget {
     return listings.when(
       loading: () => Padding(
         padding: EdgeInsets.symmetric(vertical: 24.h),
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: const Center(child: ZLoader(size: 56)),
       ),
       error: (_, __) => _empty(context),
       data: (list) => list.isEmpty
@@ -505,6 +508,7 @@ class _MyListings extends ConsumerWidget {
                     pricePerMaund: l.unitPricePkr,
                     grade: l.qualityGrade,
                     status: l.status == 'active' ? null : l.status,
+                    trailingBadge: OpenBidsBadge(listingId: l.id),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Productdetails(listing: l))),
                   ),
               ],

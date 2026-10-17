@@ -7,11 +7,13 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
-import '../screens/FarmerChatScreen.dart';
-import '../screens/NegotiationThreadScreen.dart';
+import 'negotiation_card.dart' show UnreadBadge, openDeal, openNegotiationChat, stageLabel;
 
-/// Negotiation threads in three tabs: active, deals made, closed.
-/// Farmers open the voice chat; buyers the standard thread.
+/// Negotiation threads in three tabs: active, deals (an accepted offer
+/// waiting for the farmer's confirmation, or a confirmed deal), closed.
+/// Threads where I sell open the farmer's voice chat; threads where I buy
+/// open the standard one. [farmer] is only the fallback when the API does
+/// not say which side the other party is on.
 class ThreadInbox extends ConsumerWidget {
   final bool farmer;
   final List<String> tabKeys;
@@ -24,15 +26,21 @@ class ThreadInbox extends ConsumerWidget {
     this.emptyKeys = const ['no_active_neg', 'no_deals', 'no_closed'],
   });
 
-  static const _groups = [
-    {'open', 'active'},
-    {'deal_made'},
-    {'closed_by_buyer', 'closed_by_seller'},
-  ];
+  /// 0 active, 1 deals, 2 closed.
+  static int _tabOf(ThreadSummary t, NegotiationView? v) {
+    if (t.status == 'deal_made') return 1;
+    if (!t.isActive) return 2;
+    final accepted = v != null
+        ? v.stage == NegotiationStage.accepted
+        : t.lastMessagePreview == '[offer_accepted]'; // details not loaded yet
+    return accepted ? 1 : 0;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final threads = ref.watch(myThreadsProvider);
+    // Not awaited: the list shows at once and the labels sharpen when ready.
+    final stages = ref.watch(openThreadStagesProvider).valueOrNull ?? const {};
     return DefaultTabController(
       length: 3,
       child: Material(
@@ -56,10 +64,14 @@ class ThreadInbox extends ConsumerWidget {
                   children: [
                     for (var i = 0; i < 3; i++)
                       _List(
-                        threads: all.where((t) => _groups[i].contains(t.status)).toList(),
+                        threads: all.where((t) => _tabOf(t, stages[t.id]) == i).toList(),
+                        stages: stages,
                         empty: context.tr(emptyKeys[i]),
                         farmer: farmer,
-                        onRefresh: () => ref.refresh(myThreadsProvider.future),
+                        onRefresh: () async {
+                          refreshMarketActivity(ref.invalidate);
+                          await ref.read(myThreadsProvider.future);
+                        },
                       ),
                   ],
                 ),
@@ -74,10 +86,17 @@ class ThreadInbox extends ConsumerWidget {
 
 class _List extends StatelessWidget {
   final List<ThreadSummary> threads;
+  final Map<String, NegotiationView> stages;
   final String empty;
   final bool farmer;
   final Future<void> Function() onRefresh;
-  const _List({required this.threads, required this.empty, required this.farmer, required this.onRefresh});
+  const _List({
+    required this.threads,
+    required this.stages,
+    required this.empty,
+    required this.farmer,
+    required this.onRefresh,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +111,7 @@ class _List extends StatelessWidget {
                   children: [
                     for (var i = 0; i < threads.length; i++) ...[
                       if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
-                      ThreadRow(thread: threads[i], farmer: farmer),
+                      ThreadRow(thread: threads[i], farmer: farmer, view: stages[threads[i].id]),
                     ],
                   ],
                 ),
@@ -106,31 +125,34 @@ class _List extends StatelessWidget {
 class ThreadRow extends StatelessWidget {
   final ThreadSummary thread;
   final bool farmer;
-  const ThreadRow({super.key, required this.thread, required this.farmer});
 
-  bool get _open => thread.status == 'open' || thread.status == 'active';
+  /// The thread's detail, when loaded: says whose turn it is or that the
+  /// offer was accepted.
+  final NegotiationView? view;
+  const ThreadRow({super.key, required this.thread, required this.farmer, this.view});
+
+  bool get _seller =>
+      view != null ? view!.myRole == 'farmer' : (thread.otherPartyRole == null ? farmer : thread.iAmSeller);
 
   @override
   Widget build(BuildContext context) {
+    final myRole = _seller ? 'farmer' : 'buyer';
     final (label, tone) = switch (thread.status) {
-      'deal_made' => ('st_deal_made', ZTone.good),
-      'closed_by_buyer' => ('st_inbox_closed', ZTone.neutral),
-      'closed_by_seller' => ('st_inbox_closed_seller', ZTone.neutral),
-      _ => ('st_negotiating', ZTone.warn),
+      'deal_made' => (context.tr('st_deal_made'), ZTone.good),
+      'closed_by_buyer' => (context.tr('st_inbox_closed'), ZTone.neutral),
+      'closed_by_seller' => (context.tr('st_inbox_closed_seller'), ZTone.neutral),
+      _ when view != null => stageLabel(context, view!.stage, myRole),
+      _ when thread.lastMessagePreview == '[offer_accepted]' => stageLabel(context, NegotiationStage.accepted, myRole),
+      _ => (context.tr('st_negotiating'), ZTone.warn),
     };
+    final preview = messagePreview(context, thread.lastMessagePreview);
     return InkWell(
-      onTap: () => Navigator.push(
+      onTap: () => openNegotiationChat(
         context,
-        MaterialPageRoute(
-          builder: (_) => farmer
-              ? FarmerChatScreen(
-                  threadId: thread.id,
-                  buyerName: thread.otherPartyName,
-                  cropType: thread.cropType,
-                  readOnly: !_open,
-                )
-              : NegotiationThreadScreen(threadId: thread.id, role: 'buyer'),
-        ),
+        threadId: thread.id,
+        myRole: myRole,
+        otherName: thread.otherPartyName,
+        crop: thread.cropType,
       ),
       child: Padding(
         padding: EdgeInsets.all(12.w),
@@ -158,26 +180,51 @@ class ThreadRow extends StatelessWidget {
                           style: ZType.h3,
                         ),
                       ),
-                      ZStatusPill(label: context.tr(label), tone: tone),
+                      Flexible(child: ZStatusPill(label: label, tone: tone)),
+                      if (thread.unreadCount > 0) ...[Gap(6.w), UnreadBadge(count: thread.unreadCount)],
                     ],
                   ),
                   Text(thread.otherPartyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ZType.label),
-                  if (thread.lastMessagePreview?.isNotEmpty == true)
+                  if (preview.isNotEmpty)
                     Text(
-                      thread.lastMessagePreview!,
+                      preview,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      textDirection: textDirOf(thread.lastMessagePreview),
+                      textDirection: textDirOf(preview),
                       style: ZType.caption,
                     ),
                 ],
               ),
             ),
             Gap(6.w),
-            Icon(ZIcons.chevronForward, size: 18.sp, color: ZaraiColors.matti),
+            if (thread.dealId != null)
+              IconButton(
+                tooltip: context.tr('view_deal'),
+                onPressed: () => openDeal(context, thread.dealId!),
+                icon: Icon(ZIcons.deal, size: 20.sp, color: ZaraiColors.nehar),
+              )
+            else
+              Icon(ZIcons.chevronForward, size: 18.sp, color: ZaraiColors.matti),
           ],
         ),
       ),
     );
   }
+}
+
+/// The inbox preview of the last message. The API sends system messages as
+/// "[offer_accepted]", "[offer]", "[voice]"...; show those as words.
+String messagePreview(BuildContext context, String? raw) {
+  final text = raw?.trim() ?? '';
+  final m = RegExp(r'^\[([a-z_]+)\]$').firstMatch(text);
+  if (m == null) return text;
+  return switch (m.group(1)) {
+    'offer_accepted' => context.tr('sys_offer_accepted'),
+    'offer_rejected' => context.tr('sys_offer_rejected'),
+    'deal_confirmed' => context.tr('sys_deal_confirmed'),
+    'thread_closed' => context.tr('sys_thread_closed'),
+    'offer' => context.tr('pv_offer'),
+    'voice' => context.tr('pv_voice'),
+    _ => text,
+  };
 }

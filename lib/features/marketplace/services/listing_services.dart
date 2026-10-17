@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/core/constants/api_constants.dart';
+import 'package:zarailink_app/core/services/api_service.dart' show ApiException;
 import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
 import 'package:zarailink_app/features/marketplace/models/negotiation_models.dart';
 
@@ -13,6 +14,11 @@ import '../models/order_models.dart';
 import '../models/deal_models.dart';
 
 class ListingService {
+  /// A request that hangs ends with a clear "taking too long" instead of an
+  /// endless spinner. Uploads get longer.
+  static const _timeout = Duration(seconds: 25);
+  static const _uploadTimeout = Duration(minutes: 2);
+
   static String get _baseUrl =>
       dotenv.maybeGet('API_BASE_URL') ?? ApiConstants.baseUrl;
 
@@ -36,7 +42,7 @@ class ListingService {
           'Accept': 'application/json',
         },
         body: jsonEncode({'refresh_token': refreshToken}),
-      );
+      ).timeout(_timeout);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -61,12 +67,12 @@ class ListingService {
   // ── Execute GET with auth (throws if token missing) ─────────────
   static Future<http.Response> _get(Uri uri) async {
     var token = await _getToken();
-    if (token == null) throw Exception('Not authenticated');
-    var response = await http.get(uri, headers: _authHeader(token));
+    if (token == null) throw const ApiException(401, 'Not authenticated');
+    var response = await http.get(uri, headers: _authHeader(token)).timeout(_timeout);
     if (response.statusCode == 401) {
       final newToken = await _tryRefresh();
       if (newToken != null) {
-        response = await http.get(uri, headers: _authHeader(newToken));
+        response = await http.get(uri, headers: _authHeader(newToken)).timeout(_timeout);
       }
     }
     return response;
@@ -77,25 +83,25 @@ class ListingService {
   static Future<http.Response> _getOptional(Uri uri) async {
     var token = await _getToken();
     final headers = token != null ? _authHeader(token) : <String, String>{};
-    var response = await http.get(uri, headers: headers);
+    var response = await http.get(uri, headers: headers).timeout(_timeout);
     // If 401 with a token → try refresh
     if (response.statusCode == 401 && token != null) {
       final newToken = await _tryRefresh();
       if (newToken != null) {
-        response = await http.get(uri, headers: _authHeader(newToken));
+        response = await http.get(uri, headers: _authHeader(newToken)).timeout(_timeout);
       }
     }
     // If 401 or 403 with a token → token may be invalid; try without
     if ((response.statusCode == 401 || response.statusCode == 403) &&
         token != null) {
-      response = await http.get(uri, headers: <String, String>{});
+      response = await http.get(uri, headers: <String, String>{}).timeout(_timeout);
       // Important: clear token locally so we don't think we're authenticated
       token = null;
     }
     // If still non-200 and we have no token, give a clear message
     if (response.statusCode == 401 || response.statusCode == 403) {
       if (token == null) {
-        throw Exception('Please log in to view listings.');
+        throw const ApiException(401, 'Please log in to view listings.');
       }
     }
     return response;
@@ -104,12 +110,12 @@ class ListingService {
   // ── Execute POST with auto-retry on 401 ─────────────────────
   static Future<http.Response> _post(Uri uri, {Object? body}) async {
     var token = await _getToken();
-    if (token == null) throw Exception('Not authenticated');
+    if (token == null) throw const ApiException(401, 'Not authenticated');
     var response = await http.post(
       uri,
       headers: _jsonHeader(token),
       body: body,
-    );
+    ).timeout(_timeout);
     if (response.statusCode == 401) {
       final newToken = await _tryRefresh();
       if (newToken != null) {
@@ -117,7 +123,7 @@ class ListingService {
           uri,
           headers: _jsonHeader(newToken),
           body: body,
-        );
+        ).timeout(_timeout);
       }
     }
     return response;
@@ -126,12 +132,12 @@ class ListingService {
   // ── Execute PATCH with auto-retry on 401 ────────────────────
   static Future<http.Response> _patch(Uri uri, {Object? body}) async {
     var token = await _getToken();
-    if (token == null) throw Exception('Not authenticated');
+    if (token == null) throw const ApiException(401, 'Not authenticated');
     var response = await http.patch(
       uri,
       headers: _jsonHeader(token),
       body: body,
-    );
+    ).timeout(_timeout);
     if (response.statusCode == 401) {
       final newToken = await _tryRefresh();
       if (newToken != null) {
@@ -139,7 +145,7 @@ class ListingService {
           uri,
           headers: _jsonHeader(newToken),
           body: body,
-        );
+        ).timeout(_timeout);
       }
     }
     return response;
@@ -175,7 +181,7 @@ class ListingService {
     File? image,
   }) async {
     final token = await _getToken();
-    if (token == null) throw Exception('Not authenticated');
+    if (token == null) throw const ApiException(401, 'Not authenticated');
 
     final request =
         http.MultipartRequest('POST', Uri.parse('$_baseUrl/api/v1/listings'))
@@ -217,7 +223,7 @@ class ListingService {
       );
     }
 
-    final streamed = await request.send();
+    final streamed = await request.send().timeout(_uploadTimeout);
     final rawBody = await streamed.stream.bytesToString();
 
     debugPrint('[ListingService] createListing status: ${streamed.statusCode}');
@@ -236,9 +242,9 @@ class ListingService {
       return ListingModel.fromJson(body);
     }
 
-    throw Exception(
-      body?['detail'] ??
-          'Server error ${streamed.statusCode}: ${rawBody.length > 200 ? rawBody.substring(0, 200) : rawBody}',
+    throw ApiException(
+      streamed.statusCode,
+      '${body?['detail'] ?? (rawBody.length > 200 ? rawBody.substring(0, 200) : rawBody)}',
     );
   }
 
@@ -305,80 +311,6 @@ class ListingService {
     }
     _throwFromResponse(response);
     throw Exception('Unreachable');
-  }
-
-  // ── GET /api/v1/listings/{id}/bids (Legacy) ───────────────────────────
-  // Returns all bids placed on a farmer's listing with agent responses.
-  static Future<List<FarmerBidModel>> getListingBids(String listingId) async {
-    final response = await _get(
-      Uri.parse('$_baseUrl/api/v1/listings/$listingId/bids'),
-    );
-
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body);
-      return data.map((j) => FarmerBidModel.fromJson(j)).toList();
-    }
-    _throwFromResponse(response);
-    return [];
-  }
-
-  // ── Mapped Offers from Negotiations ────────────────────────────────────
-  // Fetches threads for a listing and maps active offers to FarmerBidModel
-  static Future<List<FarmerBidModel>> getListingBidsFromThreads(
-    String listingId,
-  ) async {
-    final threads = await getListingThreads(listingId);
-    final List<FarmerBidModel> bids = [];
-
-    for (var threadSummary in threads) {
-      if (threadSummary.status == 'deal_made' ||
-          threadSummary.status.startsWith('closed')) {
-        continue; // Only show active offers
-      }
-      try {
-        final detail = await getThread(threadSummary.id);
-        final offer = detail.activeOffer;
-        
-        bids.add(
-          FarmerBidModel(
-            id: detail.id, // Legacy ID fallback
-            buyerId: 'unknown',
-            buyerName: detail.buyerName,
-            buyerRating: 4.8,
-            buyerReviewCount: 15,
-            buyerOfferPrice: offer?.offeredPricePkr ?? 0.0,
-            agentCounterPrice: null,
-            status: offer?.status ?? 'pending',
-            buyerMessage: detail.messages.isNotEmpty
-                ? detail.messages.last.textContent
-                : '',
-            agentMessage: null,
-            roundNumber: 1,
-            createdAt: detail.messages.isNotEmpty
-                ? detail.messages.last.createdAt
-                : threadSummary.updatedAt,
-            threadId: detail.id,
-            offerId: offer?.id,
-          ),
-        );
-      } catch (e) {
-        // Skip thread if error
-      }
-    }
-    return bids;
-  }
-
-  // ── POST /api/v1/listings/bids/{bid_id}/respond (Legacy) ─────────────
-  // [action] must be 'accept' or 'reject' (passed as query param per API docs).
-  static Future<void> respondToBid({
-    required String bidId,
-    required String action,
-  }) async {
-    final uri = Uri.parse(
-      '$_baseUrl/api/v1/listings/bids/$bidId/respond',
-    ).replace(queryParameters: {'action': action});
-    final response = await _post(uri);
-    if (response.statusCode != 200) _throwFromResponse(response);
   }
 
   static Future<MarketBrowseResponse> browseListings({
@@ -561,12 +493,13 @@ class ListingService {
     if (response.statusCode != 200) _throwFromResponse(response);
   }
 
-  // ── POST /api/v1/negotiations/{thread_id}/confirm-deal (Buyer) ────────
-  static Future<DealConfirmation> confirmDeal({
+  // ── POST /api/v1/negotiations/{thread_id}/confirm-deal (Farmer) ───────
+  // Only the thread's farmer can confirm, and only after an offer was accepted.
+  static Future<Deal> confirmDeal({
     required String threadId,
     required String pickupAddress,
     required String paymentMethod,
-    required String buyerPhoneForCoordination,
+    required String farmerPhoneForCoordination,
     String? preferredPickupDate,
     String? specialInstructions,
   }) async {
@@ -575,7 +508,7 @@ class ListingService {
       body: jsonEncode({
         'pickup_address': pickupAddress,
         'payment_method': paymentMethod,
-        'buyer_phone_for_coordination': buyerPhoneForCoordination,
+        'farmer_phone_for_coordination': farmerPhoneForCoordination,
         if (preferredPickupDate != null && preferredPickupDate.isNotEmpty)
           'preferred_pickup_date': preferredPickupDate,
         if (specialInstructions != null && specialInstructions.isNotEmpty)
@@ -584,12 +517,65 @@ class ListingService {
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      return DealConfirmation.fromJson(
-        jsonDecode(response.body) as Map<String, dynamic>,
-      );
+      return Deal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
     }
     _throwFromResponse(response);
     throw Exception('Unreachable');
+  }
+
+  // ── GET /api/v1/deals/mine/ ───────────────────────────────────────────
+  // Every deal as buyer and/or farmer, any status.
+  static Future<List<Deal>> getMyDeals() async {
+    final response = await _get(Uri.parse('$_baseUrl/api/v1/deals/mine/'));
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(response.body);
+      return data.map((j) => Deal.fromJson(j as Map<String, dynamic>)).toList();
+    }
+    _throwFromResponse(response);
+    return [];
+  }
+
+  // ── GET /api/v1/deals/{deal_id} ───────────────────────────────────────
+  static Future<Deal> getDeal(String dealId) async {
+    final response = await _get(Uri.parse('$_baseUrl/api/v1/deals/$dealId'));
+    if (response.statusCode == 200) {
+      return Deal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    }
+    _throwFromResponse(response);
+    throw Exception('Unreachable');
+  }
+
+  // ── PATCH /api/v1/deals/{deal_id}/status ──────────────────────────────
+  // ready_for_pickup (farmer) · picked_up (buyer) · completed · cancelled
+  static Future<Deal> updateDealStatus(String dealId, String status) async {
+    final response = await _patch(
+      Uri.parse('$_baseUrl/api/v1/deals/$dealId/status'),
+      body: jsonEncode({'status': status}),
+    );
+    if (response.statusCode == 200) {
+      return Deal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    }
+    _throwFromResponse(response);
+    throw Exception('Unreachable');
+  }
+
+  // ── POST /api/v1/deals/{deal_id}/feedback ─────────────────────────────
+  // Rate the other party once the deal is completed.
+  static Future<void> sendDealFeedback({
+    required String dealId,
+    required String targetUserId,
+    required int rating,
+    String? comment,
+  }) async {
+    final response = await _post(
+      Uri.parse('$_baseUrl/api/v1/deals/$dealId/feedback'),
+      body: jsonEncode({
+        'target_user_id': targetUserId,
+        'rating': rating,
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+      }),
+    );
+    if (response.statusCode != 201 && response.statusCode != 200) _throwFromResponse(response);
   }
 
   // ── POST /api/v1/negotiations/{thread_id}/messages/voice ─────────────
@@ -599,7 +585,7 @@ class ListingService {
     double? durationSec,
   }) async {
     final token = await _getToken();
-    if (token == null) throw Exception('Not authenticated');
+    if (token == null) throw const ApiException(401, 'Not authenticated');
 
     final request = http.MultipartRequest(
       'POST',
@@ -612,7 +598,7 @@ class ListingService {
     if (durationSec != null) {
       request.fields['audio_duration_sec'] = durationSec.toString();
     }
-    final streamed = await request.send();
+    final streamed = await request.send().timeout(_uploadTimeout);
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode != 201) _throwFromResponse(response);
   }
@@ -640,11 +626,14 @@ class ListingService {
     debugPrint(
       '[ListingService] HTTP ${response.statusCode}: ${response.request?.url}\n${response.body}',
     );
-    throw Exception(
-      body?['detail'] ??
-          body?['error'] ??
-          body?['message'] ??
-          'Server error ${response.statusCode}: $rawSnippet',
+    // 422 sends a list of field errors; show the first one's message.
+    final detail = body?['detail'];
+    if (detail is List && detail.isNotEmpty && detail.first is Map) {
+      throw ApiException(response.statusCode, '${(detail.first as Map)['msg'] ?? 'Invalid request'}');
+    }
+    throw ApiException(
+      response.statusCode,
+      '${detail ?? body?['error'] ?? body?['message'] ?? rawSnippet}',
     );
   }
 }

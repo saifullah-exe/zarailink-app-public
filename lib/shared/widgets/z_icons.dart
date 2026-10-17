@@ -21,6 +21,22 @@ class ZIcons {
   static const IconData chatActive = LucideIcons.messageSquareText;
   static const IconData profile = LucideIcons.userRound;
   static const IconData profileActive = LucideIcons.userRound;
+  static const IconData reels = LucideIcons.clapperboard;
+
+  // Reels
+  static const IconData like = LucideIcons.heart;
+  static const IconData comment = LucideIcons.messageCircle;
+  static const IconData save = LucideIcons.bookmark;
+  static const IconData saved = LucideIcons.bookmarkCheck;
+  static const IconData share = LucideIcons.share2;
+  static const IconData play = LucideIcons.play;
+  static const IconData pause = LucideIcons.pause;
+  static const IconData upload = LucideIcons.upload;
+  static const IconData video = LucideIcons.video;
+  static const IconData history = LucideIcons.history;
+  static const IconData follow = LucideIcons.userPlus;
+  static const IconData following = LucideIcons.userCheck;
+  static const IconData tag = LucideIcons.hash;
 
   // Actions
   static const IconData mic = LucideIcons.mic;

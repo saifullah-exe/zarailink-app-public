@@ -4,10 +4,13 @@ import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/core/models/auth_response.dart';
 import 'package:zarailink_app/core/services/api_service.dart';
 import 'package:zarailink_app/features/auth/repositories/auth_repository.dart';
+import 'package:zarailink_app/core/errors/app_error.dart';
 
 class AuthState {
   final bool isLoading;
-  final String? error;
+  /// Worded for the user by describeError (an ApiException, or an AppError
+  /// for messages specific to sign-in).
+  final Object? error;
 
   /// Role chosen on RoleSelectionScreen ('farmer' | 'buyer').
   final String selectedRole;
@@ -59,7 +62,7 @@ class AuthState {
 
   AuthState copyWith({
     bool? isLoading,
-    String? error,
+    Object? error,
     bool clearError = false,
     String? selectedRole,
     String? phoneNumber,
@@ -125,9 +128,9 @@ class AuthNotifier extends Notifier<AuthState> {
         '[AuthNotifier.requestFarmerLoginOtp] failed: status=${e.statusCode} msg="${e.message}"',
         name: 'AuthNotifier',
       );
-      String msg = e.message;
+      Object msg = e;
       if (e.statusCode == 404) {
-        msg = 'Phone number not registered. Please sign up first.';
+        msg = _ae('err_t_not_found', 'err_not_registered_signup');
       }
       state = state.copyWith(isLoading: false, error: msg);
     } catch (e) {
@@ -165,9 +168,9 @@ class AuthNotifier extends Notifier<AuthState> {
         '[AuthNotifier.requestFarmerSignupOtp] failed: status=${e.statusCode} msg="${e.message}"',
         name: 'AuthNotifier',
       );
-      String msg = e.message;
+      Object msg = e;
       if (e.statusCode == 409) {
-        msg = 'An account with this number already exists. Please log in.';
+        msg = _ae('err_t_changed', 'err_already_registered_login');
       }
       state = state.copyWith(isLoading: false, error: msg);
     } catch (e) {
@@ -255,14 +258,14 @@ class AuthNotifier extends Notifier<AuthState> {
           state = state.copyWith(
             isLoading: false,
             isNewUser: false,
-            error: 'Account already exists. We have sent a new OTP. Please enter the new code to login.',
+            error: _ae('err_t_check', 'err_exists_new_otp'),
           );
           return;
         } catch (recoveryErr) {
           dev.log('[AuthNotifier.verifyOtp] Recovery failed: $recoveryErr', name: 'AuthNotifier');
           // Sign-in exists on the server but the farmer record does not: say so.
           if (recoveryErr is ApiException && recoveryErr.statusCode == 404) {
-            state = state.copyWith(isLoading: false, error: tr('err_half_registered'));
+            state = state.copyWith(isLoading: false, error: _ae('err_t_cannot', 'err_half_registered'));
             return;
           }
         }
@@ -297,19 +300,17 @@ class AuthNotifier extends Notifier<AuthState> {
         user: res.user,
       );
     } on ApiException catch (e) {
-      String msg;
+      Object msg;
       if (e.statusCode == 401) {
-        msg = 'Incorrect password. Please try again.';
+        msg = _ae('err_t_check', 'err_wrong_password');
       } else if (e.statusCode == 403) {
-        msg = 'This number is not registered as a buyer. Please sign up.';
+        msg = _ae('err_t_not_allowed', 'err_not_buyer');
       } else if (e.statusCode == 404) {
-        msg = 'No account found with this number. Please sign up first.';
+        msg = _ae('err_t_not_found', 'err_no_account');
       } else if (e.statusCode >= 500) {
-        msg = 'Server error. Please try again in a moment.';
+        msg = e;
       } else {
-        msg = e.message.isNotEmpty
-            ? e.message
-            : 'Login failed. Please try again.';
+        msg = e;
       }
       state = state.copyWith(isLoading: false, error: msg);
     } catch (e) {
@@ -357,17 +358,13 @@ class AuthNotifier extends Notifier<AuthState> {
         );
       }
     } on ApiException catch (e) {
-      String msg;
+      Object msg;
       if (e.statusCode == 409) {
-        msg = 'An account with this number already exists. Please log in.';
+        msg = _ae('err_t_changed', 'err_already_registered_login');
       } else if (e.statusCode >= 500) {
-        msg = e.message.isNotEmpty
-            ? e.message
-            : 'Server error. Please try again in a moment.';
+        msg = e;
       } else {
-        msg = e.message.isNotEmpty
-            ? e.message
-            : 'Sign up failed. Please try again.';
+        msg = e;
       }
       state = state.copyWith(isLoading: false, error: msg);
     } catch (e) {
@@ -422,49 +419,22 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  // ── Helper: human-readable errors ───────────────────────────
-  String _friendlyError(Object e) {
+  // ── Helper: what to tell the user ───────────────────────
+  /// An error for the dialog (see core/errors/app_error.dart). Status codes
+  /// mean something specific during sign-in; everything else (no internet,
+  /// timeouts, server down) is worded centrally.
+  Object _friendlyError(Object e) {
     if (e is ApiException) {
-      if (e.statusCode == 409) {
-        return 'An account with this number already exists.';
-      }
-      if (e.statusCode == 403) {
-        return 'Access denied. Please use the correct login method.';
-      }
-      if (e.statusCode == 401) {
-        return 'Invalid OTP or password. Please try again.';
-      }
-      if (e.statusCode == 429) {
-        return 'An OTP is already active. Please wait before requesting another code.';
-      }
-      if (e.statusCode == 404) return 'Phone number not registered.';
-      if (e.statusCode == 503) {
-        return e.message.isNotEmpty ? e.message : 'Server error. Please try again in a moment.';
-      }
-      if (e.statusCode >= 500) {
-        return e.message.isNotEmpty
-            ? e.message
-            : 'Server error. Please try again in a moment.';
-      }
-      return e.message.isNotEmpty ? e.message : 'Something went wrong.';
+      if (e.statusCode == 409) return _ae('err_t_changed', 'err_already_registered_login');
+      if (e.statusCode == 403) return _ae('err_t_not_allowed', 'err_wrong_login_method');
+      if (e.statusCode == 401) return _ae('err_t_check', 'err_otp_or_password');
+      if (e.statusCode == 429) return _ae('err_t_wait', 'err_otp_wait');
+      if (e.statusCode == 404) return _ae('err_t_not_found', 'err_not_registered_signup');
     }
-    final msg = e.toString();
-    if (msg.contains('Connection refused') || msg.contains('ECONNREFUSED')) {
-      return 'Cannot reach the server. Please check your connection.';
-    }
-    if (msg.contains('SocketException') ||
-        msg.contains('No address associated')) {
-      return 'No internet connection. Please check your network.';
-    }
-    if (msg.contains('HandshakeException') || msg.contains('CERTIFICATE')) {
-      return 'Secure connection failed. Please try again.';
-    }
-    if (msg.contains('TimeoutException') || msg.contains('timed out')) {
-      return 'Request timed out. Please try again.';
-    }
-    final match = RegExp(r'ApiException\(\d+\): (.+)').firstMatch(msg);
-    return match?.group(1) ?? 'Something went wrong. Please try again.';
+    return e;
   }
+
+  static AppError _ae(String title, String message) => AppError(title: tr(title), message: tr(message));
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AuthState>(

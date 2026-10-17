@@ -9,6 +9,7 @@ import 'package:record/record.dart';
 import '../../shared/widgets/z_icons.dart';
 import '../l10n/app_strings.dart';
 import 'voice_service.dart';
+import '../../shared/widgets/z_loader.dart';
 
 /// Decides when the farmer has finished speaking, from microphone loudness.
 class SilenceDetector {
@@ -125,7 +126,7 @@ class _VoiceMicButtonState extends ConsumerState<VoiceMicButton> {
   Widget build(BuildContext context) {
     if (widget.builder != null) return widget.builder!(context, _recording, _busy, _toggle);
     final icon = _busy
-        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+        ? const ZDots(size: 5)
         : Icon(_recording ? ZIcons.stop : ZIcons.mic);
     final color = _recording ? Colors.red : null;
     if (widget.compact) {
