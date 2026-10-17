@@ -72,6 +72,7 @@ class _VoiceMicButtonState extends ConsumerState<VoiceMicButton> {
     final messenger = ScaffoldMessenger.of(context);
     final noMic = context.tr('mic_permission');
     final failed = context.tr('voice_error');
+    final notSet = context.tr('voice_not_set');
     if (!_recording) {
       if (!await _rec.hasPermission()) {
         messenger.showSnackBar(SnackBar(content: Text(noMic)));
@@ -105,9 +106,13 @@ class _VoiceMicButtonState extends ConsumerState<VoiceMicButton> {
     try {
       path = await _rec.stop();
       if (path == null) return;
-      final text = await ref.read(voiceServiceProvider).transcribe(File(path));
+      // UI language: in English mode Whisper writes English, so English commands match
+      final lang = ref.read(localeProvider).languageCode;
+      final text = await ref.read(voiceServiceProvider).transcribe(File(path), lang: lang);
       if (!mounted) return;
       await widget.onTranscript(text);
+    } on VoiceNotConfigured {
+      messenger.showSnackBar(SnackBar(content: Text(notSet)));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('$failed: $e')));
     } finally {

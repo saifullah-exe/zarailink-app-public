@@ -6,20 +6,23 @@ const _keywords = <VoiceIntent, List<String>>{
   // 'ہم پر جاؤ' / 'ہم تے چلو': how Whisper writes "go home" (ہوم -> ہم); never said otherwise
   VoiceIntent.home: ['ہوم', 'ہوم پیج', 'گھر', 'ہم پر جاؤ', 'ہم پر چلو', 'ہم تے جاؤ', 'ہم تے چلو', 'home', 'ghar'],
   VoiceIntent.soil: ['مٹی', 'میٹی', 'زمین', 'تجزیہ', 'soil', 'mitti', 'zameen'],
-  VoiceIntent.disease: ['بیماری', 'بیماریاں', 'پتوں', 'پتے', 'پتیاں', 'کنگی', 'زنگ', 'دھبے', 'داغ', 'سنڈی', 'disease', 'bimari'],
-  VoiceIntent.aiHelp: ['مدد', 'سوال', 'اے آئی', 'help', 'madad', 'sawal'],
-  VoiceIntent.profile: ['پروفائل', 'پروفیل', 'اکاؤنٹ', 'profile'],
+  VoiceIntent.disease: ['بیماری', 'بیماریاں', 'پتوں', 'پتے', 'پتیاں', 'کنگی', 'زنگ', 'دھبے', 'داغ', 'سنڈی', 'disease', 'bimari',
+      'sick', 'pest', 'pests', 'insect', 'fungus', 'spots', 'health', 'bemari', 'keera'],
+  VoiceIntent.aiHelp: ['مدد', 'سوال', 'اے آئی', 'help', 'madad', 'sawal', 'question', 'assistant'],
+  VoiceIntent.profile: ['پروفائل', 'پروفیل', 'اکاؤنٹ', 'profile', 'account', 'settings'],
   VoiceIntent.reels: ['ریلز', 'ویڈیو', 'ویڈیوز', 'وڈیو', 'reels', 'reel', 'video'],
   VoiceIntent.marketplace: ['منڈی', 'بازار', 'مارکیٹ', 'بیچنا', 'بیچنی', 'بیچنے', 'ویچنا', 'ویچنی', 'فروخت', 'خریدار',
-      'market', 'mandi', 'bazar'],
-  VoiceIntent.crop: ['فصل', 'فصلیں', 'لسٹنگ', 'crop', 'fasal'],
+      'market', 'mandi', 'bazar', 'sell', 'selling', 'buyer', 'buyers', 'bechna', 'bechni', 'bechne'],
+  VoiceIntent.crop: ['فصل', 'فصلیں', 'لسٹنگ', 'crop', 'fasal', 'listing', 'listings'],
   // the long phrases outweigh 'منڈی' alone: "منڈی کے ریٹ" means rates, not the mandi
   VoiceIntent.insights: ['ریٹ', 'قیمت', 'بھاؤ', 'بھاو', 'بھاء', 'منڈی کے ریٹ', 'منڈی کا ریٹ', 'منڈی کے بھاؤ',
-      'rate', 'price', 'bhao'],
+      'rate', 'price', 'prices', 'bhao', 'bhav', 'market rate', 'market price', 'mandi rate'],
 };
 
 final _neverFuzzy = {
   'میری', 'میرے', 'قسمت', 'پیچھے', 'بیچھے', 'بیچے', 'بیجنا', 'بیجنی', 'بیجنے', 'بیجو', 'کنی',
+  // English words one letter from a keyword (home, sell, pest, rate, price, crop)
+  'some', 'come', 'tell', 'well', 'self', 'best', 'rest', 'late', 'date', 'rice', 'drop',
 }.map(normalizeVoiceText).toSet();
 
 const _soundAlike = {

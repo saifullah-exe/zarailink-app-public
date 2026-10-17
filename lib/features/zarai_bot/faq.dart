@@ -26,7 +26,7 @@ const faqEntries = <FaqEntry>[
     'What is the best time to sow wheat?',
     'پنجاب کے نہری علاقوں میں گندم کی بوائی عموماً نومبر کے مہینے میں بہتر رہتی ہے۔ دیر سے بوائی کرنے پر پیداوار کم ہو سکتی ہے۔ اپنے علاقے کی تجویز کردہ قسم اور وقت محکمہ زراعت سے معلوم کریں۔',
     'In the canal-irrigated areas of Punjab, wheat is usually best sown in November; late sowing can lower the yield. Ask the Agriculture Department for the recommended variety and date for your area.',
-    ['بوائی', 'کاشت', 'بیج', 'گندم', 'کنک'],
+    ['بوائی', 'کاشت', 'بیج', 'گندم', 'کنک', 'sow', 'sowing', 'seed', 'buwai'],
   ),
   FaqEntry(
     'wheat_fertilizer',
@@ -74,7 +74,7 @@ const faqEntries = <FaqEntry>[
     'Will it rain this week? Where do I see the weather?',
     'موسم کی پیشگوئی ایپ کی ہوم اسکرین پر موسم والے حصے میں دیکھیں۔ تیز بارش کی پیشگوئی ہو تو آبپاشی روک دیں اور کٹی ہوئی فصل محفوظ جگہ رکھیں۔',
     'See the forecast in the weather card on the app\'s Home screen. If heavy rain is forecast, hold off irrigation and keep harvested crop under cover.',
-    ['بارش', 'موسم', 'مینہ', 'بادل', 'پیشگوئی'],
+    ['بارش', 'موسم', 'مینہ', 'بادل', 'پیشگوئی', 'weather', 'rain', 'forecast', 'mausam', 'barish'],
   ),
   FaqEntry(
     'sell_crop',
