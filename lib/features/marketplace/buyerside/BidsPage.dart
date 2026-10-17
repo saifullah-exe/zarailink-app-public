@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/shared/widgets/widgets.dart';
@@ -8,30 +7,31 @@ import 'package:zarailink_app/shared/widgets/widgets.dart';
 import '../models/order_models.dart';
 import '../providers/marketplace_providers.dart';
 import '../screens/ConfirmedOrder.dart';
-import '../screens/OrdersScreen.dart' show ActiveBidCard;
+import '../widgets/negotiation_card.dart';
 
-/// Buyer dashboard → My bids: open bids, confirmed orders, finished ones
-/// (GET /market/my-orders).
+/// Buyer dashboard → My bids:
+///  - Active: open negotiations (GET /negotiations/mine/ + each thread), with
+///    the offer on the table and whose turn it is. Accepted offers stay here
+///    until the farmer confirms the deal.
+///  - In progress: deals being picked up / paid (GET /market/my-orders).
+///  - Completed: finished and cancelled deals.
 class BidsPage extends ConsumerWidget {
   const BidsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final active = ref.watch(activeNegotiationsProvider('buyer'));
     final orders = ref.watch(myOrdersProvider);
-    final tabs = [context.tr('active_bids'), context.tr('confirmed'), context.tr('tab_completed')];
-    Future<void> refresh() => ref.refresh(myOrdersProvider.future).then((_) {}, onError: (_) {});
+    final tabs = [context.tr('active_bids'), context.tr('tab_in_progress'), context.tr('tab_completed')];
+    Future<void> refresh() async {
+      refreshMarketActivity(ref.invalidate);
+      await ref.read(myOrdersProvider.future).then((_) {}, onError: (_) {});
+    }
 
-    Widget list(List<Widget> cards, String empty) => ZScrollBody(
+    Widget orderList(List<ConfirmedOrder> list, String empty) => ActivityList(
           onRefresh: refresh,
-          padding: EdgeInsets.only(top: 14.h, bottom: 32.h),
-          children: cards.isEmpty
-              ? [ZEmptyState(icon: ZIcons.bids, title: empty)]
-              : [
-                  for (var i = 0; i < cards.length; i++) ...[
-                    if (i > 0) Gap(12.h),
-                    cards[i],
-                  ],
-                ],
+          emptyText: context.tr(empty),
+          children: [for (final o in list) ConfirmedOrderCard(order: o)],
         );
 
     return DefaultTabController(
@@ -50,16 +50,29 @@ class BidsPage extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: ZAsyncView<MyOrdersResponse>(
-                value: orders,
-                onRetry: () => ref.invalidate(myOrdersProvider),
-                data: (d) => TabBarView(
-                  children: [
-                    list([for (final b in d.activeBids) ActiveBidCard(bid: b)], context.tr('no_active_bids')),
-                    list([for (final o in d.confirmedOrders) ConfirmedOrderCard(order: o)], context.tr('no_confirmed_orders')),
-                    list([for (final o in d.completedOrders) ConfirmedOrderCard(order: o)], context.tr('no_completed_orders')),
-                  ],
-                ),
+              child: TabBarView(
+                children: [
+                  ZAsyncView<List<NegotiationView>>(
+                    value: active,
+                    onRetry: () => refreshMarketActivity(ref.invalidate),
+                    data: (list) => ActivityList(
+                      onRefresh: refresh,
+                      emptyIcon: ZIcons.bids,
+                      emptyText: context.tr('no_active_bids'),
+                      children: [for (final v in list) NegotiationCard(view: v)],
+                    ),
+                  ),
+                  ZAsyncView<MyOrdersResponse>(
+                    value: orders,
+                    onRetry: () => ref.invalidate(myOrdersProvider),
+                    data: (d) => orderList(d.confirmedOrders, 'no_confirmed_orders'),
+                  ),
+                  ZAsyncView<MyOrdersResponse>(
+                    value: orders,
+                    onRetry: () => ref.invalidate(myOrdersProvider),
+                    data: (d) => orderList([...d.completedOrders, ...d.cancelledOrders], 'no_completed_orders'),
+                  ),
+                ],
               ),
             ),
           ],

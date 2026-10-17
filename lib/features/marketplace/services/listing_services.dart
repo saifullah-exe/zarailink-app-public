@@ -307,80 +307,6 @@ class ListingService {
     throw Exception('Unreachable');
   }
 
-  // ── GET /api/v1/listings/{id}/bids (Legacy) ───────────────────────────
-  // Returns all bids placed on a farmer's listing with agent responses.
-  static Future<List<FarmerBidModel>> getListingBids(String listingId) async {
-    final response = await _get(
-      Uri.parse('$_baseUrl/api/v1/listings/$listingId/bids'),
-    );
-
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(response.body);
-      return data.map((j) => FarmerBidModel.fromJson(j)).toList();
-    }
-    _throwFromResponse(response);
-    return [];
-  }
-
-  // ── Mapped Offers from Negotiations ────────────────────────────────────
-  // Fetches threads for a listing and maps active offers to FarmerBidModel
-  static Future<List<FarmerBidModel>> getListingBidsFromThreads(
-    String listingId,
-  ) async {
-    final threads = await getListingThreads(listingId);
-    final List<FarmerBidModel> bids = [];
-
-    for (var threadSummary in threads) {
-      if (threadSummary.status == 'deal_made' ||
-          threadSummary.status.startsWith('closed')) {
-        continue; // Only show active offers
-      }
-      try {
-        final detail = await getThread(threadSummary.id);
-        final offer = detail.activeOffer;
-        
-        bids.add(
-          FarmerBidModel(
-            id: detail.id, // Legacy ID fallback
-            buyerId: 'unknown',
-            buyerName: detail.buyerName,
-            buyerRating: 4.8,
-            buyerReviewCount: 15,
-            buyerOfferPrice: offer?.offeredPricePkr ?? 0.0,
-            agentCounterPrice: null,
-            status: offer?.status ?? 'pending',
-            buyerMessage: detail.messages.isNotEmpty
-                ? detail.messages.last.textContent
-                : '',
-            agentMessage: null,
-            roundNumber: 1,
-            createdAt: detail.messages.isNotEmpty
-                ? detail.messages.last.createdAt
-                : threadSummary.updatedAt,
-            threadId: detail.id,
-            offerId: offer?.id,
-          ),
-        );
-      } catch (e) {
-        // Skip thread if error
-      }
-    }
-    return bids;
-  }
-
-  // ── POST /api/v1/listings/bids/{bid_id}/respond (Legacy) ─────────────
-  // [action] must be 'accept' or 'reject' (passed as query param per API docs).
-  static Future<void> respondToBid({
-    required String bidId,
-    required String action,
-  }) async {
-    final uri = Uri.parse(
-      '$_baseUrl/api/v1/listings/bids/$bidId/respond',
-    ).replace(queryParameters: {'action': action});
-    final response = await _post(uri);
-    if (response.statusCode != 200) _throwFromResponse(response);
-  }
-
   static Future<MarketBrowseResponse> browseListings({
     String? cropType,
     String? category,
@@ -561,12 +487,13 @@ class ListingService {
     if (response.statusCode != 200) _throwFromResponse(response);
   }
 
-  // ── POST /api/v1/negotiations/{thread_id}/confirm-deal (Buyer) ────────
-  static Future<DealConfirmation> confirmDeal({
+  // ── POST /api/v1/negotiations/{thread_id}/confirm-deal (Farmer) ───────
+  // Only the thread's farmer can confirm, and only after an offer was accepted.
+  static Future<Deal> confirmDeal({
     required String threadId,
     required String pickupAddress,
     required String paymentMethod,
-    required String buyerPhoneForCoordination,
+    required String farmerPhoneForCoordination,
     String? preferredPickupDate,
     String? specialInstructions,
   }) async {
@@ -575,7 +502,7 @@ class ListingService {
       body: jsonEncode({
         'pickup_address': pickupAddress,
         'payment_method': paymentMethod,
-        'buyer_phone_for_coordination': buyerPhoneForCoordination,
+        'farmer_phone_for_coordination': farmerPhoneForCoordination,
         if (preferredPickupDate != null && preferredPickupDate.isNotEmpty)
           'preferred_pickup_date': preferredPickupDate,
         if (specialInstructions != null && specialInstructions.isNotEmpty)
@@ -584,12 +511,65 @@ class ListingService {
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      return DealConfirmation.fromJson(
-        jsonDecode(response.body) as Map<String, dynamic>,
-      );
+      return Deal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
     }
     _throwFromResponse(response);
     throw Exception('Unreachable');
+  }
+
+  // ── GET /api/v1/deals/mine/ ───────────────────────────────────────────
+  // Every deal as buyer and/or farmer, any status.
+  static Future<List<Deal>> getMyDeals() async {
+    final response = await _get(Uri.parse('$_baseUrl/api/v1/deals/mine/'));
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(response.body);
+      return data.map((j) => Deal.fromJson(j as Map<String, dynamic>)).toList();
+    }
+    _throwFromResponse(response);
+    return [];
+  }
+
+  // ── GET /api/v1/deals/{deal_id} ───────────────────────────────────────
+  static Future<Deal> getDeal(String dealId) async {
+    final response = await _get(Uri.parse('$_baseUrl/api/v1/deals/$dealId'));
+    if (response.statusCode == 200) {
+      return Deal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    }
+    _throwFromResponse(response);
+    throw Exception('Unreachable');
+  }
+
+  // ── PATCH /api/v1/deals/{deal_id}/status ──────────────────────────────
+  // ready_for_pickup (farmer) · picked_up (buyer) · completed · cancelled
+  static Future<Deal> updateDealStatus(String dealId, String status) async {
+    final response = await _patch(
+      Uri.parse('$_baseUrl/api/v1/deals/$dealId/status'),
+      body: jsonEncode({'status': status}),
+    );
+    if (response.statusCode == 200) {
+      return Deal.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+    }
+    _throwFromResponse(response);
+    throw Exception('Unreachable');
+  }
+
+  // ── POST /api/v1/deals/{deal_id}/feedback ─────────────────────────────
+  // Rate the other party once the deal is completed.
+  static Future<void> sendDealFeedback({
+    required String dealId,
+    required String targetUserId,
+    required int rating,
+    String? comment,
+  }) async {
+    final response = await _post(
+      Uri.parse('$_baseUrl/api/v1/deals/$dealId/feedback'),
+      body: jsonEncode({
+        'target_user_id': targetUserId,
+        'rating': rating,
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+      }),
+    );
+    if (response.statusCode != 201 && response.statusCode != 200) _throwFromResponse(response);
   }
 
   // ── POST /api/v1/negotiations/{thread_id}/messages/voice ─────────────
@@ -640,8 +620,13 @@ class ListingService {
     debugPrint(
       '[ListingService] HTTP ${response.statusCode}: ${response.request?.url}\n${response.body}',
     );
+    // 422 sends a list of field errors; show the first one's message.
+    final detail = body?['detail'];
+    if (detail is List && detail.isNotEmpty && detail.first is Map) {
+      throw Exception((detail.first as Map)['msg'] ?? 'Invalid request');
+    }
     throw Exception(
-      body?['detail'] ??
+      detail ??
           body?['error'] ??
           body?['message'] ??
           'Server error ${response.statusCode}: $rawSnippet',

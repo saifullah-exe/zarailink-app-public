@@ -7,6 +7,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../../auth/screens/welcome_screen.dart';
 import '../../home/MainPage.dart';
 import '../../marketplace/buyerside/MainPage.dart';
+import '../../zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 import '../providers/account_provider.dart';
 
 class AccountView extends ConsumerWidget {
@@ -62,6 +63,17 @@ class AccountView extends ConsumerWidget {
             ZPanel(
               child: Column(
                 children: [
+                  // Zarai Help left the farmer's nav bar for ZaraiReels; it lives here and on Home.
+                  if (side == 'farmer') ...[
+                    ZMenuTile(
+                      icon: ZIcons.help,
+                      iconColor: ZaraiColors.nehar,
+                      title: context.tr('nav_ai_assistant'),
+                      subtitle: context.tr('zarai_madad_sub'),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ZaraiHelpScreen())),
+                    ),
+                    const Divider(height: 1, indent: 66),
+                  ],
                   ZMenuTile(
                     icon: ZIcons.language,
                     iconColor: ZaraiColors.sky,

@@ -1,6 +1,6 @@
 /// Maps a transcript (Urdu, Punjabi (Shahmukhi), or Roman) to an app
 /// destination. Keyword matching with 1-edit tolerance so STT slips still hit.
-enum VoiceIntent { home, soil, disease, aiHelp, profile, marketplace, crop, insights }
+enum VoiceIntent { home, soil, disease, aiHelp, profile, marketplace, crop, insights, reels }
 
 const _keywords = <VoiceIntent, List<String>>{
   // 'ہم پر جاؤ' / 'ہم تے چلو': how Whisper writes "go home" (ہوم -> ہم); never said otherwise
@@ -9,6 +9,7 @@ const _keywords = <VoiceIntent, List<String>>{
   VoiceIntent.disease: ['بیماری', 'بیماریاں', 'پتوں', 'پتے', 'پتیاں', 'کنگی', 'زنگ', 'دھبے', 'داغ', 'سنڈی', 'disease', 'bimari'],
   VoiceIntent.aiHelp: ['مدد', 'سوال', 'اے آئی', 'help', 'madad', 'sawal'],
   VoiceIntent.profile: ['پروفائل', 'پروفیل', 'اکاؤنٹ', 'profile'],
+  VoiceIntent.reels: ['ریلز', 'ویڈیو', 'ویڈیوز', 'وڈیو', 'reels', 'reel', 'video'],
   VoiceIntent.marketplace: ['منڈی', 'بازار', 'مارکیٹ', 'بیچنا', 'بیچنی', 'بیچنے', 'ویچنا', 'ویچنی', 'فروخت', 'خریدار',
       'market', 'mandi', 'bazar'],
   VoiceIntent.crop: ['فصل', 'فصلیں', 'لسٹنگ', 'crop', 'fasal'],

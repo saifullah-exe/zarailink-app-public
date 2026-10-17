@@ -7,11 +7,12 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
-import '../screens/FarmerChatScreen.dart';
-import '../screens/NegotiationThreadScreen.dart';
+import 'negotiation_card.dart' show UnreadBadge, openDeal, openNegotiationChat;
 
 /// Negotiation threads in three tabs: active, deals made, closed.
-/// Farmers open the voice chat; buyers the standard thread.
+/// Threads where I sell open the farmer's voice chat; threads where I buy
+/// open the standard one. [farmer] is only the fallback when the API does
+/// not say which side the other party is on.
 class ThreadInbox extends ConsumerWidget {
   final bool farmer;
   final List<String> tabKeys;
@@ -108,7 +109,7 @@ class ThreadRow extends StatelessWidget {
   final bool farmer;
   const ThreadRow({super.key, required this.thread, required this.farmer});
 
-  bool get _open => thread.status == 'open' || thread.status == 'active';
+  bool get _seller => thread.otherPartyRole == null ? farmer : thread.iAmSeller;
 
   @override
   Widget build(BuildContext context) {
@@ -119,18 +120,12 @@ class ThreadRow extends StatelessWidget {
       _ => ('st_negotiating', ZTone.warn),
     };
     return InkWell(
-      onTap: () => Navigator.push(
+      onTap: () => openNegotiationChat(
         context,
-        MaterialPageRoute(
-          builder: (_) => farmer
-              ? FarmerChatScreen(
-                  threadId: thread.id,
-                  buyerName: thread.otherPartyName,
-                  cropType: thread.cropType,
-                  readOnly: !_open,
-                )
-              : NegotiationThreadScreen(threadId: thread.id, role: 'buyer'),
-        ),
+        threadId: thread.id,
+        myRole: _seller ? 'farmer' : 'buyer',
+        otherName: thread.otherPartyName,
+        crop: thread.cropType,
       ),
       child: Padding(
         padding: EdgeInsets.all(12.w),
@@ -159,6 +154,7 @@ class ThreadRow extends StatelessWidget {
                         ),
                       ),
                       ZStatusPill(label: context.tr(label), tone: tone),
+                      if (thread.unreadCount > 0) ...[Gap(6.w), UnreadBadge(count: thread.unreadCount)],
                     ],
                   ),
                   Text(thread.otherPartyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ZType.label),
@@ -174,7 +170,14 @@ class ThreadRow extends StatelessWidget {
               ),
             ),
             Gap(6.w),
-            Icon(ZIcons.chevronForward, size: 18.sp, color: ZaraiColors.matti),
+            if (thread.dealId != null)
+              IconButton(
+                tooltip: context.tr('view_deal'),
+                onPressed: () => openDeal(context, thread.dealId!),
+                icon: Icon(ZIcons.deal, size: 20.sp, color: ZaraiColors.nehar),
+              )
+            else
+              Icon(ZIcons.chevronForward, size: 18.sp, color: ZaraiColors.matti),
           ],
         ),
       ),

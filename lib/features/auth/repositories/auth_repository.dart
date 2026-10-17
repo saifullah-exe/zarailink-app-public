@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:zarailink_app/core/models/auth_response.dart';
 import 'package:zarailink_app/core/services/api_service.dart';
 import 'package:zarailink_app/core/services/storage_service.dart';
+import 'package:zarailink_app/features/notifications/push_service.dart';
 
 class AuthRepository {
   AuthRepository._();
@@ -211,6 +214,8 @@ class AuthRepository {
 
   // ── 7. Logout ──────────────────────────────────────────────
   Future<void> logout() async {
+    // Needs the session, so before clearing it.
+    await PushService.instance.unregister();
     await _storage.clearAll();
   }
 
@@ -314,5 +319,8 @@ class AuthRepository {
       );
       // /users/me failed — tokens are still saved; continue with what we have
     }
+
+    // 3. Let the backend push to this phone (offers, deals, reels).
+    unawaited(PushService.instance.register());
   }
 }

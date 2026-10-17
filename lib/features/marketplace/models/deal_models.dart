@@ -1,52 +1,103 @@
-
-class DealConfirmation {
+/// A confirmed deal (POST /negotiations/{id}/confirm-deal, GET /deals/{id}).
+///
+/// Status: confirmed → ready_for_pickup (farmer) → picked_up (buyer) →
+/// completed_by_farmer | completed_by_buyer → completed. cancelled is allowed
+/// from confirmed or ready_for_pickup.
+class Deal {
   final String id;
-  final String threadId;
   final String listingId;
-  final String cropType;
-  final double agreedPricePkr;
-  final double agreedQuantityMaund;
-  final String pickupAddress;
-  final String paymentMethod;
-  final String buyerPhoneForCoordination;
-  final String? preferredPickupDate;
-  final String? specialInstructions;
+  final String threadId;
+  final String? offerId;
+  final String farmerId;
+  final String buyerId;
+  final double agreedPrice;
+  final double agreedQuantity;
   final String status;
+  final String pickupAddress;
+  final String? preferredPickupDate;
+  final String paymentMethod; // cash | bank_transfer | jazzcash | easypaisa
+  final String farmerPhone;
+  final String? specialInstructions;
   final String confirmedAt;
+  final String? updatedAt;
 
-  DealConfirmation({
+  Deal({
     required this.id,
-    required this.threadId,
     required this.listingId,
-    required this.cropType,
-    required this.agreedPricePkr,
-    required this.agreedQuantityMaund,
-    required this.pickupAddress,
-    required this.paymentMethod,
-    required this.buyerPhoneForCoordination,
-    this.preferredPickupDate,
-    this.specialInstructions,
+    required this.threadId,
+    this.offerId,
+    required this.farmerId,
+    required this.buyerId,
+    required this.agreedPrice,
+    required this.agreedQuantity,
     required this.status,
+    required this.pickupAddress,
+    this.preferredPickupDate,
+    required this.paymentMethod,
+    required this.farmerPhone,
+    this.specialInstructions,
     required this.confirmedAt,
+    this.updatedAt,
   });
 
-  factory DealConfirmation.fromJson(Map<String, dynamic> j) => DealConfirmation(
-        id:                         j['id'] as String? ?? '',
-        threadId:                   j['thread_id'] as String? ?? '',
-        listingId:                  j['listing_id'] as String? ?? '',
-        cropType:                   j['crop_type'] as String? ?? 'Crop',
-        agreedPricePkr:             (j['agreed_price_pkr'] as num? ??
-                                     j['offered_price_pkr'] as num? ?? 0).toDouble(),
-        agreedQuantityMaund:        (j['agreed_quantity_maund'] as num? ??
-                                     j['offered_quantity_maund'] as num? ?? 0).toDouble(),
-        pickupAddress:              j['pickup_address'] as String? ?? '',
-        paymentMethod:              j['payment_method'] as String? ?? '',
-        buyerPhoneForCoordination:  j['buyer_phone_for_coordination'] as String? ?? '',
-        preferredPickupDate:        j['preferred_pickup_date'] as String?,
-        specialInstructions:        j['special_instructions'] as String?,
-        status:                     j['status'] as String? ?? 'confirmed',
-        confirmedAt:                j['confirmed_at'] as String? ?? '',
+  factory Deal.fromJson(Map<String, dynamic> j) => Deal(
+        id:                  j['id'] as String? ?? '',
+        listingId:           j['listing_id'] as String? ?? '',
+        threadId:            j['thread_id'] as String? ?? '',
+        offerId:             j['offer_id'] as String?,
+        farmerId:            j['farmer_id'] as String? ?? '',
+        buyerId:             j['buyer_id'] as String? ?? '',
+        agreedPrice:         (j['agreed_price'] as num? ?? 0).toDouble(),
+        agreedQuantity:      (j['agreed_quantity'] as num? ?? 0).toDouble(),
+        status:              j['status'] as String? ?? 'confirmed',
+        pickupAddress:       j['pickup_address'] as String? ?? '',
+        preferredPickupDate: j['preferred_pickup_date'] as String?,
+        paymentMethod:       j['payment_method'] as String? ?? 'cash',
+        farmerPhone:         j['farmer_phone_for_coordination'] as String? ?? '',
+        specialInstructions: j['special_instructions'] as String?,
+        confirmedAt:         j['confirmed_at'] as String? ?? '',
+        updatedAt:           j['updated_at'] as String?,
       );
 
-  double get totalPkr => agreedPricePkr * agreedQuantityMaund;
+  double get total => agreedPrice * agreedQuantity;
+
+  bool get isFinished => status == 'completed' || status == 'cancelled';
+  bool get isCancelled => status == 'cancelled';
+
+  int get stepsDone => stepsFor(status);
+
+  /// Stages reached on the confirmed → ready → picked up → completed track.
+  static int stepsFor(String status) => switch (status) {
+        'confirmed' || 'cancelled' => 1,
+        'ready_for_pickup' => 2,
+        'picked_up' || 'completed_by_farmer' || 'completed_by_buyer' => 3,
+        'completed' => 4,
+        _ => 1,
+      };
+
+  /// The account the buyer pays into. The API has no field for it, so the
+  /// confirm form writes it as the first line of special_instructions.
+  String? get paymentAccount {
+    final first = (specialInstructions ?? '').split('\n').first;
+    return first.startsWith(paymentAccountPrefix) ? first.substring(paymentAccountPrefix.length).trim() : null;
+  }
+
+  /// special_instructions without the payment-account line.
+  String? get notes {
+    final lines = (specialInstructions ?? '').split('\n');
+    if (lines.isNotEmpty && lines.first.startsWith(paymentAccountPrefix)) lines.removeAt(0);
+    final rest = lines.join('\n').trim();
+    return rest.isEmpty ? null : rest;
+  }
+
+  static const paymentAccountPrefix = 'Payment account:';
+
+  /// special_instructions for the confirm-deal call.
+  static String? composeInstructions({String? account, String? notes}) {
+    final parts = [
+      if (account != null && account.trim().isNotEmpty) '$paymentAccountPrefix ${account.trim()}',
+      if (notes != null && notes.trim().isNotEmpty) notes.trim(),
+    ];
+    return parts.isEmpty ? null : parts.join('\n');
+  }
 }

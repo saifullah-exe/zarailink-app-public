@@ -14,8 +14,8 @@ import '../../../core/voice/voice_service.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../models/negotiation_models.dart';
 import '../providers/thread_provider.dart';
-import '../screens/ConfirmDealScreen.dart';
 import 'market_widgets.dart';
+import 'negotiation_card.dart' show openConfirmDeal, openDeal;
 
 class NegotiationChat extends ConsumerStatefulWidget {
   final String threadId;
@@ -71,6 +71,23 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
     _report(await _ctl.sendText(t));
   }
 
+  /// My side of the thread, from the loaded thread (falls back to the hint).
+  String get _role => ref.read(threadProvider(widget.threadId)).valueOrNull?.roleOf(widget.myRole) ?? widget.myRole;
+
+  /// Accepts [offer]. The farmer then goes straight on to confirm the deal
+  /// (pickup, payment, phone); the buyer waits for that.
+  Future<void> _accept(OfferDetail offer) async {
+    final err = await _ctl.accept(offer.id);
+    _report(err);
+    if (err != null || !mounted) return;
+    if (_role == 'farmer') {
+      final t = ref.read(threadProvider(widget.threadId)).valueOrNull?.thread;
+      openConfirmDeal(context, threadId: widget.threadId, offer: offer.withStatus('accepted'), buyerName: t?.buyerName);
+    } else {
+      showZSnack(context, context.tr('offer_accepted_wait_farmer'), tone: ZTone.good);
+    }
+  }
+
   String _offerSpoken(OfferDetail o) =>
       context.tr('offer_spoken', {'price': rs(o.offeredPricePkr), 'qty': qty(o.offeredQuantityMaund)});
 
@@ -90,7 +107,11 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
     }
     final q = context.tr(reply == OfferReply.accept ? 'accept_offer_q' : 'reject_offer_q', {'offer': _offerSpoken(pending)});
     if (!await confirmByVoice(context, q) || !mounted) return;
-    _report(reply == OfferReply.accept ? await _ctl.accept(pending.id) : await _ctl.reject(pending.id));
+    if (reply == OfferReply.accept) {
+      await _accept(pending);
+    } else {
+      _report(await _ctl.reject(pending.id));
+    }
   }
 
   Future<void> _close() async {
@@ -134,7 +155,7 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
     final thread = chat?.thread;
     final other = thread == null
         ? (widget.otherNameHint ?? '')
-        : (widget.myRole == 'buyer' ? thread.farmerName : thread.buyerName);
+        : (chat!.roleOf(widget.myRole) == 'buyer' ? thread.farmerName : thread.buyerName);
 
     return Scaffold(
       backgroundColor: ZaraiColors.chuna,
@@ -166,25 +187,47 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
   }
 
   Widget _body(BuildContext context, ChatState c) {
-    final pending = c.pendingFor(widget.myRole);
+    final role = c.roleOf(widget.myRole);
+    final pending = c.pendingFor(role);
     final canAct = c.open && !c.sold && !widget.readOnly;
-    final accepted = widget.myRole == 'buyer' && c.thread.status == 'active' ? c.acceptedOffer : null;
+    final stage = c.thread.stageFor(role);
+    final accepted = stage == NegotiationStage.accepted ? c.acceptedOffer : null;
+    String offerLine(OfferDetail o) =>
+        context.tr('offer_line', {'price': rs(o.offeredPricePkr), 'qty': qty(o.offeredQuantityMaund)});
 
     return Column(
       children: [
-        if (accepted != null)
+        // After an offer is accepted only the farmer can seal the deal; the
+        // buyer sees that it is on its way.
+        if (accepted != null && role == 'farmer')
           _Strip(
             child: ZBanner(
               tone: ZTone.good,
               icon: ZIcons.deal,
-              message: '${context.tr('offer_accepted_confirm')} '
-                  '${context.tr('offer_line', {'price': rs(accepted.offeredPricePkr), 'qty': qty(accepted.offeredQuantityMaund)})}',
+              message: '${context.tr('accepted_farmer_banner')}\n${offerLine(accepted)}',
               action: TextButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => ConfirmDealScreen(threadId: c.thread.id, offer: accepted)),
-                ),
+                onPressed: () => openConfirmDeal(context, threadId: c.thread.id, offer: accepted, buyerName: c.thread.buyerName),
                 child: Text(context.tr('confirm_deal')),
+              ),
+            ),
+          ),
+        if (accepted != null && role == 'buyer')
+          _Strip(
+            child: ZBanner(
+              tone: ZTone.good,
+              icon: ZIcons.waiting,
+              message: '${context.tr(accepted.proposedBy == 'buyer' ? 'accepted_buyer_banner' : 'accepted_buyer_banner_own')}\n${offerLine(accepted)}',
+            ),
+          ),
+        if (stage == NegotiationStage.dealMade && c.thread.dealId != null)
+          _Strip(
+            child: ZBanner(
+              tone: ZTone.good,
+              icon: ZIcons.ok,
+              message: context.tr(role == 'farmer' ? 'deal_made_banner_farmer' : 'deal_made_banner_buyer'),
+              action: TextButton(
+                onPressed: () => openDeal(context, c.thread.dealId!),
+                child: Text(context.tr('view_deal')),
               ),
             ),
           ),
@@ -193,7 +236,7 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
             child: _PendingOffer(
               offer: pending,
               busy: c.busy,
-              onAccept: () async => _report(await _ctl.accept(pending.id)),
+              onAccept: () => _accept(pending),
               onReject: () async => _report(await _ctl.reject(pending.id)),
               onListen: () => unawaited(speakAloud(ref.read(voiceServiceProvider), _offerSpoken(pending))),
             ),
@@ -210,11 +253,11 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
                   final m = c.thread.messages[i];
                   return _Message(
                     msg: m,
-                    myRole: widget.myRole,
+                    myRole: role,
                     busy: c.busy,
                     // In voice mode the pending offer is answered from the strip above.
                     showActions: canAct && !widget.voice,
-                    onAccept: () async => _report(await _ctl.accept(m.offer!.id)),
+                    onAccept: () => _accept(m.offer!),
                     onReject: () async => _report(await _ctl.reject(m.offer!.id)),
                   );
                 },
@@ -226,7 +269,7 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
           _InputBar(
             controller: _text,
             busy: c.busy,
-            hint: widget.myRole == 'farmer'
+            hint: role == 'farmer'
                 ? context.tr('message_to', {'name': c.thread.buyerName})
                 : context.tr('type_message'),
             onSend: _sendText,

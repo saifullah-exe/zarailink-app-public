@@ -10,6 +10,7 @@ import 'package:zarailink_app/shared/widgets/widgets.dart';
 
 import '../providers/marketplace_providers.dart';
 import '../widgets/market_widgets.dart';
+import '../widgets/negotiation_card.dart' show OpenBidsBadge;
 
 /// Marketplace → Sell: the farmer's listings and the button to post one.
 class Sellscreen extends ConsumerWidget {
@@ -26,7 +27,10 @@ class Sellscreen extends ConsumerWidget {
     return Material(
       color: ZaraiColors.chuna,
       child: ZScrollBody(
-        onRefresh: () => ref.refresh(myListingsProvider.future),
+        onRefresh: () {
+          ref.invalidate(myThreadsProvider);
+          return ref.refresh(myListingsProvider.future);
+        },
         children: [
           Text(context.tr('my_listings_sub').replaceAll('\n', ' '), style: ZType.bodySm.copyWith(color: ZaraiColors.matti)),
           Gap(12.h),
@@ -52,10 +56,17 @@ class Sellscreen extends ConsumerWidget {
                     pricePerMaund: l.unitPricePkr,
                     grade: l.qualityGrade,
                     status: l.status,
-                    trailingBadge: ZStatusPill(
-                      label: context.trValue(l.zaraiAgentActive ? 'ZaraiAgent' : 'Manual'),
-                      tone: l.zaraiAgentActive ? ZTone.brand : ZTone.neutral,
-                      icon: l.zaraiAgentActive ? ZIcons.bot : ZIcons.user,
+                    trailingBadge: Wrap(
+                      spacing: 6.w,
+                      runSpacing: 4.h,
+                      children: [
+                        ZStatusPill(
+                          label: context.trValue(l.zaraiAgentActive ? 'ZaraiAgent' : 'Manual'),
+                          tone: l.zaraiAgentActive ? ZTone.brand : ZTone.neutral,
+                          icon: l.zaraiAgentActive ? ZIcons.bot : ZIcons.user,
+                        ),
+                        OpenBidsBadge(listingId: l.id),
+                      ],
                     ),
                     onTap: () => Navigator.push(
                       context,

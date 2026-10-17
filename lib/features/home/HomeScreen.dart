@@ -14,6 +14,8 @@ import '../marketplace/screens/MarketPlacePage.dart';
 import '../marketplace/screens/ProductDetails.dart';
 import '../marketplace/widgets/mandi_board.dart';
 import '../marketplace/widgets/market_widgets.dart' show ListingRow, ZPanelList;
+import '../marketplace/widgets/negotiation_card.dart' show OpenBidsBadge;
+import '../zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 import 'home_weather.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -23,6 +25,7 @@ class HomeScreen extends ConsumerWidget {
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(homeWeatherProvider);
     ref.invalidate(myListingsProvider);
+    ref.invalidate(myThreadsProvider);
     ref.invalidate(accountProvider);
     await ref.refresh(mandiRatesProvider.future).then((_) {}, onError: (_) {});
   }
@@ -45,7 +48,7 @@ class HomeScreen extends ConsumerWidget {
             icon: ZIcons.help,
             color: ZaraiColors.sky,
             label: context.tr('nav_ai_assistant'),
-            onTap: () => onOpenTab?.call(3),
+            onTap: () => push(const ZaraiHelpScreen()),
           ),
           Gap(10.w),
           _ToolTile(icon: ZIcons.market, color: ZaraiColors.harvest, label: context.tr('tool_sell'), onTap: () => push(Marketplacepage())),
@@ -505,6 +508,7 @@ class _MyListings extends ConsumerWidget {
                     pricePerMaund: l.unitPricePkr,
                     grade: l.qualityGrade,
                     status: l.status == 'active' ? null : l.status,
+                    trailingBadge: OpenBidsBadge(listingId: l.id),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Productdetails(listing: l))),
                   ),
               ],

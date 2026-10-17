@@ -161,6 +161,21 @@ class ApiClient {
     );
   }
 
+  Future<dynamic> put(String path, {Map<String, dynamic>? body, bool auth = true}) async {
+    final encoded = body == null ? null : jsonEncode(body);
+    return _executeWithRetry(
+      (h) => http.put(Uri.parse('$_base$path'), headers: h, body: encoded),
+      auth: auth,
+    );
+  }
+
+  Future<dynamic> delete(String path, {bool auth = true}) async {
+    return _executeWithRetry(
+      (h) => http.delete(Uri.parse('$_base$path'), headers: h),
+      auth: auth,
+    );
+  }
+
   Future<dynamic> postMultipart(
     String path, {
     required Map<String, String> fields,

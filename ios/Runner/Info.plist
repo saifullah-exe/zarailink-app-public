@@ -4,6 +4,14 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Used for voice commands in Urdu and Punjabi.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Used to photograph crop leaves and to record farming videos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to choose crop photos and farming videos to upload.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

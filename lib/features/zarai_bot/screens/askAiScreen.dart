@@ -13,10 +13,24 @@ import '../providers/zarai_help_provider.dart';
 
 export '../providers/zarai_help_provider.dart' show pendingQuestionProvider;
 
+/// Zarai Madad as its own page (opened from Home, the profile or the mic).
+/// [question] is answered straight away, e.g. one spoken on the home mic.
+class ZaraiHelpScreen extends StatelessWidget {
+  final String? question;
+  const ZaraiHelpScreen({super.key, this.question});
+
+  @override
+  Widget build(BuildContext context) => ZScaffold(
+        title: context.tr('nav_ai_assistant'),
+        body: Askaiscreen(initialQuestion: question),
+      );
+}
+
 /// Zarai Madad: farming / app-help answers by voice or text (SDS Module 13
 /// FE-2 FAQ, offline). Questions can also arrive from the global mic.
 class Askaiscreen extends ConsumerStatefulWidget {
-  const Askaiscreen({super.key});
+  final String? initialQuestion;
+  const Askaiscreen({super.key, this.initialQuestion});
 
   @override
   ConsumerState<Askaiscreen> createState() => AIState();
@@ -28,6 +42,19 @@ class AIState extends ConsumerState<Askaiscreen> {
   bool get _urdu => Localizations.localeOf(context).languageCode == 'ur';
   String _q(FaqEntry e) => _urdu ? e.questionUr : e.questionEn;
   String _a(FaqEntry e) => _urdu ? e.answerUr : e.answerEn;
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.initialQuestion;
+    if (q != null && q.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _input.text = q;
+        _ask(q);
+      });
+    }
+  }
 
   @override
   void dispose() {

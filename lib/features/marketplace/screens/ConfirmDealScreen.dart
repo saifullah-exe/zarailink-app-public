@@ -3,19 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/core/services/storage_service.dart';
 import 'package:zarailink_app/shared/widgets/widgets.dart';
 
 import '../models/deal_models.dart';
 import '../models/negotiation_models.dart';
 import '../providers/thread_provider.dart';
 import '../widgets/market_widgets.dart';
+import 'DealScreen.dart';
 
-/// Buyer seals an accepted offer: pickup place, payment, phone, date.
-/// Calls POST /negotiations/{thread_id}/confirm-deal, then shows the deal.
+/// Farmer seals an accepted offer: where to pick up, how the buyer pays (and
+/// into which account), the farmer's phone, and a date. Calls
+/// POST /negotiations/{thread_id}/confirm-deal (farmer only), which shares
+/// these details with the buyer.
 class ConfirmDealScreen extends ConsumerStatefulWidget {
   final String threadId;
   final OfferDetail offer;
-  const ConfirmDealScreen({super.key, required this.threadId, required this.offer});
+  final String? buyerName;
+  const ConfirmDealScreen({super.key, required this.threadId, required this.offer, this.buyerName});
 
   @override
   ConsumerState<ConfirmDealScreen> createState() => _ConfirmDealScreenState();
@@ -25,20 +30,23 @@ class _ConfirmDealScreenState extends ConsumerState<ConfirmDealScreen> {
   final _form = GlobalKey<FormState>();
   final _address = TextEditingController();
   final _phone = TextEditingController();
+  final _account = TextEditingController();
   final _notes = TextEditingController();
 
-  static const _payments = {
-    'cash': ('Cash', ZIcons.money),
-    'bank_transfer': ('Bank Transfer', ZIcons.price),
-    'jazzcash': ('JazzCash', ZIcons.phone),
-    'easypaisa': ('Easypaisa', ZIcons.phone),
-  };
+  @override
+  void initState() {
+    super.initState();
+    // The number the farmer signed up with is the usual one to call.
+    StorageService.instance.getPhoneNumber().then((p) {
+      if (mounted && p != null && _phone.text.isEmpty) _phone.text = p.startsWith('92') ? '+$p' : p;
+    });
+  }
 
   @override
   void dispose() {
-    _address.dispose();
-    _phone.dispose();
-    _notes.dispose();
+    for (final c in [_address, _phone, _account, _notes]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -53,6 +61,7 @@ class _ConfirmDealScreenState extends ConsumerState<ConfirmDealScreen> {
           paymentMethod: choices.payment,
           phone: _phone.text.trim(),
           pickupDate: _apiDate(choices.pickup),
+          paymentAccount: choices.payment == 'cash' ? null : _account.text.trim(),
           instructions: _notes.text.trim(),
         );
   }
@@ -72,28 +81,30 @@ class _ConfirmDealScreenState extends ConsumerState<ConfirmDealScreen> {
     final busy = state.isLoading;
     final choices = ref.watch(dealFormProvider(widget.threadId));
     final form = ref.read(dealFormProvider(widget.threadId).notifier);
+    final cash = choices.payment == 'cash';
     return ZScaffold(
       title: context.tr('confirm_your_deal'),
       body: Form(
         key: _form,
         child: ZScrollBody(
           children: [
+            ZBanner(tone: ZTone.good, icon: ZIcons.deal, message: context.tr('confirm_deal_intro')),
+            Gap(14.h),
             ZPanel(
               padding: EdgeInsets.all(16.w),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(context.tr('offer_summary'), style: ZType.caption),
+                  Text(
+                    widget.buyerName == null || widget.buyerName!.isEmpty
+                        ? context.tr('offer_summary')
+                        : context.tr('deal_with', {'name': widget.buyerName!}),
+                    style: ZType.caption,
+                  ),
                   Row(
                     children: [
                       Expanded(child: PriceCell(label: context.tr('price'), value: o.offeredPricePkr)),
-                      Expanded(
-                        child: PriceCell(
-                          label: context.tr('total'),
-                          value: o.offeredPricePkr * o.offeredQuantityMaund,
-                          highlight: true,
-                        ),
-                      ),
+                      Expanded(child: PriceCell(label: context.tr('total'), value: o.total, highlight: true)),
                     ],
                   ),
                   Gap(6.h),
@@ -114,11 +125,23 @@ class _ConfirmDealScreenState extends ConsumerState<ConfirmDealScreen> {
             Text(context.tr('payment_method'), style: ZType.label),
             Gap(8.h),
             ZChoiceChips<String>(
-              options: _payments.keys.toList(),
+              options: paymentMethods.keys.toList(),
               selected: choices.payment,
-              labelOf: (k) => context.trValue(_payments[k]!.$1),
+              labelOf: (k) => paymentLabel(context, k),
               onSelected: form.setPayment,
             ),
+            if (!cash) ...[
+              Gap(14.h),
+              ZField(
+                key: const ValueKey('account'),
+                label: context.tr('payment_account'),
+                controller: _account,
+                hint: context.tr(choices.payment == 'bank_transfer' ? 'payment_account_hint_bank' : 'payment_account_hint_wallet'),
+                icon: ZIcons.money,
+                helper: context.tr('payment_account_help'),
+                validator: (v) => v == null || v.trim().isEmpty ? context.tr('payment_account_required') : null,
+              ),
+            ],
             Gap(18.h),
             ZField(
               label: context.tr('your_phone'),
@@ -127,6 +150,7 @@ class _ConfirmDealScreenState extends ConsumerState<ConfirmDealScreen> {
               icon: ZIcons.phone,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
+              helper: context.tr('phone_shared_help'),
               validator: (v) => v == null || v.trim().isEmpty ? context.tr('phone_required') : null,
             ),
             Gap(18.h),
@@ -163,9 +187,10 @@ class _ConfirmDealScreenState extends ConsumerState<ConfirmDealScreen> {
   }
 }
 
-/// Shown once the deal is sealed. "Done" leaves both this screen and the chat.
+/// Shown once the deal is sealed. Leads to the deal, where pickup and
+/// completion are tracked.
 class _Done extends StatelessWidget {
-  final DealConfirmation deal;
+  final Deal deal;
   const _Done({required this.deal});
 
   @override
@@ -181,10 +206,10 @@ class _Done extends StatelessWidget {
           Text(context.tr('deal_confirmed_title').replaceAll('🎉', '').trim(), textAlign: TextAlign.center, style: ZType.h1),
           Gap(6.h),
           Text(
-            context.tr('deal_confirmed_body', {
-              'crop': context.trValue(deal.cropType),
-              'price': rs(deal.agreedPricePkr),
-              'qty': qty(deal.agreedQuantityMaund),
+            context.tr('deal_confirmed_farmer_body', {
+              'price': rs(deal.agreedPrice),
+              'qty': qty(deal.agreedQuantity),
+              'total': rs(deal.total),
             }),
             textAlign: TextAlign.center,
             style: ZType.body.copyWith(color: ZaraiColors.matti),
@@ -193,13 +218,14 @@ class _Done extends StatelessWidget {
       ),
       bottomBar: ZBottomBar(
         children: [
+          ZButton.secondary(label: context.tr('done'), onPressed: () => Navigator.pop(context)),
           ZButton(
-            label: context.tr('done'),
-            onPressed: () {
-              final nav = Navigator.of(context);
-              nav.pop(); // this screen
-              if (nav.canPop()) nav.pop(); // the chat
-            },
+            label: context.tr('view_deal'),
+            icon: ZIcons.deal,
+            onPressed: () => Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => DealScreen(dealId: deal.id)),
+            ),
           ),
         ],
       ),

@@ -21,6 +21,7 @@ class HomePage extends ConsumerWidget {
 
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(myOrdersProvider);
+    ref.invalidate(myThreadsProvider);
     ref.invalidate(mandiRatesProvider);
     await ref.refresh(marketListingsProvider.future).then((_) {}, onError: (_) {});
   }
@@ -82,6 +83,8 @@ class _Stats extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orders = ref.watch(myOrdersProvider).valueOrNull;
+    // Open negotiations where I am the buyer (the API's my-orders has no bids).
+    final activeBids = ref.watch(myThreadsProvider).valueOrNull?.where((t) => t.isActive && !t.iAmSeller).length;
     final spent = orders == null
         ? null
         : [...orders.confirmedOrders, ...orders.completedOrders].fold<double>(0, (s, o) => s + o.totalPrice);
@@ -92,7 +95,7 @@ class _Stats extends ConsumerWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _ColoredStat(icon: ZIcons.bids, color: ZaraiColors.sky, value: n(orders?.activeBids.length), label: context.tr('active_bids'))),
+            Expanded(child: _ColoredStat(icon: ZIcons.bids, color: ZaraiColors.sky, value: n(activeBids), label: context.tr('active_bids'))),
             const VerticalDivider(width: 20),
             Expanded(
               child: _ColoredStat(

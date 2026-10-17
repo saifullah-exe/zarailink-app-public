@@ -44,7 +44,8 @@ class AccountController extends AutoDisposeAsyncNotifier<void> {
         await AuthRepository.instance.refreshToken();
       });
 
-  Future<void> logout() => StorageService.instance.clearAll();
+  /// Stops pushes for this user on this phone, then clears the session.
+  Future<void> logout() => AuthRepository.instance.logout();
 }
 
 final accountControllerProvider =

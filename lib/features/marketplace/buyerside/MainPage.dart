@@ -6,6 +6,7 @@ import 'package:zarailink_app/features/marketplace/buyerside/BidsPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/HomePage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MarketPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/ProfilePage.dart';
+import 'package:zarailink_app/features/marketplace/providers/marketplace_providers.dart';
 import 'package:zarailink_app/features/marketplace/screens/NegotiationInboxScreen.dart';
 import 'package:zarailink_app/shared/widgets/widgets.dart';
 
@@ -31,7 +32,11 @@ class MainPageBuyer extends ConsumerWidget {
       ),
       bottomNavigationBar: ZNavBar(
         current: tab,
-        onTap: (i) => ref.read(buyerTabProvider.notifier).state = i,
+        onTap: (i) {
+          // Tabs stay alive, so reload what the farmer may have changed meanwhile.
+          if (i != tab && i >= 2 && i <= 3) refreshMarketActivity(ref.invalidate);
+          ref.read(buyerTabProvider.notifier).state = i;
+        },
         items: [
           ZNavItem(ZIcons.home, context.tr('nav_home')),
           ZNavItem(ZIcons.market, context.tr('nav_market')),

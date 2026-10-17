@@ -7,8 +7,9 @@ import 'package:zarailink_app/features/disease_detection/providers/photo_guide_p
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/home/HomeScreen.dart';
 import 'package:zarailink_app/features/profile/screens/farmer_profile_screen.dart';
+import 'package:zarailink_app/features/reels/screens/reels_screen.dart';
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
-import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
+import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -20,8 +21,9 @@ import '../marketplace/screens/MarketPlacePage.dart';
 import '../marketplace/screens/InsightsScreen.dart';
 import 'voice_understanding.dart';
 
-/// Selected farmer tab: 0 home, 1 soil, 2 disease, 3 help, 4 profile.
-/// Profile is opened from the top bar, not the nav bar.
+/// Selected farmer tab: 0 home, 1 soil, 2 disease, 3 ZaraiReels, 4 profile.
+/// Profile is opened from the top bar, not the nav bar. Zarai Help is a
+/// page of its own (Home tile, profile, or a question to the mic).
 final farmerTabProvider = StateProvider<int>((_) => 0);
 
 class MainPage extends ConsumerWidget {
@@ -31,12 +33,12 @@ class MainPage extends ConsumerWidget {
     VoiceIntent.home: 0,
     VoiceIntent.soil: 1,
     VoiceIntent.disease: 2,
-    VoiceIntent.aiHelp: 3,
+    VoiceIntent.reels: 3,
     VoiceIntent.profile: 4,
   };
 
   // Titles for the top bar (Home draws its own header)
-  static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_ai_assistant', 'nav_profile'];
+  static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_reels', 'nav_profile'];
 
   void _onVoiceIntent(BuildContext context, WidgetRef ref, VoiceIntent intent, {String? crop}) {
     final tab = _tabFor[intent];
@@ -45,6 +47,7 @@ class MainPage extends ConsumerWidget {
       return;
     }
     final screen = switch (intent) {
+      VoiceIntent.aiHelp => const ZaraiHelpScreen(),
       // "my crops" = the farmer's listings (first tab of the marketplace)
       VoiceIntent.marketplace || VoiceIntent.crop => Marketplacepage(),
       _ => Insightscreen(spokenCrop: crop),
@@ -61,8 +64,7 @@ class MainPage extends ConsumerWidget {
     if (intent == null) {
       // not a screen name: a farming / app question goes to Zarai Madad
       if (heard.faq != null) {
-        ref.read(pendingQuestionProvider.notifier).state = text;
-        ref.read(farmerTabProvider.notifier).state = _tabFor[VoiceIntent.aiHelp]!;
+        Navigator.push(context, MaterialPageRoute(builder: (_) => ZaraiHelpScreen(question: text)));
         return;
       }
       showZSnack(context, '${context.tr('not_understood')}: $text');
@@ -88,10 +90,11 @@ class MainPage extends ConsumerWidget {
     ref.listen<int>(farmerTabProvider, (prev, next) {
       if (next == 2 && prev != 2) maybeOpenPhotoGuide(context, ref);
     });
-    // Nav bar slots: home, soil, [mic], disease, help -> tab index.
+    // Nav bar slots: home, soil, [mic], disease, reels -> tab index.
     return Scaffold(
       backgroundColor: ZaraiColors.chuna,
-      appBar: tab == 0
+      // Home draws its own header; reels play edge to edge under their own bar.
+      appBar: tab == 0 || tab == 3
           ? null
           : ZAppBar(
               title: context.tr(_titleKeys[tab]),
@@ -104,7 +107,7 @@ class MainPage extends ConsumerWidget {
           HomeScreen(onOpenTab: open),
           const SoilAnalysis(),
           const DiseaseScanScreen(showAppBar: false), // the top bar above is its app bar
-          const Askaiscreen(),
+          ReelsScreen(active: tab == 3),
           const FarmerProfileScreen(),
         ],
       ),
@@ -115,7 +118,7 @@ class MainPage extends ConsumerWidget {
           ZNavItem(ZIcons.home, context.tr('nav_home')),
           ZNavItem(ZIcons.soil, context.tr('nav_soil')),
           ZNavItem(ZIcons.disease, context.tr('nav_disease')),
-          ZNavItem(ZIcons.help, context.tr('nav_ai')),
+          ZNavItem(ZIcons.reels, context.tr('nav_reels')),
         ],
         center: VoiceMicButton(
           onTranscript: (t) => _onTranscript(context, ref, t),

@@ -1,48 +1,11 @@
-class ActiveBid {
-  final String id;
-  final String? buyerId;
-  final int roundNumber;
-  final double buyerOfferPrice;
-  final double? agentCounterPrice;
-  final String status; // pending | countered | accepted | rejected
-  final String? buyerMessage;
-  final String? agentMessage;
-  final String createdAt;
-
-  ActiveBid({
-    required this.id,
-    this.buyerId,
-    required this.roundNumber,
-    required this.buyerOfferPrice,
-    this.agentCounterPrice,
-    required this.status,
-    this.buyerMessage,
-    this.agentMessage,
-    required this.createdAt,
-  });
-
-  factory ActiveBid.fromJson(Map<String, dynamic> json) => ActiveBid(
-    id: json['id'] as String,
-    buyerId: json['buyer_id'] as String?,
-    roundNumber: json['round_number'] as int,
-    buyerOfferPrice: (json['buyer_offer_price'] as num).toDouble(),
-    agentCounterPrice: json['agent_counter_price'] != null
-        ? (json['agent_counter_price'] as num).toDouble()
-        : null,
-    status: json['status'] as String,
-    buyerMessage: json['buyer_message'] as String?,
-    agentMessage: json['agent_message'] as String?,
-    createdAt: json['created_at'] as String,
-  );
-}
-
+/// A buyer's deal as GET /market/my-orders returns it. [id] is the deal id.
 class ConfirmedOrder {
   final String id;
   final String listingId;
   final String cropType;
   final double agreedPrice;
   final double agreedQuantity;
-  final String status; // confirmed | completed
+  final String status; // a Deal status
   final String confirmedAt;
   final String farmerContact;
   final String farmerName;
@@ -78,29 +41,23 @@ class ConfirmedOrder {
 }
 
 class MyOrdersResponse {
-  final List<ActiveBid> activeBids;
+  /// Every in-progress deal (confirmed … completed_by_*).
   final List<ConfirmedOrder> confirmedOrders;
   final List<ConfirmedOrder> completedOrders;
+  final List<ConfirmedOrder> cancelledOrders;
 
   MyOrdersResponse({
-    required this.activeBids,
     required this.confirmedOrders,
     required this.completedOrders,
+    required this.cancelledOrders,
   });
 
-  factory MyOrdersResponse.fromJson(Map<String, dynamic> json) =>
-      MyOrdersResponse(
-        activeBids: (json['active_bids'] as List?)
-                ?.map((b) => ActiveBid.fromJson(b))
-                .toList() ??
-            [],
-        confirmedOrders: (json['confirmed_orders'] as List?)
-                ?.map((o) => ConfirmedOrder.fromJson(o))
-                .toList() ??
-            [],
-        completedOrders: (json['completed_orders'] as List?)
-                ?.map((o) => ConfirmedOrder.fromJson(o))
-                .toList() ??
-            [],
+  static List<ConfirmedOrder> _list(dynamic raw) =>
+      (raw as List?)?.map((o) => ConfirmedOrder.fromJson(o as Map<String, dynamic>)).toList() ?? [];
+
+  factory MyOrdersResponse.fromJson(Map<String, dynamic> json) => MyOrdersResponse(
+        confirmedOrders: _list(json['confirmed_orders']),
+        completedOrders: _list(json['completed_orders']),
+        cancelledOrders: _list(json['cancelled_orders']),
       );
 }
