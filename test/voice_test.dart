@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,10 +8,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zarailink_app/core/voice/intent_router.dart';
 import 'package:zarailink_app/core/voice/voice_confirm.dart';
 import 'package:zarailink_app/core/voice/voice_mic_button.dart';
+import 'package:zarailink_app/core/voice/voice_service.dart';
 import 'package:zarailink_app/core/voice/mandate_parser.dart';
 import 'package:zarailink_app/features/marketplace/screens/ListingDetails.dart';
 
 void main() {
+  test('without VOICE_API_URL the mic never invents a transcript', () async {
+    // the old mock always "heard" منڈی, so every command opened the marketplace
+    final voice = ProviderContainer().read(voiceServiceProvider);
+    expect(voice.transcribe(File('unused.wav')), throwsA(isA<VoiceNotConfigured>()));
+    expect(await voice.speak('سلام'), isNull);
+  });
+
   group('intent exactness', () {
     test('exact keyword is not questioned', () {
       final m = matchIntentDetailed('منڈی کھولو')!;

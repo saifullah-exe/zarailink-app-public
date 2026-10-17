@@ -134,6 +134,10 @@ const _strings = <String, Map<String, String>>{
   'not_understood': {'en': 'Could not understand', 'ur': 'سمجھ نہیں آیا'},
   'coming_soon': {'en': 'Coming soon', 'ur': 'جلد آ رہا ہے'},
   'voice_error': {'en': 'Voice error', 'ur': 'آواز میں مسئلہ'},
+  'voice_not_set': {
+    'en': 'Voice server is not set up (VOICE_API_URL)',
+    'ur': 'آواز کا سرور سیٹ نہیں ہے (VOICE_API_URL)'
+  },
   'tap_to_stop': {'en': 'Tap to stop', 'ur': 'روکنے کے لیے دبائیں'},
   'say_again': {'en': 'Sorry, I did not understand. Please say it again.', 'ur': 'معاف کیجیے، سمجھ نہیں آیا۔ دوبارہ بولیں۔'},
   'did_you_mean': {'en': 'Do you want to open {screen}?', 'ur': 'کیا آپ {screen} کھولنا چاہتے ہیں؟'},
