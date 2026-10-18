@@ -99,6 +99,7 @@ class ZIcons {
   static const IconData list = LucideIcons.listChecks;
   static const IconData notes = LucideIcons.notebookPen;
   static const IconData document = LucideIcons.fileText;
+  static const IconData download = LucideIcons.download;
   static const IconData clipboard = LucideIcons.clipboardList;
   static const IconData book = LucideIcons.bookOpen;
 

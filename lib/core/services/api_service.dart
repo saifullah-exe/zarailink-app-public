@@ -117,9 +117,16 @@ class ApiClient {
     }
   }
 
+  /// A plain-text body (CSV download); errors are parsed as usual.
+  String _parseText(http.Response response) {
+    if (response.statusCode >= 200 && response.statusCode < 300) return utf8.decode(response.bodyBytes);
+    return _parse(response) as String; // throws ApiException
+  }
+
   Future<dynamic> _executeWithRetry(
     Future<http.Response> Function(Map<String, String> headers) request, {
     bool auth = true,
+    dynamic Function(http.Response)? parse,
   }) async {
     final headers = await _headers(auth: auth);
     var response = await request(headers).timeout(_timeout);
@@ -137,7 +144,7 @@ class ApiClient {
         response = await request(retryHeaders).timeout(_timeout);
       }
     }
-    return _parse(response);
+    return (parse ?? _parse)(response);
   }
 
 
@@ -146,6 +153,14 @@ class ApiClient {
       (h) => http.get(Uri.parse('$_base$path'), headers: h),
       auth: auth,
     );
+  }
+
+  /// GET a body that is not JSON (e.g. a CSV report) as text.
+  Future<String> getText(String path) async {
+    return await _executeWithRetry(
+      (h) => http.get(Uri.parse('$_base$path'), headers: {...h, 'Accept': 'text/csv, text/plain, */*'}),
+      parse: _parseText,
+    ) as String;
   }
 
 

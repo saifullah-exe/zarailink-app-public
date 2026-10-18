@@ -92,8 +92,8 @@ class MandiBoardRow extends StatelessWidget {
                   style: ZType.h3.copyWith(fontSize: 19.sp, color: onBoard),
                 ),
                 Text(
-                  showRange
-                      ? context.tr('rate_count', {'n': '${rate.listings}', 'qty': rs(rate.availableMaund)})
+                  showRange && rate.availableMaund != null
+                      ? context.tr('rate_count', {'n': '${rate.listings}', 'qty': rs(rate.availableMaund!)})
                       : context.tr('board_count', {'n': '${rate.listings}'}),
                   style: ZType.caption.copyWith(color: faint),
                 ),
