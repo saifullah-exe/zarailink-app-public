@@ -10,9 +10,10 @@ import '../widgets/reel_viewer.dart';
 import 'my_reels_screen.dart';
 import 'reel_explore_screen.dart';
 import 'reel_grid_screen.dart';
+import 'upload_reel_screen.dart';
 
 /// ZaraiReels tab: short farming videos, "For you" and "Following", with
-/// explore, saved and (for contributors) uploads at the top.
+/// explore, saved and my uploads (anyone can upload) at the top.
 class ReelsScreen extends ConsumerStatefulWidget {
   /// The tab is showing; videos play only then.
   final bool active;
@@ -30,16 +31,49 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
 
   void _push(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
+  /// The + button: upload a new video, or see the ones already uploaded.
+  void _create() {
+    showZSheet<void>(
+      context,
+      builder: (ctx) => ZPage(
+        padding: EdgeInsets.only(bottom: 20.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ZMenuTile(
+              icon: ZIcons.upload,
+              title: context.tr('reels_upload'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _push(const UploadReelScreen());
+              },
+            ),
+            ZMenuTile(
+              icon: ZIcons.video,
+              title: context.tr('reels_my_videos'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _push(const MyReelsScreen());
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.active) _opened = true;
     if (!_opened) return const ColoredBox(color: Colors.black);
-    final canUpload = ref.watch(canUploadReelsProvider).valueOrNull ?? false;
     final top = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
+      // Expand: the IndexedStack passes loose constraints, and without this an
+      // error or empty message shrinks to a strip under the top bar.
       child: Stack(
+        fit: StackFit.expand,
         children: [
           ReelViewer(
             key: ValueKey(_feed),
@@ -82,8 +116,16 @@ class _ReelsScreenState extends ConsumerState<ReelsScreen> {
                       emptyText: context.tr('reels_saved_empty'),
                     )),
                   ),
-                  if (canUpload)
-                    _TopIcon(icon: ZIcons.upload, tooltip: context.tr('reels_my_videos'), onTap: () => _push(const MyReelsScreen())),
+                  Gap(4.w),
+                  IconButton.filled(
+                    tooltip: context.tr('reels_upload'),
+                    onPressed: _create,
+                    style: IconButton.styleFrom(
+                      backgroundColor: ZaraiColors.sarson,
+                      foregroundColor: ZaraiColors.sarsonInk,
+                    ),
+                    icon: Icon(ZIcons.add, size: 22.sp),
+                  ),
                 ],
               ),
             ),

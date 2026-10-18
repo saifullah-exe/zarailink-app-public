@@ -34,7 +34,7 @@ class Reel {
   final bool likedByMe, savedByMe;
 
   // Owner view only
-  final String? status; // pending_review | active | rejected
+  final String? status; // active | rejected (removed by an admin) | pending_review (legacy)
   final String? rejectionReason;
 
   const Reel({

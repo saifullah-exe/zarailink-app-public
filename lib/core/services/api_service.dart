@@ -22,8 +22,6 @@ class ApiClient {
   String get _base =>
       dotenv.maybeGet('API_BASE_URL') ?? 'http://localhost:8000';
 
-  bool _isRefreshing = false;
-
   /// A request that hangs ends with a clear "taking too long" instead of an
   /// endless spinner (TimeoutException, see core/errors/app_error.dart).
   static const _timeout = Duration(seconds: 25);
@@ -70,9 +68,14 @@ class ApiClient {
     throw ApiException(response.statusCode, message);
   }
 
-  Future<String?> _tryRefresh() async {
-    if (_isRefreshing) return null;
-    _isRefreshing = true;
+  /// Requests that hit 401 together (an expired token after the app sat
+  /// idle) all wait for this one refresh instead of failing.
+  Future<String?>? _refreshing;
+
+  Future<String?> _tryRefresh() =>
+      _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  Future<String?> _refresh() async {
     try {
       final refreshToken = await StorageService.instance.getRefreshToken();
       if (refreshToken == null || refreshToken.isEmpty) {
@@ -103,13 +106,14 @@ class ApiClient {
         }
       }
 
-      await StorageService.instance.clearAll();
+      // Only a refused refresh ends the session; a server hiccup does not.
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        await StorageService.instance.clearAll();
+      }
       return null;
     } catch (_) {
-      await StorageService.instance.clearAll();
+      // No internet or a timeout: keep the tokens, the next try may work.
       return null;
-    } finally {
-      _isRefreshing = false;
     }
   }
 
@@ -121,7 +125,12 @@ class ApiClient {
     var response = await request(headers).timeout(_timeout);
 
     if (response.statusCode == 401 && auth) {
-      final newToken = await _tryRefresh();
+      // Another request may have refreshed the token while this one was out.
+      final sent = headers['Authorization'];
+      final current = await StorageService.instance.getAccessToken();
+      final newToken = current != null && current.isNotEmpty && 'Bearer $current' != sent
+          ? current
+          : await _tryRefresh();
       if (newToken != null) {
         final retryHeaders =
             await _headers(auth: true, overrideToken: newToken);

@@ -126,7 +126,7 @@ class ReelsService {
     return (r['following'] as bool? ?? follow, (r['follower_count'] as num?)?.toInt() ?? 0);
   }
 
-  // ── Authoring (contributor) ───────────────────────────────────────────
+  // ── Authoring (any user) ──────────────────────────────────────────────
   static Future<UploadSignature> uploadSignature() async =>
       UploadSignature.fromJson(await _api.post('$_base/upload-signature', const {}) as Map<String, dynamic>);
 
@@ -147,7 +147,7 @@ class ReelsService {
     }
   }
 
-  /// Submits an uploaded video for review → pending_review.
+  /// Publishes an uploaded video → active (public at once, no review).
   static Future<Reel> create({
     required String publicId,
     required String title,
@@ -166,20 +166,28 @@ class ReelsService {
   static Future<CursorPage<Reel>> mine({String? status, String? cursor, int limit = 20}) async =>
       _reels(await _api.get(_q('$_base/mine', {'status': status, 'cursor': cursor, 'limit': limit})));
 
+  /// Changes the words and tags of my reel, live ones included (409 once an
+  /// admin removed it). The video itself cannot change.
+  static Future<Reel> update(
+    String id, {
+    required String title,
+    required String description,
+    required List<String> cropTags,
+    required List<String> topicTags,
+  }) async =>
+      Reel.fromJson(await _api.patch('$_base/$id', {
+        'title': title,
+        'description': description,
+        'crop_tags': cropTags,
+        'topic_tags': topicTags,
+      }) as Map<String, dynamic>);
+
   static Future<void> delete(String id) => _api.delete('$_base/$id');
 
   /// Owner stats: unique_viewers, total_plays, avg_watch_pct, completion_rate,
   /// like/save/share/comment counts.
   static Future<Map<String, dynamic>> analytics(String id) async =>
       await _api.get('$_base/$id/analytics') as Map<String, dynamic>;
-
-  /// The signed-in user's roles, fresh from the server (contributor is
-  /// granted by an admin after login, so stored roles can be stale).
-  static Future<List<String>> myRoles() async {
-    final me = await _api.get('/api/v1/users/me') as Map<String, dynamic>;
-    final data = (me['data'] as Map<String, dynamic>?) ?? me;
-    return ((data['roles'] as List?) ?? []).map((e) => e.toString()).toList();
-  }
 }
 
 /// Multipart request that reports how much of the body has been sent.

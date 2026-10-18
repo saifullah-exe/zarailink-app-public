@@ -11,26 +11,29 @@ import '../widgets/reel_common.dart';
 import 'reel_grid_screen.dart';
 import 'upload_reel_screen.dart';
 
-/// A contributor's own videos with their review state, and the way to add one.
+/// My own videos with their review state, and the way to add one.
 class MyReelsScreen extends ConsumerWidget {
   const MyReelsScreen({super.key});
 
   static (String, ZTone) statusOf(BuildContext context, String? status) => switch (status) {
-        'active' => (context.tr('reel_st_active'), ZTone.good),
+        // Reels are live at upload; pending_review only on older uploads.
+        'pending_review' => (context.tr('reel_st_pending'), ZTone.warn),
         'rejected' => (context.tr('reel_st_rejected'), ZTone.bad),
-        _ => (context.tr('reel_st_pending'), ZTone.warn),
+        _ => (context.tr('reel_st_active'), ZTone.good),
       };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ZScaffold(
       title: context.tr('reels_my_videos'),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UploadReelScreen())),
-        backgroundColor: ZaraiColors.nehar,
-        foregroundColor: Colors.white,
-        icon: Icon(ZIcons.upload, size: 20.sp),
-        label: Text(context.tr('reels_upload')),
+      bottomBar: ZBottomBar(
+        children: [
+          ZButton(
+            label: context.tr('reels_upload'),
+            icon: ZIcons.upload,
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UploadReelScreen())),
+          ),
+        ],
       ),
       body: Padding(
         padding: EdgeInsets.only(top: 8.h),
@@ -52,7 +55,7 @@ final _analyticsProvider =
     FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) => ReelsService.analytics(id));
 
 /// One of my reels: its state (and why it was rejected), its numbers,
-/// play and delete.
+/// play, edit (until an admin removes it) and delete.
 class _MyReelSheet extends ConsumerWidget {
   final Reel reel;
   final int index;
@@ -105,7 +108,7 @@ class _MyReelSheet extends ConsumerWidget {
               Gap(10.h),
               ZBanner(tone: ZTone.bad, message: context.tr('reel_rejected_why', {'reason': reel.rejectionReason!})),
             ],
-            if (reel.status == 'pending_review' || reel.status == null) ...[
+            if (reel.status == 'pending_review') ...[
               Gap(10.h),
               ZBanner(tone: ZTone.warn, icon: ZIcons.waiting, message: context.tr('reel_pending_note')),
             ],
@@ -132,6 +135,19 @@ class _MyReelSheet extends ConsumerWidget {
               ),
             ],
             Gap(16.h),
+            if (reel.status != 'rejected') ...[
+              ZButton.tonal(
+                label: context.tr('reel_edit'),
+                icon: ZIcons.edit,
+                height: 46,
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  nav.push(MaterialPageRoute(builder: (_) => UploadReelScreen(reel: reel)));
+                },
+              ),
+              Gap(10.h),
+            ],
             Row(
               children: [
                 Expanded(

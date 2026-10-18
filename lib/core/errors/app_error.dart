@@ -97,8 +97,6 @@ AppError? _fromText(String serverText) {
   if (s.contains('minimum order') || s.contains('min order')) return e('err_t_check', 'err_min_order');
   if (s.contains('already rated') || s.contains('already reviewed')) return e('err_t_changed', 'err_already_rated');
   if (s.contains('paused')) return e('err_t_not_allowed', 'err_uploads_paused');
-  if (s.contains('not a contributor')) return e('err_t_not_allowed', 'err_not_contributor');
-  if (s.contains('awaiting review')) return e('err_t_wait', 'err_too_many_pending');
   if (s.contains('already submitted')) return e('err_t_changed', 'err_already_submitted');
   if (s.contains('otp already sent')) return e('err_t_wait', 'err_otp_wait');
   if (s.contains('invalid otp') || s.contains('expired otp') || s.contains('wrong otp')) return e('err_t_check', 'err_otp_wrong');

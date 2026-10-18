@@ -6,17 +6,23 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/api_service.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../models/reel_models.dart';
 import '../providers/reels_providers.dart';
 import '../widgets/reel_common.dart';
 
-/// Contributor uploads a video: pick it, title and tags, then it goes
-/// straight to Cloudinary and is submitted for review (pending_review).
+/// Anyone uploads a video: pick it, title and tags, then it goes
+/// straight to Cloudinary and is published (live at once, no review).
 /// Limits from the API: mp4/mov, 5–180 s, at most 50 MB, one tag or more.
+///
+/// With [reel], edits that upload's title, description and tags instead;
+/// the video itself cannot be replaced.
 class UploadReelScreen extends ConsumerStatefulWidget {
-  const UploadReelScreen({super.key});
+  final Reel? reel;
+  const UploadReelScreen({super.key, this.reel});
 
   @override
   ConsumerState<UploadReelScreen> createState() => _UploadReelScreenState();
@@ -33,6 +39,21 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
   VideoPlayerController? _preview;
   String? _videoError; // a string key, translated when shown
   bool _checking = false;
+  bool _saving = false;
+
+  bool get _editing => widget.reel != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.reel;
+    if (r != null) {
+      _title.text = r.title;
+      _description.text = r.description ?? '';
+      _crops.addAll(r.cropTags);
+      _topics.addAll(r.topicTags);
+    }
+  }
 
   @override
   void dispose() {
@@ -112,7 +133,7 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
   }
 
   String? get _problem {
-    if (_video == null) return 'reel_err_no_video';
+    if (_video == null && !_editing) return 'reel_err_no_video';
     final t = _title.text.trim();
     if (t.length < 3 || t.length > 120) return 'reel_err_title';
     if (_crops.isEmpty && _topics.isEmpty) return 'reel_err_tags';
@@ -125,6 +146,7 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
       showZSnack(context, context.tr(problem), tone: ZTone.bad);
       return;
     }
+    if (_editing) return _save();
     _preview?.pause();
     await ref.read(reelUploadProvider.notifier).upload(
           video: _video!,
@@ -135,9 +157,33 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
         );
   }
 
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final err = await ref.read(reelFeedProvider(ReelFeedKey.mine).notifier).edit(
+          widget.reel!,
+          title: _title.text.trim(),
+          description: _description.text.trim(),
+          cropTags: _crops.toList(),
+          topicTags: _topics.toList(),
+        );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (err == null) {
+      showZSnack(context, context.tr('reel_updated'), tone: ZTone.good);
+      Navigator.pop(context);
+    } else if (err is ApiException && err.statusCode == 409) {
+      // An admin removed it meanwhile: it can no longer be edited.
+      ref.invalidate(reelFeedProvider(ReelFeedKey.mine));
+      showZErrorDialog(context, AppError(title: context.tr('err_t_changed'), message: context.tr('reel_err_removed')));
+    } else {
+      showZErrorDialog(context, err, onRetry: _save);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final upload = ref.watch(reelUploadProvider);
+    final busy = upload.busy || _saving;
     ref.listen(reelUploadProvider, (prev, next) {
       if (next.phase == UploadPhase.failed && prev?.phase != UploadPhase.failed && next.error != null) {
         showZErrorDialog(context, next.error!, onRetry: _submit);
@@ -147,27 +193,31 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
     if (upload.phase == UploadPhase.done) return const _Submitted();
 
     return PopScope(
-      canPop: !upload.busy,
+      canPop: !busy,
       child: ZScaffold(
-        title: context.tr('reels_upload'),
+        title: context.tr(_editing ? 'reel_edit_title' : 'reels_upload'),
         body: ZScrollBody(
           children: [
-            _VideoPicker(
-              preview: _preview,
-              picked: _video != null,
-              checking: _checking,
-              error: _videoError == null ? null : context.tr(_videoError!, {'min': '$_minSec', 'max': '$_maxSec'}),
-              onPick: upload.busy ? null : _choose,
-            ),
-            Gap(6.h),
-            Text(context.tr('reel_limits', {'min': '$_minSec', 'max': '$_maxSec'}), style: ZType.caption),
+            if (_editing)
+              ZBanner(tone: ZTone.info, icon: ZIcons.video, message: context.tr('reel_edit_note'))
+            else ...[
+              _VideoPicker(
+                preview: _preview,
+                picked: _video != null,
+                checking: _checking,
+                error: _videoError == null ? null : context.tr(_videoError!, {'min': '$_minSec', 'max': '$_maxSec'}),
+                onPick: upload.busy ? null : _choose,
+              ),
+              Gap(6.h),
+              Text(context.tr('reel_limits', {'min': '$_minSec', 'max': '$_maxSec'}), style: ZType.caption),
+            ],
             Gap(18.h),
             ZField(
               label: context.tr('reel_title'),
               controller: _title,
               hint: context.tr('reel_title_hint'),
               maxLength: 120,
-              enabled: !upload.busy,
+              enabled: !busy,
             ),
             Gap(10.h),
             ZField(
@@ -176,7 +226,7 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
               hint: context.tr('reel_description_hint'),
               maxLines: 4,
               maxLength: 1000,
-              enabled: !upload.busy,
+              enabled: !busy,
             ),
             Gap(14.h),
             ZAsyncView<ReelTags>(
@@ -230,9 +280,9 @@ class _UploadReelScreenState extends ConsumerState<UploadReelScreen> {
               : null,
           children: [
             ZButton(
-              label: context.tr('reel_submit'),
-              icon: ZIcons.upload,
-              loading: upload.busy,
+              label: context.tr(_editing ? 'reel_save_changes' : 'reel_submit'),
+              icon: _editing ? ZIcons.ok : ZIcons.upload,
+              loading: busy,
               onPressed: _submit,
             ),
           ],
