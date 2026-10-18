@@ -143,8 +143,16 @@ class _ReelViewerState extends ConsumerState<ReelViewer> with WidgetsBindingObse
     super.didUpdateWidget(old);
     if (old.active != widget.active) {
       if (!widget.active) _report(_current);
+      if (widget.active) _retryIfFailed();
       _sync();
     }
+  }
+
+  /// Back on a feed that failed (often no internet after the phone slept):
+  /// try again instead of leaving the error up.
+  void _retryIfFailed() {
+    final async = ref.read(reelFeedProvider(widget.feed));
+    if (async.hasError && !async.isLoading) ref.invalidate(reelFeedProvider(widget.feed));
   }
 
   @override
@@ -162,6 +170,7 @@ class _ReelViewerState extends ConsumerState<ReelViewer> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _backgrounded = state != AppLifecycleState.resumed;
+    if (!_backgrounded && widget.active) _retryIfFailed();
     _sync();
   }
 
@@ -284,13 +293,17 @@ class _ReelViewerState extends ConsumerState<ReelViewer> with WidgetsBindingObse
     return ColoredBox(
       color: Colors.black,
       child: async.when(
-        skipLoadingOnRefresh: true,
+        // Keep the reels on screen during pull-to-refresh, but show the
+        // spinner when retrying after an error so Retry visibly does something.
+        skipLoadingOnRefresh: !async.hasError,
         loading: () => const Center(child: ZDots(color: Colors.white, size: 9)),
-        error: (e, _) => _Message(
-          icon: ZIcons.offline,
-          text: context.tr('load_failed'),
-          action: context.tr('retry'),
-          onAction: () => ref.invalidate(reelFeedProvider(widget.feed)),
+        error: (e, _) => Center(
+          child: _Message(
+            icon: ZIcons.offline,
+            text: context.tr('load_failed'),
+            action: context.tr('retry'),
+            onAction: () => ref.invalidate(reelFeedProvider(widget.feed)),
+          ),
         ),
         data: (s) {
           if (s.items.isEmpty) {

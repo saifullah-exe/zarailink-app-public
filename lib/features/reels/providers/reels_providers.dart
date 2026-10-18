@@ -166,6 +166,29 @@ class ReelFeedNotifier extends AutoDisposeFamilyAsyncNotifier<ReelFeedState, Ree
     }
   }
 
+  /// Saves new words and tags for my reel (live or legacy pending; not removed).
+  Future<Object?> edit(
+    Reel reel, {
+    required String title,
+    required String description,
+    required List<String> cropTags,
+    required List<String> topicTags,
+  }) async {
+    try {
+      final updated = await ReelsService.update(
+        reel.id,
+        title: title,
+        description: description,
+        cropTags: cropTags,
+        topicTags: topicTags,
+      );
+      patch(reel.id, (_) => updated);
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
   Future<Object?> delete(Reel reel) async {
     try {
       await ReelsService.delete(reel.id);
@@ -182,16 +205,6 @@ final reelFeedProvider =
 
 /// Tag values for uploads and filters (GET /reels/tags).
 final reelTagsProvider = FutureProvider<ReelTags>((ref) => ReelsService.tags());
-
-/// Can this user upload reels? (contributor or admin, read fresh from the server)
-final canUploadReelsProvider = FutureProvider.autoDispose<bool>((ref) async {
-  try {
-    final roles = await ReelsService.myRoles();
-    return roles.contains('contributor') || roles.contains('admin');
-  } catch (_) {
-    return false;
-  }
-});
 
 // ── Comments ────────────────────────────────────────────────────────────
 
@@ -301,7 +314,7 @@ class ContributorNotifier extends AutoDisposeFamilyAsyncNotifier<ContributorProf
 final contributorProvider =
     AsyncNotifierProvider.autoDispose.family<ContributorNotifier, ContributorProfile, String>(ContributorNotifier.new);
 
-// ── Uploading (contributor) ─────────────────────────────────────────────
+// ── Uploading (any user) ────────────────────────────────────────────────
 
 enum UploadPhase { idle, preparing, uploading, submitting, done, failed }
 
