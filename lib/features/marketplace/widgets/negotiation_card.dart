@@ -145,6 +145,7 @@ class _NegotiationCardState extends ConsumerState<NegotiationCard> {
                 width: 48.w,
                 height: 48.w,
                 placeholderIcon: cropInfo(d.cropType).icon,
+                placeholderEmoji: cropInfo(d.cropType).emoji,
                 placeholderColor: cropInfo(d.cropType).color,
               ),
               Gap(12.w),

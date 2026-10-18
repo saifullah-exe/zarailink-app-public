@@ -93,6 +93,8 @@ class MainPage extends ConsumerWidget {
         ref.read(diseaseScanProvider.notifier).warmUp();
         maybeOpenPhotoGuide(context, ref);
       }
+      // The tab stays alive in the IndexedStack, so drop the old photo on leaving.
+      if (prev == 2 && next != 2) ref.read(diseaseScanProvider.notifier).clearPhoto();
     });
     // Nav bar slots: home, soil, [mic], disease, reels -> tab index.
     return Scaffold(

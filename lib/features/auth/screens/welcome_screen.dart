@@ -72,9 +72,11 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               children: [
                 // Farmer photo
                 Image.asset(
-                  'assets/images/farmer_hero.jpg',
+                  'assets/images/welcome_hero.jpg',
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
+                  // decode at screen size, not full resolution
+                  cacheWidth: (1.sw * MediaQuery.devicePixelRatioOf(context)).round(),
                   errorBuilder: (_, __, ___) => Container(
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(

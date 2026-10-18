@@ -82,6 +82,7 @@ class _DealBody extends ConsumerWidget {
                     width: 52.w,
                     height: 52.w,
                     placeholderIcon: cropInfo(crop).icon,
+                    placeholderEmoji: cropInfo(crop).emoji,
                     placeholderColor: cropInfo(crop).color,
                   ),
                   Gap(12.w),

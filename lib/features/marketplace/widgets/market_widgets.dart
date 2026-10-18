@@ -129,6 +129,7 @@ class ListingRow extends StatelessWidget {
               width: 64.w,
               height: 64.w,
               placeholderIcon: cropInfo(crop).icon,
+              placeholderEmoji: cropInfo(crop).emoji,
               placeholderColor: cropInfo(crop).color,
             ),
             Gap(12.w),

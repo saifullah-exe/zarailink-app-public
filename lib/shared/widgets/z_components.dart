@@ -662,6 +662,7 @@ class ZNetImage extends StatelessWidget {
   final BoxFit fit;
   final double radius;
   final IconData placeholderIcon;
+  final String? placeholderEmoji;
   final Color placeholderColor;
   const ZNetImage({
     super.key,
@@ -671,6 +672,7 @@ class ZNetImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.radius = ZaraiRadius.small,
     this.placeholderIcon = ZIcons.crop,
+    this.placeholderEmoji,
     this.placeholderColor = ZaraiColors.leaf,
   });
 
@@ -681,7 +683,17 @@ class ZNetImage extends StatelessWidget {
       height: height,
       color: Color.lerp(placeholderColor, Colors.white, 0.84),
       alignment: Alignment.center,
-      child: Icon(placeholderIcon, color: placeholderColor, size: 26.sp),
+      child: placeholderEmoji != null
+          ? Text(
+              placeholderEmoji!,
+              textAlign: TextAlign.center,
+              textHeightBehavior: const TextHeightBehavior(
+                applyHeightToFirstAscent: false,
+                applyHeightToLastDescent: false,
+              ),
+              style: TextStyle(fontSize: 22.sp, height: 1.0),
+            )
+          : Icon(placeholderIcon, color: placeholderColor, size: 26.sp),
     );
     final u = url;
     return ClipRRect(

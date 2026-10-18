@@ -253,8 +253,9 @@ class _CropTile extends StatelessWidget {
                 Container(
                   width: 42.w,
                   height: 42.w,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(color: selected ? crop.color : tint, shape: BoxShape.circle),
-                  child: Icon(crop.icon, size: 22.sp, color: selected ? Colors.white : crop.color),
+                  child: crop.glyph(22.sp, color: selected ? Colors.white : crop.color),
                 ),
                 Gap(6.h),
                 Text(
