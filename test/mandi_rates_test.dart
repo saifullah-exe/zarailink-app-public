@@ -1,11 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zarailink_app/features/marketplace/mandi_rates.dart';
 import 'package:zarailink_app/features/marketplace/models/negotiation_models.dart';
-import 'package:zarailink_app/features/marketplace/screens/InsightsScreen.dart';
 
 MarketListing listing(String crop, double price, double qty) => MarketListing(
       id: '$crop$price', cropType: crop, category: 'grains', quantityMaund: qty,
@@ -37,28 +32,10 @@ void main() {
     expect(rateFor(rates, 'cotton'), isNull);
   });
 
-  testWidgets('rates screen shows crops in Urdu', (tester) async {
-    tester.view.physicalSize = const Size(1179, 2556);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [mandiRatesProvider.overrideWith((ref) async => computeRates(listings))],
-      child: ScreenUtilInit(
-        designSize: const Size(393, 873),
-        builder: (_, child) => MaterialApp(
-          locale: const Locale('ur'),
-          supportedLocales: const [Locale('ur'), Locale('en')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: child,
-        ),
-        child: const Insightscreen(),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('گندم'), findsWidgets); // in the range chart and on the rate board
-    // The rate board shows the average as a figure with its unit beneath.
-    expect(find.text('4,200'), findsOneWidget);
-    expect(find.text('روپے فی من'), findsWidgets);
-    expect(tester.takeException(), isNull);
+  test('a listings/summary row becomes a rate', () {
+    final r = CropRate.fromSummary({'crop_type': 'Wheat', 'active_listings': 3, 'avg_price': 4200.5, 'min_price': 4000, 'max_price': '4400'})!;
+    expect([r.crop, r.avg, r.min, r.max, r.listings, r.availableMaund], ['Wheat', 4200.5, 4000, 4400, 3, null]);
+    expect(CropRate.fromSummary({'crop_type': 'Rice', 'active_listings': 1, 'avg_price': 0}), isNull);
+    expect(CropRate.fromSummary({'crop_type': '', 'avg_price': 10}), isNull);
   });
 }

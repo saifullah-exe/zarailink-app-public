@@ -1,15 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../market_insights/services/insights_service.dart';
+import 'models/json_num.dart';
 import 'models/negotiation_models.dart';
-import 'services/listing_services.dart';
 
 /// Asking-price summary for one crop across active ZaraiLink listings
-/// (SDS Module 6 FE-1, first step: from our own listings, not official mandi data).
+/// (SDS Module 6 FR6.5; official AMIS mandi prices are in market_insights/).
 class CropRate {
   final String crop; // as listed, e.g. 'Wheat'
-  final double avg, min, max, availableMaund;
+  final double avg, min, max;
+  final double? availableMaund; // not in the API summary
   final int listings;
   const CropRate(this.crop, this.avg, this.min, this.max, this.availableMaund, this.listings);
+
+  /// A row of `GET /market-insights/listings/summary`.
+  static CropRate? fromSummary(Map<String, dynamic> j) {
+    final crop = (j['crop_type'] ?? '').toString().trim();
+    final avg = numOrNull(j['avg_price']);
+    if (crop.isEmpty || avg == null || avg <= 0) return null;
+    return CropRate(crop, avg, numOr(j['min_price'], avg), numOr(j['max_price'], avg), null, numOr(j['active_listings']).round());
+  }
 }
 
 /// Groups listings by crop (case-insensitive), most-listed crops first.
@@ -42,7 +52,9 @@ CropRate? rateFor(List<CropRate> rates, String crop) {
   return null;
 }
 
-// ponytail: first 100 active listings (API max per page); page through when listings outgrow it
-final mandiRatesProvider = FutureProvider.autoDispose<List<CropRate>>(
-  (ref) async => computeRates((await ListingService.browseListings(limit: 100)).items),
-);
+/// Every active listing, summed by the backend. Any role can read it
+/// (`/market/listings` is buyer-only, so farmer-only accounts got a 403).
+final mandiRatesProvider = FutureProvider.autoDispose<List<CropRate>>((ref) async {
+  final rates = [for (final r in await InsightsService.listingSummary()) ?CropRate.fromSummary(r)];
+  return rates..sort((a, b) => b.listings.compareTo(a.listings));
+});

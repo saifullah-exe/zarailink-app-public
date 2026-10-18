@@ -9,7 +9,7 @@ import '../disease_detection/context/weather_cache.dart';
 import '../profile/providers/account_provider.dart';
 import '../marketplace/mandi_rates.dart';
 import '../marketplace/providers/marketplace_providers.dart';
-import '../marketplace/screens/InsightsScreen.dart';
+import '../market_insights/screens/market_insights_screen.dart';
 import '../marketplace/screens/MarketPlacePage.dart';
 import '../marketplace/screens/ProductDetails.dart';
 import '../marketplace/widgets/mandi_board.dart';
@@ -56,7 +56,7 @@ class HomeScreen extends ConsumerWidget {
       ),
     ];
     final marketAndListings = [
-      _MandiBoard(onAll: () => push(const Insightscreen())),
+      _MandiBoard(onAll: () => push(const MarketInsightsScreen())),
       Gap(28.h),
       ZSectionHeader(
         title: context.tr('my_crops'),

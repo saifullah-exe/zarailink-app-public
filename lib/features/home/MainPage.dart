@@ -19,7 +19,7 @@ import '../../../core/voice/voice_confirm.dart';
 import '../../../core/voice/voice_mic_button.dart';
 import '../../../core/voice/voice_service.dart';
 import '../marketplace/screens/MarketPlacePage.dart';
-import '../marketplace/screens/InsightsScreen.dart';
+import '../market_insights/screens/market_insights_screen.dart';
 import 'voice_understanding.dart';
 
 /// Selected farmer tab: 0 home, 1 soil, 2 disease, 3 ZaraiReels, 4 profile.
@@ -51,7 +51,7 @@ class MainPage extends ConsumerWidget {
       VoiceIntent.aiHelp => const ZaraiHelpScreen(),
       // "my crops" = the farmer's listings (first tab of the marketplace)
       VoiceIntent.marketplace || VoiceIntent.crop => Marketplacepage(),
-      _ => Insightscreen(spokenCrop: crop),
+      _ => MarketInsightsScreen(spokenCrop: crop),
     };
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }

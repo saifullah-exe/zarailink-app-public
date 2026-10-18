@@ -10,7 +10,8 @@ import '../mandi_rates.dart';
 import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
 import '../screens/BuyDetails.dart';
-import '../screens/InsightsScreen.dart';
+import '../../market_insights/screens/market_insights_screen.dart';
+import '../../market_insights/widgets/insight_common.dart' show InsightsSide;
 import '../widgets/mandi_board.dart';
 import '../widgets/market_widgets.dart';
 
@@ -60,7 +61,7 @@ class HomePage extends ConsumerWidget {
           Gap(16.h),
           const _Stats(),
           Gap(24.h),
-          _Rates(onAll: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Insightscreen()))),
+          _Rates(onAll: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MarketInsightsScreen(side: InsightsSide.buyer)))),
           Gap(24.h),
           ZSectionHeader(title: context.tr('recommended')),
           const _Recommended(),
@@ -148,18 +149,24 @@ class _Rates extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final rates = ref.watch(mandiRatesProvider);
     final list = rates.valueOrNull ?? const <CropRate>[];
-    if (rates.hasError || (rates.hasValue && list.isEmpty)) return const SizedBox.shrink();
+    // Shown even with no listings: its link is the buyer's way into Market Insights.
+    Widget message(String text) => Padding(
+          padding: EdgeInsets.fromLTRB(18.w, 10.h, 18.w, 4.h),
+          child: Text(text, style: ZType.bodySm.copyWith(color: MandiBoard.onBoard.withValues(alpha: 0.85))),
+        );
     return MandiBoard(
       title: context.tr('screen_insights'),
       subtitle: context.tr('board_sub'),
       rates: list,
       limit: 3,
-      body: rates.isLoading && list.isEmpty
-          ? Padding(
-              padding: EdgeInsets.symmetric(vertical: 24.h),
-              child: const Center(child: ZDots(color: ZaraiColors.sarson, size: 8)),
-            )
-          : null,
+      body: list.isNotEmpty
+          ? null
+          : rates.isLoading
+              ? Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24.h),
+                  child: const Center(child: ZDots(color: ZaraiColors.sarson, size: 8)),
+                )
+              : message(context.tr(rates.hasError ? 'board_failed' : 'board_empty')),
       footer: InkWell(
         onTap: onAll,
         child: Padding(
