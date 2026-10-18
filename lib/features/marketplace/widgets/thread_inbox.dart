@@ -163,6 +163,7 @@ class ThreadRow extends StatelessWidget {
               width: 56.w,
               height: 56.w,
               placeholderIcon: cropInfo(thread.cropType).icon,
+              placeholderEmoji: cropInfo(thread.cropType).emoji,
               placeholderColor: cropInfo(thread.cropType).color,
             ),
             Gap(12.w),

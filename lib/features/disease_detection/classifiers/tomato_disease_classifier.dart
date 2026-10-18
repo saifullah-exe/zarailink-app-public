@@ -16,6 +16,15 @@ const String kModelAsset = 'assets/models/tomato_model_quant.tflite';
 const String kLabelsAsset = 'assets/models/tomato_labels.txt';
 const String kConfigAsset = 'assets/models/tomato_config.json';
 
+/// Shown when the top probability is below unsure_threshold.
+/// Must start with "Not sure" (the scan screen checks for that).
+const String kTomatoNotSureLabel = 'Not sure - confirm with an expert';
+
+/// Shown instead of plain "Healthy". Must contain "Healthy" (the scan screen
+/// checks for it to pick the green badge).
+const String kTomatoHealthyLabel =
+    'Healthy (with caution) - no tomato disease found by this scanner';
+
 /// Runs in a background isolate. args = [imagePath, inputSize]
 Float32List _preprocess(List<Object> args) {
   final path = args[0] as String;
@@ -141,6 +150,33 @@ class TomatoDiseaseClassifier {
       scores.length,
           (i) => MapEntry(_formatLabel(_labels[i]), scores[i]),
     )..sort((a, b) => b.value.compareTo(a.value));
+
+    // Below the threshold: say "Not sure" and list all top guesses.
+    if (ranked.first.value < _unsureThreshold) {
+      return DiseasePrediction(
+        label: kTomatoNotSureLabel,
+        confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
+        isUnsure: true,
+        topPredictions: [
+          MapEntry(kTomatoNotSureLabel, ranked.first.value),
+          ...ranked.take(3),
+        ],
+      );
+    }
+
+    // Healthy only means "none of the diseases this model knows": say so.
+    if (ranked.first.key == 'Healthy') {
+      return DiseasePrediction(
+        label: kTomatoHealthyLabel,
+        confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
+        topPredictions: [
+          MapEntry(kTomatoHealthyLabel, ranked.first.value),
+          ...ranked.skip(1).take(2),
+        ],
+      );
+    }
 
     return DiseasePrediction(
       label: ranked.first.key,

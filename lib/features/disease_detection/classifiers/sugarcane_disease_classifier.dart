@@ -16,6 +16,15 @@ const String kSugarcaneModelAsset = 'assets/models/sugarcane_model_quant.tflite'
 const String kSugarcaneLabelsAsset = 'assets/models/sugarcane_labels.txt';
 const String kSugarcaneConfigAsset = 'assets/models/sugarcane_config.json';
 
+/// Shown when the top probability is below unsure_threshold.
+/// Must start with "Not sure" (the scan screen checks for that).
+const String kSugarcaneNotSureLabel = 'Not sure - confirm with an expert';
+
+/// Shown instead of plain "Healthy". Must contain "Healthy" (the scan screen
+/// checks for it to pick the green badge).
+const String kSugarcaneHealthyLabel =
+    'Healthy (with caution) - no sugarcane disease found by this scanner';
+
 /// Runs in a background isolate. args = [imagePath, inputSize]
 Float32List _sugarcanePreprocess(List<Object> args) {
   final path = args[0] as String;
@@ -125,6 +134,33 @@ class SugarcaneDiseaseClassifier {
       scores.length,
           (i) => MapEntry(_formatLabel(_labels[i]), scores[i]),
     )..sort((a, b) => b.value.compareTo(a.value));
+
+    // Below the threshold: say "Not sure" and list all top guesses.
+    if (ranked.first.value < _unsureThreshold) {
+      return DiseasePrediction(
+        label: kSugarcaneNotSureLabel,
+        confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
+        isUnsure: true,
+        topPredictions: [
+          MapEntry(kSugarcaneNotSureLabel, ranked.first.value),
+          ...ranked.take(3),
+        ],
+      );
+    }
+
+    // Healthy only means "none of the diseases this model knows": say so.
+    if (ranked.first.key == 'Healthy') {
+      return DiseasePrediction(
+        label: kSugarcaneHealthyLabel,
+        confidence: ranked.first.value,
+        rawTop: rawTop3(_labels, scores),
+        topPredictions: [
+          MapEntry(kSugarcaneHealthyLabel, ranked.first.value),
+          ...ranked.skip(1).take(2),
+        ],
+      );
+    }
 
     return DiseasePrediction(
       label: ranked.first.key,

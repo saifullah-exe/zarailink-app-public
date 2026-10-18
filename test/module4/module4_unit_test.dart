@@ -12,10 +12,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/apple_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/banana_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/chilli_disease_classifier.dart';
+import 'package:zarailink_app/features/disease_detection/classifiers/cotton_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/maize_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/mango_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/potato_disease_classifier.dart';
+import 'package:zarailink_app/features/disease_detection/classifiers/sugarcane_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/tomato_combined_classifier.dart';
+import 'package:zarailink_app/features/disease_detection/classifiers/tomato_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/wheat_combined_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/classifiers/wheat_disease_classifier.dart';
 import 'package:zarailink_app/features/disease_detection/context/context_texts.dart';
@@ -266,9 +269,11 @@ void main() {
   group('UT-10 result wording contract (the scan screen picks the badge from the label text)', () {
     final notSure = [
       kAppleNotSureLabel, kBananaNotSureLabel, kChilliNotSureLabel, kMaizeNotSureLabel,
-      kMangoNotSureLabel, kPotatoNotSureLabel, kNotSureLabel, // kNotSureLabel = tomato
+      kMangoNotSureLabel, kPotatoNotSureLabel, kNotSureLabel, // kNotSureLabel = tomato combined
+      kCottonNotSureLabel, kSugarcaneNotSureLabel, kTomatoNotSureLabel,
     ];
-    final healthy = [kAppleHealthyLabel, kBananaHealthyLabel, kChilliHealthyLabel, kMangoHealthyLabel, kPotatoHealthyLabel];
+    final healthy = [kAppleHealthyLabel, kBananaHealthyLabel, kChilliHealthyLabel, kMangoHealthyLabel, kPotatoHealthyLabel,
+      kCottonHealthyLabel, kSugarcaneHealthyLabel, kTomatoHealthyLabel, kWheatHealthyLabel];
     final possible = [...kChilliPossible.values, ...kPotatoPossible.values];
     test('UT-10.1 every "Not sure" label starts with "Not sure" and does not say healthy', () {
       for (final l in notSure) {
@@ -396,6 +401,38 @@ void main() {
       final c = svc.fromFeatures(rules, 'potato', p, f);
       expect(identical(c.prediction, p), isTrue);
       expect(svc.requestBody(c, rules)['display_label'], 'Late Blight');
+    });
+  });
+
+  group('BR-5 two-model crops (WheatCombinedClassifier / TomatoCombinedClassifier.combine)', () {
+    test('BR-5.1 wheat: our model says Tan spot >= 0.60 -> Tan spot', () {
+      for (final c in [0.60, 0.85]) {
+        final r = WheatCombinedClassifier.combine(pred('Septoria'), pred('Tan spot', conf: c));
+        expect(r.label, 'Tan spot');
+        expect(r.confidence, c);
+      }
+    });
+    test('BR-5.2 wheat: Tan spot < 0.60 (or another class) -> main model answer', () {
+      final main = pred('Yellow Rust', conf: 0.8);
+      expect(WheatCombinedClassifier.combine(main, pred('Tan spot', conf: 0.59)).label, 'Yellow Rust');
+      expect(WheatCombinedClassifier.combine(main, pred('Septoria', conf: 0.95)).label, 'Yellow Rust');
+      expect(WheatCombinedClassifier.combine(pred('Healthy'), pred('Tan spot', conf: 0.40)).label, kWheatHealthyLabel);
+    });
+    test('BR-5.3 tomato: second model says Mosaic >= 0.70 -> Tomato mosaic virus', () {
+      for (final c in [0.70, 0.90]) {
+        final r = TomatoCombinedClassifier.combine(pred('Septoria_leaf_spot'), pred('Tomato_mosaic_virus', conf: c));
+        expect(r.label, 'Tomato mosaic virus');
+        expect(r.isUnsure, isFalse);
+      }
+      expect(TomatoCombinedClassifier.combine(pred('Early_blight'), pred('Tomato_mosaic_virus', conf: 0.69)).label,
+          'Early_blight');
+    });
+    test('BR-5.4 tomato: unreliable class on top -> "Not sure"', () {
+      for (final k in ['Bacterial_spot', 'Septoria_leaf_spot', 'Spider_mites', 'Target_Spot']) {
+        final r = TomatoCombinedClassifier.combine(pred(k), pred('Early_blight'));
+        expect(r.label, kNotSureLabel, reason: k);
+        expect(r.isUnsure, isTrue);
+      }
     });
   });
 

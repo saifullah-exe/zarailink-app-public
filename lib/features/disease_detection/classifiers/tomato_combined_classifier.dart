@@ -25,9 +25,11 @@ class TomatoCombinedClassifier {
   Future<DiseasePrediction> classify(File imageFile) async {
     final results =
         await Future.wait([_ours.classify(imageFile), _mosaic.classify(imageFile)]);
-    final ours = results[0];
-    final other = results[1];
+    return combine(results[0], results[1]);
+  }
 
+  /// The two-model rule, kept free of TFLite so it can be unit tested.
+  static DiseasePrediction combine(DiseasePrediction ours, DiseasePrediction other) {
     if (other.label.toLowerCase().contains('mosaic') &&
         other.confidence >= kMosaicMinConf) {
       return DiseasePrediction(

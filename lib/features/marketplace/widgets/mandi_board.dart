@@ -76,8 +76,9 @@ class MandiBoardRow extends StatelessWidget {
           Container(
             width: 38.w,
             height: 38.w,
+            alignment: Alignment.center,
             decoration: BoxDecoration(color: cropInfo(rate.crop).color, shape: BoxShape.circle),
-            child: Icon(cropInfo(rate.crop).icon, color: Colors.white, size: 20.sp),
+            child: cropInfo(rate.crop).glyph(20.sp, color: Colors.white),
           ),
           Gap(12.w),
           Expanded(

@@ -65,7 +65,7 @@ class _Row extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(info.icon, size: 16.sp, color: info.color),
+                  info.glyph(16.sp),
                   Gap(6.w),
                   Expanded(
                     child: Directionality(
