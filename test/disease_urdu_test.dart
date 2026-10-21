@@ -49,7 +49,7 @@ void main() {
 
   test('fixed wordings: not sure, healthy, possible', () {
     expect(diseaseLabel('Not sure - confirm with an expert', null, 'ur'),
-        'یقین نہیں - کسی ماہر سے تصدیق کریں');
+        'بیماری واضح نہیں ہوئی - کسی ماہر سے تصدیق کریں');
     expect(diseaseLabel('Healthy - no disease found (check the leaf yourself)', null, 'ur'),
         startsWith('صحت مند'));
     expect(

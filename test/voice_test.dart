@@ -123,7 +123,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('بول کر بھریں'), findsOneWidget);
+    expect(find.text('بول کر فارم بھریں'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -11,8 +11,10 @@ import '../../../core/voice/mandate_parser.dart';
 import '../../../core/voice/voice_mic_button.dart';
 import '../../../core/voice/voice_service.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../core/constants/crop_regions.dart';
 import '../../../core/constants/crops.dart';
 import '../providers/listing_form_provider.dart';
+import '../widgets/market_price_hint.dart';
 import '../widgets/market_widgets.dart' show categoryLabel;
 
 class Listingdetails extends ConsumerStatefulWidget {
@@ -26,11 +28,10 @@ class ListingState extends ConsumerState<Listingdetails> {
   final _quantity = TextEditingController();
   final _price = TextEditingController();
   final _reservation = TextEditingController();
-  final _city = TextEditingController();
 
   @override
   void dispose() {
-    for (final c in [_quantity, _price, _reservation, _city]) {
+    for (final c in [_quantity, _price, _reservation]) {
       c.dispose();
     }
     super.dispose();
@@ -41,7 +42,6 @@ class ListingState extends ConsumerState<Listingdetails> {
         quantity: _quantity.text,
         price: _price.text,
         reservation: _reservation.text,
-        city: _city.text,
       );
 
   Future<void> _send({required bool publish}) async {
@@ -86,8 +86,31 @@ class ListingState extends ConsumerState<Listingdetails> {
     unawaited(speakAloud(voice, '$summary ${context.tr('check_and_post')}'));
   }
 
+  /// The crop isn't grown in the chosen district: say where it is grown and
+  /// let the farmer pick one of those, or clear the district to choose again.
+  Future<void> _wrongRegion(ListingDraft d) async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (_) => _WrongRegionDialog(crop: d.crop, city: d.city!, province: d.province),
+    );
+    if (!mounted) return;
+    final form = ref.read(listingDraftProvider.notifier);
+    final now = ref.read(listingDraftProvider);
+    // Something else changed while the dialog was open; leave it alone.
+    if (now.crop != d.crop || now.city != d.city) return;
+    if (picked != null) {
+      form.setPlace(picked);
+    } else {
+      form.setCity(null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(listingDraftProvider.select((d) => (d.crop, d.city)), (prev, next) {
+      final d = ref.read(listingDraftProvider);
+      if (d.wrongRegion) _wrongRegion(d);
+    });
     final sending = ref.watch(listingSubmitProvider).isLoading;
     return ZScaffold(
       title: context.tr('create_listing'),
@@ -109,7 +132,7 @@ class ListingState extends ConsumerState<Listingdetails> {
           Gap(16.h),
           const _PhotoSection(),
           Gap(16.h),
-          _PlaceSection(city: _city),
+          const _PlaceSection(),
           Gap(16.h),
           _NegotiationSection(reservation: _reservation),
         ],
@@ -307,6 +330,7 @@ class _PricingSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unit = ref.watch(listingDraftProvider.select((d) => d.unit));
+    final crop = ref.watch(listingDraftProvider.select((d) => d.crop));
     final digits = [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,7}(\.\d{0,2})?'))];
     return _Section(
       title: context.tr('qty_pricing'),
@@ -342,6 +366,12 @@ class _PricingSection extends ConsumerWidget {
             ],
           ),
           Gap(14.h),
+          // Asking price is always per maund (the unit only applies to quantity),
+          // and so is the market price shown here.
+          if (crop.isNotEmpty) ...[
+            MarketPriceHint(crop: crop, price: price),
+            Gap(10.h),
+          ],
           ZField(
             label: context.tr('asking_price'),
             controller: price,
@@ -498,8 +528,7 @@ class _PhotoSection extends ConsumerWidget {
 }
 
 class _PlaceSection extends ConsumerWidget {
-  final TextEditingController city;
-  const _PlaceSection({required this.city});
+  const _PlaceSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -513,15 +542,35 @@ class _PlaceSection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ZDropdown<String>(
-            label: context.tr('province'),
+            key: ValueKey('p-${d.province}'),
+            label: context.tr('province_area'),
             hint: context.tr('select_province_s'),
             value: d.province,
-            items: listingProvinces,
+            items: listingCities.keys.toList(),
             itemLabel: context.trValue,
             onChanged: form.setProvince,
           ),
           Gap(14.h),
-          ZField(label: context.tr('city_district'), controller: city, hint: context.tr('city_hint'), icon: ZIcons.location),
+          ZDropdown<String>(
+            key: ValueKey('c-${d.province}-${d.city}'),
+            label: context.tr('city_district'),
+            hint: context.tr('city_hint'),
+            icon: ZIcons.location,
+            value: d.city,
+            items: d.cities,
+            itemLabel: context.trValue,
+            onChanged: form.setCity,
+          ),
+          if (d.crop.isNotEmpty && suggestedDistricts(d.crop).isNotEmpty) ...[
+            Gap(8.h),
+            Text(
+              context.tr('region_hint', {
+                'crop': context.trValue(d.crop),
+                'places': _places(context, suggestedDistricts(d.crop, province: d.province, limit: 4)),
+              }),
+              style: ZType.caption,
+            ),
+          ],
           Gap(14.h),
           ZField(
             key: ValueKey(dateText),
@@ -553,6 +602,72 @@ class _PlaceSection extends ConsumerWidget {
   }
 }
 
+/// District names in the app's language, in a list.
+String _places(BuildContext context, List<String> districts) => districts
+    .map(context.trValue)
+    .join(Localizations.localeOf(context).languageCode == 'ur' ? '، ' : ', ');
+
+class _WrongRegionDialog extends StatelessWidget {
+  final String crop, city, province;
+  const _WrongRegionDialog({required this.crop, required this.city, required this.province});
+
+  @override
+  Widget build(BuildContext context) {
+    final cropName = context.trValue(crop);
+    final places = suggestedDistricts(crop, province: province);
+    return AlertDialog(
+      icon: Container(
+        width: 52.w,
+        height: 52.w,
+        decoration: BoxDecoration(color: ZTone.warn.fill, shape: BoxShape.circle),
+        child: Icon(ZIcons.location, size: 26.sp, color: ZTone.warn.ink),
+      ),
+      title: Text(
+        context.tr('region_title', {'crop': cropName, 'city': context.trValue(city)}),
+        textAlign: TextAlign.center,
+        style: ZType.h3,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            context.tr('region_body', {'crop': cropName}),
+            textAlign: TextAlign.center,
+            style: ZType.body.copyWith(color: ZaraiColors.ink),
+          ),
+          Gap(14.h),
+          Text(context.tr('region_pick'), style: ZType.label),
+          Gap(8.h),
+          Wrap(
+            spacing: 8.w,
+            runSpacing: 8.h,
+            children: [
+              for (final p in places)
+                ActionChip(
+                  avatar: Icon(ZIcons.location, size: 16.sp, color: ZaraiColors.nehar),
+                  // Name the province too when the district is in another one.
+                  label: Text(provinceOf(p) == province
+                      ? context.trValue(p)
+                      : '${context.trValue(p)} (${context.trValue(provinceOf(p)!)})'),
+                  onPressed: () => Navigator.pop(context, p),
+                ),
+            ],
+          ),
+        ],
+      ),
+      actionsPadding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 16.h),
+      actions: [
+        ZButton.secondary(
+          label: context.tr('region_other_city'),
+          onPressed: () => Navigator.pop(context),
+          height: 46.h,
+        ),
+      ],
+    );
+  }
+}
+
 class _NegotiationSection extends ConsumerWidget {
   final TextEditingController reservation;
   const _NegotiationSection({required this.reservation});
@@ -571,7 +686,7 @@ class _NegotiationSection extends ConsumerWidget {
     );
     final agent = ZChoiceCard(
       icon: ZIcons.bot,
-      title: 'ZaraiAgent',
+      title: context.tr('agent_title'),
       subtitle: context.tr('agent_desc'),
       selected: d.agent,
       onTap: () => form.setAgent(true),

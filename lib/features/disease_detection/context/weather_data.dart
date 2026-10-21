@@ -89,4 +89,25 @@ class WeatherData {
       wind: nums('w'),
     );
   }
+
+  /// Open-Meteo current conditions only (a few hundred bytes).
+  static Uri currentUri(double lat, double lon) => Uri.parse(
+      'https://api.open-meteo.com/v1/forecast'
+      '?latitude=${lat.toStringAsFixed(2)}&longitude=${lon.toStringAsFixed(2)}'
+      '&current=temperature_2m,relative_humidity_2m,wind_speed_10m'
+      '&wind_speed_unit=kmh&timezone=auto');
+}
+
+/// Live conditions for the home weather card (not saved).
+class CurrentWeather {
+  final double? temp; // °C
+  final double? rh; // %
+  final double? wind; // km/h at 10 m
+  const CurrentWeather(this.temp, this.rh, this.wind);
+
+  factory CurrentWeather.fromOpenMeteo(Map<String, dynamic> json) {
+    final c = json['current'] as Map<String, dynamic>;
+    double? n(String k) => (c[k] as num?)?.toDouble();
+    return CurrentWeather(n('temperature_2m'), n('relative_humidity_2m'), n('wind_speed_10m'));
+  }
 }

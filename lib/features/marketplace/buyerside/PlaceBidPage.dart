@@ -11,6 +11,7 @@ import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
 import '../screens/BidCompleteScreen.dart';
 import '../services/listing_services.dart';
+import '../widgets/market_price_hint.dart';
 import '../widgets/market_widgets.dart';
 
 class PlaceBidPage extends ConsumerStatefulWidget {
@@ -113,6 +114,12 @@ class _PlaceBidPageState extends ConsumerState<PlaceBidPage> {
               message: context.tr('bid_market_range', {'min': rs(rate.min), 'max': rs(rate.max)}),
             ),
           ],
+          MarketPriceCompare(
+            crop: l.cropType,
+            askingPerMaund: l.unitPricePkr,
+            compact: true,
+            margin: EdgeInsets.only(top: 10.h),
+          ),
           Gap(20.h),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

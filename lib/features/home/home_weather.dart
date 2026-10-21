@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../disease_detection/context/weather_cache.dart';
@@ -56,13 +58,31 @@ WeatherNow? summarizeWeather(WeatherData d, [DateTime? nowUtc]) {
   return WeatherNow(d.temp[current], d.rh[current], d.wind[current], days, d.ageHours(nowUtc));
 }
 
+/// How often the home card asks for live conditions while it is showing.
+const Duration kLiveWeatherEvery = Duration(seconds: 15);
+
 /// Saved weather, refreshed quietly when stale (never asks for permission;
-/// shares the download with the start-up warm-up).
+/// shares the download with the start-up warm-up). Re-runs every
+/// [kLiveWeatherEvery] to put live temperature / humidity / wind on top of
+/// the saved hourly outlook; offline it keeps showing the saved hour.
 final homeWeatherProvider = FutureProvider.autoDispose<WeatherNow?>((ref) async {
+  final timer = Timer(kLiveWeatherEvery, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+
   final cache = WeatherCache.instance;
   var data = await cache.load();
   if (data == null || data.ageHours() >= kFreshHours) {
     data = (await cache.refresh()).data ?? data;
   }
-  return data == null ? null : summarizeWeather(data);
+  if (data == null) return null;
+  final saved = summarizeWeather(data);
+  final live = await cache.fetchCurrent();
+  if (saved == null || live == null) return saved;
+  return WeatherNow(
+    live.temp ?? saved.temp,
+    live.rh ?? saved.humidity,
+    live.wind ?? saved.wind,
+    saved.days,
+    0, // just fetched
+  );
 });

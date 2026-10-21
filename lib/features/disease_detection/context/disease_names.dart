@@ -5,7 +5,7 @@ const _confirm = 'کسی ماہر سے تصدیق کریں';
 
 /// Fixed classifier wordings that are more than a disease name.
 const Map<String, String> _phrasesUr = {
-  'Not sure - confirm with an expert': 'یقین نہیں - $_confirm',
+  'Not sure - confirm with an expert': 'بیماری واضح نہیں ہوئی - $_confirm',
   'Healthy - no disease found (check the leaf yourself)':
       'صحت مند - کوئی بیماری نہیں ملی (پتا خود بھی دیکھ لیں)',
   'Healthy - no disease found (check the plant yourself)':
