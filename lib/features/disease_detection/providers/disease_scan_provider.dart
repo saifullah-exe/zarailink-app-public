@@ -84,7 +84,7 @@ class ModelStatus {
   bool get ready => load == ModelLoad.ready;
 }
 
-enum ScanErrorKind { notReady, pickFailed, classifyFailed, notLeaf }
+enum ScanErrorKind { notReady, pickFailed, classifyFailed, notLeaf, gateUnavailable }
 
 /// A failure the screen turns into a sentence in the farmer's language.
 class ScanError {
@@ -187,19 +187,22 @@ class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
   }
 
   /// The leaf check, loaded once. Null if its model is missing or failed to
-  /// load: scans then go straight to the crop model, as before the check.
+  /// load; scans are then refused (never sent to a crop model unchecked), and
+  /// the next scan tries loading again.
   Future<LeafGateModel?> _ensureGate() => _gateLoading ??= () async {
         final g = _gateFactory();
         try {
           await g.load();
         } catch (e) {
-          debugPrint('Leaf check unavailable, scanning without it: $e');
+          debugPrint('Leaf check FAILED to load, scans are blocked: $e');
+          _gateLoading = null;
           return null;
         }
         if (!_alive) {
           g.dispose();
           return null;
         }
+        debugPrint('Leaf check loaded');
         return _gate = g;
       }();
 
@@ -293,21 +296,26 @@ class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
     // Not a leaf (a person, an object...): no disease name at all.
     final gate = await _ensureGate();
     if (!_alive) return;
-    if (gate != null) {
-      try {
-        final c = await gate.check(image);
-        if (!_alive) return;
-        if (!c.isLeaf) {
-          state = state.copyWith(
-            classifying: false,
-            error: ScanError(ScanErrorKind.notLeaf, crop, 'leaf p=${c.leafProb.toStringAsFixed(3)}'),
-          );
-          return;
-        }
-      } catch (e) {
-        // Unreadable photo: the crop model below reports it.
-        debugPrint('Leaf check failed: $e');
+    if (gate == null) {
+      state = state.copyWith(classifying: false, error: ScanError(ScanErrorKind.gateUnavailable, crop));
+      return;
+    }
+    try {
+      final c = await gate.check(image);
+      if (!_alive) return;
+      debugPrint('Leaf check: p(leaf)=${c.leafProb.toStringAsFixed(3)}, threshold ${c.threshold} -> '
+          '${c.isLeaf ? 'leaf' : 'NOT a leaf'}');
+      if (!c.isLeaf) {
+        state = state.copyWith(
+          classifying: false,
+          error: ScanError(ScanErrorKind.notLeaf, crop, 'leaf p=${c.leafProb.toStringAsFixed(3)}'),
+        );
+        return;
       }
+    } catch (e) {
+      debugPrint('Leaf check failed on this photo: $e');
+      if (_alive) state = state.copyWith(classifying: false, error: ScanError(ScanErrorKind.classifyFailed, crop, '$e'));
+      return;
     }
     // The model may still be loading (first scan after opening): wait for it.
     final model = await _ensure(crop);

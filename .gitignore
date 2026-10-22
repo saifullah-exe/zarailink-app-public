@@ -100,3 +100,6 @@ voice_eval/results/runs/*
 !voice_eval/results/runs/synthetic__*.csv
 # each member's own settings: shared-folder path, speaker prefix, team code
 voice_server/local.env
+
+# Official source PDF for tool/crop_regions (downloaded by extract_mnfsr.py)
+tool/crop_regions/*.pdf

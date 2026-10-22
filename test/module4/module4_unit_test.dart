@@ -6,6 +6,7 @@
 // Run from the app folder:  flutter test test/module4
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,6 +73,26 @@ DiseasePrediction pred(String key, {bool unsure = false, String? label, double c
     );
 
 final start = DateTime.utc(2026, 1, 1);
+
+/// Number of classes in a .tflite model's first output ([1, N]), read straight
+/// from the flatbuffer: TFLite itself can't load in host tests.
+/// Model.subgraphs is field 2, SubGraph.tensors 0 and .outputs 2, Tensor.shape 0.
+int _tfliteOutputClasses(String path) {
+  final b = ByteData.sublistView(File(path).readAsBytesSync());
+  int u32(int at) => b.getUint32(at, Endian.little);
+  int? field(int table, int id) {
+    final vtable = table - b.getInt32(table, Endian.little);
+    if (4 + 2 * id >= b.getUint16(vtable, Endian.little)) return null;
+    final off = b.getUint16(vtable + 4 + 2 * id, Endian.little);
+    return off == 0 ? null : table + off;
+  }
+  int vector(int table, int id) => field(table, id)! + u32(field(table, id)!);
+  int tableAt(int vec, int i) => vec + 4 + 4 * i + u32(vec + 4 + 4 * i);
+  final graph = tableAt(vector(u32(0), 2), 0);
+  final out = u32(vector(graph, 2) + 4); // first output tensor index
+  final shape = vector(tableAt(vector(graph, 0), out), 0);
+  return u32(shape + 4 + 4 * (u32(shape) - 1));
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -259,6 +280,24 @@ void main() {
         expect(File('assets/models/${crop}_model_quant.tflite').lengthSync(), greaterThan(100000));
       });
     }
+    // A labels file that doesn't match its model makes loadModel() throw, and
+    // the phone shows "could not load"; lines removed in the middle also shift
+    // every later name onto the wrong class.
+    final pairs = {
+      for (final c in crops) 'assets/models/${c}_model_quant.tflite': 'assets/models/${c}_labels.txt',
+      'assets/models/wheat_model.tflite': 'assets/models/labels_wheat.txt',
+      'assets/models/alternates/wheat.tflite': 'assets/models/alternates/wheat_labels.txt',
+      'assets/models/alternates/tomato.tflite': 'assets/models/alternates/tomato_labels.txt',
+    };
+    pairs.forEach((model, labels) {
+      test('UT-9 ${model.split('/').last}: one label per model output', () {
+        final lines = File(labels).readAsLinesSync().where((l) => l.trim().isNotEmpty).length;
+        expect(lines, _tfliteOutputClasses(model), reason: '$labels must have one line per output, in model order');
+      });
+    });
+    test('UT-9 wheat second model still knows Tan spot (the only class the app takes from it)', () {
+      expect(File('assets/models/labels_wheat.txt').readAsLinesSync(), contains('Tan spot'));
+    });
     test('UT-9 chilli: tiled scanning switched on with a weight in [0,1]', () {
       final cfg = jsonDecode(File('assets/models/chilli_config.json').readAsStringSync()) as Map<String, dynamic>;
       expect(cfg['tiles'], isTrue);

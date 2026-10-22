@@ -175,6 +175,12 @@ class ListingDraftNotifier extends AutoDisposeNotifier<ListingDraft> {
 final listingDraftProvider =
     AutoDisposeNotifierProvider<ListingDraftNotifier, ListingDraft>(ListingDraftNotifier.new);
 
+/// Smallest quantity a listing can offer, in maunds.
+const kMinListingMaund = 3;
+
+/// Args for the min-quantity strings: {min} maunds and {kg} kg.
+const minQtyArgs = {'min': '$kMinListingMaund', 'kg': '${kMinListingMaund * 40}'};
+
 /// Everything needed to send a listing: the draft plus the typed fields.
 class ListingForm {
   final ListingDraft draft;
@@ -202,6 +208,7 @@ String? validateListing(ListingForm f, {required bool publish}) {
   if (d.category == null) return 'err_category';
   if (d.crop.isEmpty) return 'err_crop';
   if (f.quantityMaund <= 0) return 'err_qty';
+  if (f.quantityMaund < kMinListingMaund) return 'err_qty_min';
   if (f.priceValue <= 0) return 'err_price';
   if (d.city == null) return 'err_city';
   if (d.wrongRegion) return 'err_crop_region';

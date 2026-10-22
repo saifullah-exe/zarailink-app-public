@@ -48,7 +48,7 @@ class ListingState extends ConsumerState<Listingdetails> {
     final form = _form;
     final problem = validateListing(form, publish: publish);
     if (problem != null) {
-      showZSnack(context, context.tr(problem), tone: ZTone.bad);
+      showZSnack(context, context.tr(problem, minQtyArgs), tone: ZTone.bad);
       return;
     }
     final submit = ref.read(listingSubmitProvider.notifier);
@@ -365,6 +365,8 @@ class _PricingSection extends ConsumerWidget {
               ),
             ],
           ),
+          Gap(6.h),
+          Text(context.tr('min_qty_help', minQtyArgs), style: ZType.caption),
           Gap(14.h),
           // Asking price is always per maund (the unit only applies to quantity),
           // and so is the market price shown here.
@@ -561,7 +563,7 @@ class _PlaceSection extends ConsumerWidget {
             itemLabel: context.trValue,
             onChanged: form.setCity,
           ),
-          if (d.crop.isNotEmpty && suggestedDistricts(d.crop).isNotEmpty) ...[
+          if (d.crop.isNotEmpty && hasOwnFigures(d.crop)) ...[
             Gap(8.h),
             Text(
               context.tr('region_hint', {

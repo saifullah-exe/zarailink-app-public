@@ -51,10 +51,10 @@ Float32List _gatePreprocess(List<Object> args) {
   return input;
 }
 
-/// Leaf / not-leaf check that runs before the crop's disease model, so a
-/// photo of a person or an object is never given a disease name.
+/// Crop-photo check ("leaf" = crop sample: leaf, stem, root, ear, grain or pest)
+/// that runs before the crop's disease model, so a photo of a person or an
+/// object is never given a disease name. If it cannot load, scans are refused.
 /// Trained by `Dataset files\LeafGate\leaf_gate_training.ipynb` (FYP folder).
-/// Until its three asset files are added, the scan runs without this check.
 class LeafGateClassifier {
   late final Interpreter _interpreter;
   late final IsolateInterpreter _runner;

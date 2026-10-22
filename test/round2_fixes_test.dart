@@ -193,12 +193,13 @@ void main() {
       expect(s.error, isNull);
     });
 
-    test('without a gate model the scan still works', () async {
+    test('without a working leaf check no disease is named', () async {
       final c = make(gateFails: true);
       addTearDown(c.dispose);
       final s = await scan(c);
-      expect(events, ['classify']);
-      expect(s.result, isNotNull);
+      expect(events, isEmpty); // the crop model is never asked
+      expect(s.result, isNull);
+      expect(s.error?.kind, ScanErrorKind.gateUnavailable);
     });
   });
 }

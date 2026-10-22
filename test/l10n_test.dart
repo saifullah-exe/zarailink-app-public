@@ -26,6 +26,17 @@ void main() {
     currentLang = 'ur';
   });
 
+  test('Urdu avoids words farmers found unclear', () {
+    final urdu = [
+      for (final m in RegExp(r"'ur': '([^']*)'").allMatches(File('lib/core/l10n/app_strings.dart').readAsStringSync()))
+        m.group(1)!,
+    ];
+    // "جاری" only for "continue" (جاری رکھیں); as "active" it reads as "still going".
+    expect(urdu.where((u) => RegExp(r'جاری(?! رکھ)').hasMatch(u)), isEmpty);
+    // "سودا دیکھیں" sounds like shopping; "سب دیکھیں" doesn't say what opens.
+    expect(urdu.where((u) => u.contains('سودا دیکھیں') || u.contains('سب دیکھیں')), isEmpty);
+  });
+
   test('placeholders are filled', () {
     currentLang = 'ur';
     expect(tr('price_per_maund', {'price': '3000'}), '3000 روپے فی من');

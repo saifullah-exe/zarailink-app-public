@@ -25,21 +25,32 @@ void main() {
       currentLang = 'ur';
     });
 
-    test('cotton is not grown in Islamabad; wheat and vegetables are', () {
+    test('follows the official district figures', () {
+      // MNFSR 2022-23: no cotton, rice or mango recorded in Islamabad.
       expect(isGrownIn('Cotton', 'Islamabad'), isFalse);
+      expect(isGrownIn('Rice', 'Islamabad'), isFalse);
+      expect(isGrownIn('Mango', 'Quetta'), isFalse);
+      expect(isGrownIn('Apple', 'Multan'), isFalse);
       expect(isGrownIn('Cotton', 'Multan'), isTrue);
       expect(isGrownIn('Wheat', 'Islamabad'), isTrue);
-      expect(isGrownIn('Wheat', 'Karachi'), isFalse);
-      expect(isGrownIn('Tomato', 'Quetta'), isTrue);
-      expect(isGrownIn('Apple', 'Multan'), isFalse);
-      // Unknown places (older free-text listings) are never blocked.
+      expect(isGrownIn('Wheat', 'Karachi'), isTrue); // 1,580 ha
+      expect(isGrownIn('Apple', 'Quetta'), isTrue);
+      expect(isGrownIn('Kinnow', 'Sargodha'), isTrue); // counted as citrus
+      expect(isGrownIn('Spinach', 'Islamabad'), isTrue); // counted in all vegetables
+      // A newer district without its own row follows the district it came from.
+      expect(isGrownIn('Cotton', 'Murree'), isGrownIn('Cotton', 'Rawalpindi'));
+      // No figures: never blocked.
+      expect(isGrownIn('Watermelon', 'Islamabad'), isTrue);
       expect(isGrownIn('Cotton', 'Somewhere'), isTrue);
     });
 
-    test('suggestions start in the chosen province', () {
-      expect(suggestedDistricts('Cotton', province: 'Sindh').first, 'Sanghar');
-      expect(suggestedDistricts('Cotton', province: 'Federal').first, 'Rahim Yar Khan');
-      expect(suggestedDistricts('Tomato'), isEmpty);
+    test('suggestions are the largest areas, the chosen province first', () {
+      expect(suggestedDistricts('Cotton', province: 'Sindh').take(2), ['Sanghar', 'Ghotki']);
+      expect(suggestedDistricts('Cotton', province: 'Federal').first, 'Bahawalnagar');
+      expect(suggestedDistricts('Cotton'), isNot(contains('Islamabad')));
+      expect(suggestedDistricts('Watermelon'), isEmpty);
+      expect(hasOwnFigures('Mango'), isTrue);
+      expect(hasOwnFigures('Spinach'), isFalse);
     });
   });
 
@@ -68,6 +79,16 @@ void main() {
         'err_crop_region',
       );
       expect(validateListing(form(base.copyWith(city: 'Multan')), publish: true), isNull);
+    });
+
+    test('a listing below the minimum quantity cannot be sent', () {
+      final d = ListingDraft(category: 'grains', crop: 'Cotton', city: 'Multan', harvestBy: DateTime(2030));
+      ListingForm form(String qty, String unit) =>
+          ListingForm(draft: d.copyWith(unit: unit), quantity: qty, price: '9000', reservation: '');
+      expect(validateListing(form('2.5', 'Maund'), publish: true), 'err_qty_min');
+      expect(validateListing(form('3', 'Maund'), publish: true), isNull);
+      expect(validateListing(form('119', 'Kgs'), publish: true), 'err_qty_min');
+      expect(validateListing(form('120', 'Kgs'), publish: true), isNull);
     });
   });
 }

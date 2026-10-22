@@ -107,6 +107,7 @@ class DiseaseScanScreen extends ConsumerWidget {
         }),
       ScanErrorKind.classifyFailed => context.tr('ds_classify_failed', {'crop': crop}),
       ScanErrorKind.notLeaf => context.tr('ds_not_leaf', {'crop': crop}),
+      ScanErrorKind.gateUnavailable => context.tr('ds_gate_unavailable'),
     };
   }
 }

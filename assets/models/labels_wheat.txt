@@ -1,12 +1,18 @@
 Aphid
 Black Rust
 BlackPoint
+Blast
 Brown Rust
 Common Root Rot
 Fusarium Head Blight
+FusariumFootRot
 HealthyLeaf
 Leaf Blight
 Mildew
 Mite
+Septoria
 Smut
 Stem fly
+Tan spot
+WheatBlast
+Yellow Rust
