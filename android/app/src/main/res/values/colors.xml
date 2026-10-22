@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ZaraiColors.board: the brand's deep green behind the leaf-link logo. -->
+    <color name="ic_launcher_background">#073B2B</color>
+    <!-- Launch window, so the native splash hands off to the Flutter splash
+         (lib/features/auth/screens/splash_screen.dart) without a colour jump. -->
+    <color name="splash_background">#073B2B</color>
+</resources>

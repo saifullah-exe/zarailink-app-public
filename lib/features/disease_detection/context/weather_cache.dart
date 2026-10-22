@@ -128,6 +128,22 @@ class WeatherCache {
     }
   }
 
+  /// Live temperature / humidity / wind for the saved place (no GPS, no
+  /// permission). Null when offline or nothing was ever saved.
+  Future<CurrentWeather?> fetchCurrent() async {
+    final saved = await load();
+    if (saved == null) return null;
+    try {
+      final resp = await http
+          .get(WeatherData.currentUri(saved.lat, saved.lon))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) return null;
+      return CurrentWeather.fromOpenMeteo(jsonDecode(resp.body) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static double distanceKm(double lat1, double lon1, double lat2, double lon2) {
     const r = 6371.0;
     double rad(double d) => d * math.pi / 180;

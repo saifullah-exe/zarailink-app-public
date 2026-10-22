@@ -13,7 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zarailink_app/features/disease_detection/classifiers/leaf_gate_classifier.dart' show LeafCheck;
 import 'package:zarailink_app/features/disease_detection/classifiers/potato_disease_classifier.dart';
+import 'package:zarailink_app/features/disease_detection/providers/disease_scan_provider.dart';
 import 'package:zarailink_app/features/disease_detection/context/weather_data.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/disease_detection/widgets/weather_context_card.dart';
@@ -82,12 +84,23 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-Future<void> pumpScreen(WidgetTester tester) async {
+/// Leaf check stand-in: the native TFLite runtime is not available in widget tests.
+/// [leaf] null = the leaf check fails to load.
+LeafGateModel fakeGate({bool? leaf = true}) => LeafGateModel(
+      load: () async {
+        if (leaf == null) throw StateError('no leaf gate model');
+      },
+      check: (_) async => LeafCheck(leaf == true ? 0.99 : 0.01, 0.85),
+      dispose: () {},
+    );
+
+Future<void> pumpScreen(WidgetTester tester, {bool? leaf = true}) async {
   tester.view.physicalSize = const Size(1080, 2600);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(ProviderScope(
+    overrides: [leafGateProvider.overrideWithValue(() => fakeGate(leaf: leaf))],
     child: ScreenUtilInit(
       designSize: const Size(393, 873),
       builder: (context, child) => const MaterialApp(home: DiseaseScanScreen()),
@@ -150,6 +163,35 @@ void main() {
       await tester.tap(find.text('Gallery'));
       await settle(tester);
       expect(find.textContaining('Wheat model is not ready'), findsOneWidget);
+      expect(find.textContaining('Scan Result'), findsNothing);
+    });
+
+    testWidgets('FT-1.4b leaf check cannot load -> scan refused with a clear message, no result shown',
+        (tester) async {
+      final photo = File('${Directory.systemTemp.path}/module4_leaf.png')
+        ..writeAsBytesSync(base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC'));
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_picker, (call) async => photo.path);
+      await pumpScreen(tester, leaf: null);
+      await tester.tap(find.text('Gallery'));
+      await settle(tester);
+      expect(find.textContaining('leaf check could not start'), findsOneWidget);
+      expect(find.textContaining('Scan Result'), findsNothing);
+    });
+
+    testWidgets('FT-1.4c not a crop photo (face, hand, keyboard) -> "not a crop photo" dialog with Retake, no result',
+        (tester) async {
+      final photo = File('${Directory.systemTemp.path}/module4_face.png')
+        ..writeAsBytesSync(base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC'));
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(_picker, (call) async => photo.path);
+      await pumpScreen(tester, leaf: false);
+      await tester.tap(find.text('Gallery'));
+      await settle(tester);
+      expect(find.text('This is not a crop photo'), findsOneWidget);
+      expect(find.text('Retake photo'), findsOneWidget);
       expect(find.textContaining('Scan Result'), findsNothing);
     });
 

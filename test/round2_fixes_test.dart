@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zarailink_app/core/services/current_user.dart';
 import 'package:zarailink_app/core/services/storage_service.dart';
+import 'package:zarailink_app/features/disease_detection/classifiers/leaf_gate_classifier.dart' show LeafCheck;
 import 'package:zarailink_app/features/disease_detection/classifiers/wheat_disease_classifier.dart' show DiseasePrediction;
 import 'package:zarailink_app/features/disease_detection/crop_type.dart';
 import 'package:zarailink_app/features/disease_detection/providers/disease_scan_provider.dart';
@@ -132,6 +135,71 @@ void main() {
       expect(c.read(diseaseScanProvider).current.load, ModelLoad.failed);
       await scan.retryModel();
       expect(events.where((e) => e == 'load mango').length, 2);
+    });
+  });
+
+  group('leaf check before the disease model', () {
+    late List<String> events;
+
+    ProviderContainer make({double? leafProb, bool gateFails = false}) => ProviderContainer(overrides: [
+          cropModelsProvider.overrideWithValue({
+            for (final c in CropType.values)
+              c: () => CropModel(
+                    load: () async {},
+                    classify: (_) async {
+                      events.add('classify');
+                      return DiseasePrediction(label: 'Powdery mildew', confidence: 0.9, topPredictions: const []);
+                    },
+                    dispose: () {},
+                  ),
+          }),
+          leafGateProvider.overrideWithValue(() => LeafGateModel(
+                load: () async {
+                  if (gateFails) throw StateError('no gate model');
+                },
+                check: (_) async {
+                  events.add('gate');
+                  return LeafCheck(leafProb!, 0.5);
+                },
+                dispose: () {},
+              )),
+        ]);
+
+    setUp(() => events = []);
+
+    Future<ScanState> scan(ProviderContainer c) async {
+      final sub = c.listen(diseaseScanProvider, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(diseaseScanProvider.notifier).scanFile(File('photo.jpg'));
+      return c.read(diseaseScanProvider);
+    }
+
+    test('a photo of a person gets no disease name', () async {
+      final c = make(leafProb: 0.02);
+      addTearDown(c.dispose);
+      final s = await scan(c);
+      expect(events, ['gate']);
+      expect(s.result, isNull);
+      expect(s.error?.kind, ScanErrorKind.notLeaf);
+      expect(s.classifying, isFalse);
+    });
+
+    test('a leaf goes on to the crop model', () async {
+      final c = make(leafProb: 0.97);
+      addTearDown(c.dispose);
+      final s = await scan(c);
+      expect(events, ['gate', 'classify']);
+      expect(s.result?.label, 'Powdery mildew');
+      expect(s.error, isNull);
+    });
+
+    test('without a working leaf check no disease is named', () async {
+      final c = make(gateFails: true);
+      addTearDown(c.dispose);
+      final s = await scan(c);
+      expect(events, isEmpty); // the crop model is never asked
+      expect(s.result, isNull);
+      expect(s.error?.kind, ScanErrorKind.gateUnavailable);
     });
   });
 }

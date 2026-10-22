@@ -29,6 +29,9 @@ class ZaraiColors {
   static const Color wheat = Color(0xFFE0A91C);
   static const Color berry = Color(0xFFD6336C);
   static const Color selectedTint = Color(0xFFECFDF3);
+  // Leaf-link logo on the board green (splash, app icon).
+  static const Color logoLeaf = Color(0xFF32D583);
+  static const Color logoMint = Color(0xFFA6F4C5);
 }
 
 /// ZaraiLink app theme

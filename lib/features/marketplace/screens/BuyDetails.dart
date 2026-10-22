@@ -8,6 +8,7 @@ import 'package:zarailink_app/shared/widgets/widgets.dart';
 import '../models/negotiation_models.dart';
 import '../providers/marketplace_providers.dart';
 import '../services/listing_services.dart';
+import '../widgets/market_price_hint.dart';
 import '../widgets/market_widgets.dart';
 import 'NegotiationThreadScreen.dart';
 
@@ -53,7 +54,7 @@ class BuyProductDetails extends ConsumerWidget {
                     ZStatusPill(label: context.tr('available'), tone: ZTone.good),
                     ZStatusPill(label: context.trValue(l.qualityGrade), tone: ZTone.brand, icon: ZIcons.grade),
                     if (l.agentAutoNegotiate)
-                      ZStatusPill(label: 'ZaraiAgent', tone: ZTone.info, icon: ZIcons.bot),
+                      ZStatusPill(label: context.trValue('ZaraiAgent'), tone: ZTone.info, icon: ZIcons.bot),
                   ]),
                 ],
               ),
@@ -91,6 +92,8 @@ class BuyProductDetails extends ConsumerWidget {
             ],
           ),
         ),
+        // This month's mandi price next to the asking price (nothing if none).
+        MarketPriceCompare(crop: l.cropType, askingPerMaund: l.unitPricePkr, margin: EdgeInsets.only(top: 16.h)),
         Gap(16.h),
         ZPanel(
           padding: EdgeInsets.all(14.w),

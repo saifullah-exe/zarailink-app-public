@@ -125,19 +125,22 @@ class WeatherContextCard extends ConsumerWidget {
   }
 
   String _footer(DiseaseContext ctx, bool ur) {
-    final src = ctx.textSource == 'llm' ? (ur ? 'الفاظ: AI' : 'wording: AI') : (ur ? 'الفاظ: معیاری' : 'wording: standard');
+    final src = ctx.textSource == 'llm'
+        ? (ur ? 'یہ الفاظ اے آئی نے لکھے' : 'wording: AI')
+        : (ur ? 'معیاری الفاظ' : 'wording: standard');
     return ur
-        ? 'موسم: Open-Meteo · قواعد ${ctx.rulesVersion} · $src · یہ مشورہ تشخیص نہیں بدلتا۔'
-        : 'Weather: Open-Meteo · rules ${ctx.rulesVersion} · $src · This advice does not change the diagnosis.';
+        ? 'موسم کے اصول ${ctx.rulesVersion} · $src · یہ مشورہ بیماری کی تشخیص نہیں بدلتا۔'
+        : 'Rules ${ctx.rulesVersion} · $src · This advice does not change the diagnosis.';
   }
 
   Widget _fitSection(Verdict? v, String text, bool ur) {
     final (IconData icon, Color color, String title) = switch (v?.fit) {
-      WeatherFit.supports => (ZIcons.trendUp, ZTone.warn.ink, ur ? 'موسم اس بیماری کے حق میں ہے' : 'Weather favours this'),
-      WeatherFit.against =>
-        (ZIcons.trendDown, ZTone.info.ink, ur ? 'موسم اس بیماری کے حق میں نہیں' : 'Weather does not favour this'),
-      WeatherFit.noLink => (ZIcons.info, ZaraiColors.ink, ur ? 'موسم کا تعلق کم ہے' : 'Weather matters little'),
-      _ => (ZIcons.info, ZaraiColors.ink, ur ? 'موسم غیر جانبدار' : 'Weather is neutral'),
+      WeatherFit.supports => (ZIcons.trendUp, ZTone.warn.ink, ur ? 'موسم اس بیماری کے پھیلنے کے لیے سازگار ہے' : 'Weather favours this'),
+      WeatherFit.against => (ZIcons.trendDown, ZTone.info.ink,
+          ur ? 'موسم اس بیماری کے پھیلنے کے لیے سازگار نہیں' : 'Weather does not favour this'),
+      WeatherFit.noLink =>
+        (ZIcons.info, ZaraiColors.ink, ur ? 'اس بیماری پر موسم کا اثر کم ہوتا ہے' : 'Weather matters little'),
+      _ => (ZIcons.info, ZaraiColors.ink, ur ? 'موسم کا کوئی پکا اشارہ نہیں' : 'Weather is neutral'),
     };
     return _Section(icon: icon, title: title, text: text, color: color);
   }

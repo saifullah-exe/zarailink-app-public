@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/constants/crop_regions.dart';
 import '../../../core/constants/crops.dart';
 import '../../../core/voice/mandate_parser.dart';
 import '../mandi_rates.dart';
@@ -12,7 +13,6 @@ import 'marketplace_providers.dart';
 const listingCategories = ['grains', 'vegetables', 'fruits']; // API values
 
 const qualityGrades = ['Premium', 'Standard', 'Economy']; // API values
-const listingProvinces = ['Punjab', 'Sindh', 'KPK', 'Balochistan', 'Federal'];
 const listingUnits = ['Maund', 'Kgs'];
 const maxListingPhotos = 5;
 
@@ -33,6 +33,7 @@ class ListingDraft {
   final String crop;
   final String unit;
   final String province;
+  final String? city; // a district from listingCities[province]
   final String grade;
   final DateTime? harvestBy;
   final List<File> photos;
@@ -47,6 +48,7 @@ class ListingDraft {
     this.crop = '',
     this.unit = 'Maund',
     this.province = 'Punjab',
+    this.city,
     this.grade = 'Premium',
     this.harvestBy,
     this.photos = const [],
@@ -59,11 +61,17 @@ class ListingDraft {
 
   List<CropInfo> get crops => category == null ? const [] : cropsIn(category!);
 
+  List<String> get cities => listingCities[province] ?? const [];
+
+  /// The chosen crop is known not to grow in the chosen district.
+  bool get wrongRegion => crop.isNotEmpty && city != null && !isGrownIn(crop, city!);
+
   ListingDraft copyWith({
     String? category,
     String? crop,
     String? unit,
     String? province,
+    String? city,
     String? grade,
     DateTime? harvestBy,
     List<File>? photos,
@@ -73,12 +81,14 @@ class ListingDraft {
     double? minBuyerScore,
     double? minPartitionMaund,
     bool clearHarvest = false,
+    bool clearCity = false,
   }) =>
       ListingDraft(
         category: category ?? this.category,
         crop: crop ?? this.crop,
         unit: unit ?? this.unit,
         province: province ?? this.province,
+        city: clearCity ? null : (city ?? this.city),
         grade: grade ?? this.grade,
         harvestBy: clearHarvest ? null : (harvestBy ?? this.harvestBy),
         photos: photos ?? this.photos,
@@ -110,7 +120,21 @@ class ListingDraftNotifier extends AutoDisposeNotifier<ListingDraft> {
 
   void setCrop(String c) => state = state.copyWith(crop: c);
   void setUnit(String? u) => state = state.copyWith(unit: u);
-  void setProvince(String? p) => state = state.copyWith(province: p);
+  /// A new province clears the district; one with a single district
+  /// (Federal -> Islamabad) picks it straight away.
+  void setProvince(String? p) {
+    if (p == null || p == state.province) return;
+    final cities = listingCities[p] ?? const [];
+    state = cities.length == 1
+        ? state.copyWith(province: p, city: cities.first)
+        : state.copyWith(province: p, clearCity: true);
+  }
+
+  void setCity(String? c) => state = c == null ? state.copyWith(clearCity: true) : state.copyWith(city: c);
+
+  /// A suggested district, possibly in another province.
+  void setPlace(String district) =>
+      state = state.copyWith(province: provinceOf(district) ?? state.province, city: district);
   void setGrade(String g) => state = state.copyWith(grade: g);
   void setHarvestBy(DateTime? d) => state = d == null ? state.copyWith(clearHarvest: true) : state.copyWith(harvestBy: d);
   void setAgent(bool on) => state = state.copyWith(agent: on);
@@ -151,16 +175,21 @@ class ListingDraftNotifier extends AutoDisposeNotifier<ListingDraft> {
 final listingDraftProvider =
     AutoDisposeNotifierProvider<ListingDraftNotifier, ListingDraft>(ListingDraftNotifier.new);
 
+/// Smallest quantity a listing can offer, in maunds.
+const kMinListingMaund = 3;
+
+/// Args for the min-quantity strings: {min} maunds and {kg} kg.
+const minQtyArgs = {'min': '$kMinListingMaund', 'kg': '${kMinListingMaund * 40}'};
+
 /// Everything needed to send a listing: the draft plus the typed fields.
 class ListingForm {
   final ListingDraft draft;
-  final String quantity, price, reservation, city;
+  final String quantity, price, reservation;
   const ListingForm({
     required this.draft,
     required this.quantity,
     required this.price,
     required this.reservation,
-    required this.city,
   });
 
   double get quantityMaund {
@@ -179,8 +208,10 @@ String? validateListing(ListingForm f, {required bool publish}) {
   if (d.category == null) return 'err_category';
   if (d.crop.isEmpty) return 'err_crop';
   if (f.quantityMaund <= 0) return 'err_qty';
+  if (f.quantityMaund < kMinListingMaund) return 'err_qty_min';
   if (f.priceValue <= 0) return 'err_price';
-  if (f.city.trim().isEmpty) return 'err_city';
+  if (d.city == null) return 'err_city';
+  if (d.wrongRegion) return 'err_crop_region';
   if (d.harvestBy == null) return 'err_date';
   if (publish && d.agent) {
     if (f.reservation.trim().isEmpty) return 'err_min_price';
@@ -208,7 +239,7 @@ class ListingSubmitNotifier extends AutoDisposeAsyncNotifier<void> {
       unitPricePkr: f.priceValue,
       qualityGrade: d.grade,
       expectedHarvestDt: _apiDate(d.harvestBy!),
-      pickupLocation: '${f.city.trim()}, ${d.province}',
+      pickupLocation: '${d.city}, ${d.province}',
       agentAutoNegotiate: d.agent,
       image: d.photos.isEmpty ? null : d.photos.first,
     );

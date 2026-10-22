@@ -33,6 +33,17 @@ class DiseaseScanScreen extends ConsumerWidget {
   Widget _screen(BuildContext context, WidgetRef ref) {
     final s = ref.watch(diseaseScanProvider);
     final lang = Localizations.localeOf(context).languageCode;
+    ref.listen(diseaseScanProvider.select((s) => s.error), (before, now) {
+      if (now != null && now.kind == ScanErrorKind.notLeaf && !identical(before, now)) {
+        showZAlert(
+          context,
+          title: context.tr('ds_not_leaf_title'),
+          message: context.tr('ds_not_leaf_body', {'crop': now.crop.label(lang)}),
+          retryLabel: context.tr('ds_retake'),
+          onRetry: ref.read(diseaseScanProvider.notifier).retake,
+        );
+      }
+    });
 
     final setup = <Widget>[
       _CropSelector(state: s, lang: lang),
@@ -95,6 +106,8 @@ class DiseaseScanScreen extends ConsumerWidget {
           'reason': context.tr(e.detail == null ? 'ds_wait_load' : 'ds_init_failed'),
         }),
       ScanErrorKind.classifyFailed => context.tr('ds_classify_failed', {'crop': crop}),
+      ScanErrorKind.notLeaf => context.tr('ds_not_leaf', {'crop': crop}),
+      ScanErrorKind.gateUnavailable => context.tr('ds_gate_unavailable'),
     };
   }
 }

@@ -52,10 +52,10 @@ String? fitText(Verdict? v, String lang) {
   final why = v.why(lang) ?? '';
   if (lang == 'ur') {
     return switch (v.fit) {
-      WeatherFit.supports => 'موسم $name کے مطابق ہے۔ $why',
+      WeatherFit.supports => 'موسم بھی $name کے پھیلنے کے لیے سازگار ہے، اس لیے یہ نتیجہ موسم سے میل کھاتا ہے۔ $why',
       WeatherFit.against =>
-        'اس وقت موسم $name کے لیے سازگار نہیں۔ $why نتیجے پر شک ہو تو کسی ماہر سے تصدیق کریں۔',
-      WeatherFit.neutral => 'پچھلے ہفتے کا موسم $name کے نہ حق میں ہے نہ خلاف۔',
+        'اس وقت کا موسم $name کے پھیلنے کے لیے سازگار نہیں۔ $why نتیجے پر شک ہو تو کسی ماہر سے تصدیق کریں۔',
+      WeatherFit.neutral => 'پچھلے ہفتے کے موسم سے $name کا نہ پکا اشارہ ملتا ہے نہ انکار۔',
       WeatherFit.noLink => '$name پر موسم کا خاص اثر نہیں؛ علاج کی ہدایات پر عمل کریں۔',
     };
   }

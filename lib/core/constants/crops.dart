@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// One crop the app knows: API name, listing category, icon, its colour in
 /// the fields, and whether the on-device disease check covers it.
 class CropInfo {
   final String name; // API value, e.g. 'Wheat'

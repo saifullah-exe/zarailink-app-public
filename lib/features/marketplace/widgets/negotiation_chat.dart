@@ -14,6 +14,7 @@ import '../../../core/voice/voice_service.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../models/negotiation_models.dart';
 import '../providers/thread_provider.dart';
+import 'market_price_hint.dart';
 import 'market_widgets.dart';
 import 'negotiation_card.dart' show openConfirmDeal, openDeal;
 
@@ -129,12 +130,23 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
   }
 
   void _offerSheet({double? price, double? qtyMaund}) {
-    final current = ref.read(threadProvider(widget.threadId)).valueOrNull?.thread.activeOffer;
+    final chat = ref.read(threadProvider(widget.threadId)).valueOrNull;
+    final current = chat?.thread.activeOffer;
+    final asking = chat?.thread.listingPrice;
     showZSheet<void>(
       context,
       builder: (_) => _OfferSheet(
         price: price ?? current?.offeredPricePkr,
         quantity: qtyMaund ?? current?.offeredQuantityMaund,
+        // Buyers see this month's mandi price next to the asking price.
+        header: chat != null && asking != null && chat.roleOf(widget.myRole) == 'buyer'
+            ? MarketPriceCompare(
+                crop: chat.thread.cropType,
+                askingPerMaund: asking,
+                compact: true,
+                margin: EdgeInsets.only(bottom: 14.h),
+              )
+            : null,
         onSend: (p, q, note) async {
           final err = await _ctl.sendOffer(price: p, quantityMaund: q, note: note);
           _report(err);
@@ -617,7 +629,8 @@ class _Locked extends StatelessWidget {
 class _OfferSheet extends StatefulWidget {
   final double? price, quantity;
   final Future<bool> Function(double price, double qty, String note) onSend;
-  const _OfferSheet({this.price, this.quantity, required this.onSend});
+  final Widget? header; // shown above the fields
+  const _OfferSheet({this.price, this.quantity, required this.onSend, this.header});
 
   @override
   State<_OfferSheet> createState() => _OfferSheetState();
@@ -669,6 +682,7 @@ class _OfferSheetState extends State<_OfferSheet> {
           children: [
             Text(context.tr('make_offer'), style: ZType.h2),
             Gap(14.h),
+            ?widget.header,
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

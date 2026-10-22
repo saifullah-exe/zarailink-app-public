@@ -61,7 +61,7 @@ void main() {
 
   for (final (lang, title, start) in [
     ('en', 'How to take the photo', 'Start scanning'),
-    ('ur', 'تصویر کیسے لیں', 'جانچ شروع کریں'),
+    ('ur', 'صحیح تصویر لینے کا طریقہ', 'جانچ شروع کریں'),
   ]) {
     testWidgets('guide renders in $lang', (tester) async {
       SharedPreferences.setMockInitialValues({});
