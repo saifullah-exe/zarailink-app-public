@@ -1,4 +1,6 @@
 
+import 'package:zarailink_app/features/marketplace/models/json_num.dart';
+
 class FarmPlot {
   final String id;
   final String farmerId;
@@ -20,16 +22,21 @@ class FarmPlot {
     required this.createdAt,
   });
 
+  /// Pydantic writes the Decimal columns (area, GPS) as strings ("2.50"), so
+  /// a plain `as num` cast threw after the plot was already saved and the
+  /// registration screen showed an error. The body may also be wrapped in
+  /// {"data": {...}} like other endpoints of this backend.
   factory FarmPlot.fromJson(Map<String, dynamic> json) {
+    final j = json['data'] is Map ? Map<String, dynamic>.from(json['data'] as Map) : json;
     return FarmPlot(
-      id:        json['id']         as String,
-      farmerId:  json['farmer_id']  as String,
-      plotName:  json['plot_name']  as String,
-      areaAcres: (json['area_acres'] as num?)?.toDouble(),
-      soilType:  json['soil_type']  as String?,
-      gpsLat:    (json['gps_lat']   as num?)?.toDouble(),
-      gpsLng:    (json['gps_lng']   as num?)?.toDouble(),
-      createdAt: json['created_at'] as String,
+      id:        '${j['id'] ?? ''}',
+      farmerId:  '${j['farmer_id'] ?? j['user_id'] ?? ''}',
+      plotName:  '${j['plot_name'] ?? ''}',
+      areaAcres: numOrNull(j['area_acres']),
+      soilType:  j['soil_type']?.toString(),
+      gpsLat:    numOrNull(j['gps_lat']),
+      gpsLng:    numOrNull(j['gps_lng']),
+      createdAt: '${j['created_at'] ?? ''}',
     );
   }
 

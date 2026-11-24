@@ -10,6 +10,7 @@ import '../marketplace/providers/marketplace_providers.dart';
 import '../marketplace/providers/thread_provider.dart';
 import '../reels/providers/reels_providers.dart';
 import 'push_service.dart';
+import '../crop/providers/crop_providers.dart';
 
 /// Wraps the app: a push that arrives while the app is open reloads what it
 /// changed (an accepted offer, a confirmed deal…) and shows a banner that
@@ -49,6 +50,10 @@ class _PushListenerState extends ConsumerState<PushListener> {
       if (dealId != null) ref.invalidate(dealProvider(dealId));
     }
     if (type.startsWith('reel_')) ref.invalidate(reelFeedProvider(ReelFeedKey.mine));
+    if (cropAdvisoryPushTypes.contains(type)) {
+      ref.invalidate(serverAlertsProvider);
+      ref.invalidate(cropsProvider);
+    }
 
     final title = m.notification?.title ?? '';
     final body = m.notification?.body ?? '';

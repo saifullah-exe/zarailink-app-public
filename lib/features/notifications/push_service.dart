@@ -13,6 +13,9 @@ import '../../firebase_options.dart';
 import '../marketplace/screens/DealScreen.dart';
 import '../marketplace/screens/NegotiationThreadScreen.dart';
 import '../reels/screens/my_reels_screen.dart';
+import '../crop/screens/crop_dashboard_screen.dart';
+import '../crop/screens/crop_hub_screen.dart';
+import 'crop_notifications.dart';
 
 /// Lets push taps open screens and show banners from outside the widget tree.
 final appNavigatorKey = GlobalKey<NavigatorState>();
@@ -25,11 +28,33 @@ final appMessengerKey = GlobalKey<ScaffoldMessengerState>();
 /// plus `type`. The app's part (§2.8): hand the device token to the backend
 /// after login and on every refresh (`PATCH /users/me {fcm_token}`), clear it
 /// on logout (`""`), and open the right screen when a push is tapped.
+/// Push types sent by the Module 3 jobs; all open the crop dashboard. The
+/// on-device crop alert notifications use the same types and data
+/// (crop_notifications.dart), so both open the same screen.
+const cropAdvisoryPushTypes = {
+  'weather_alert',
+  'pest_alert',
+  'crop_stage',
+  'advisory_stale',
+  'irrigation_reminder',
+  'fertilizer_reminder',
+  'harvest_reminder',
+};
+
+/// A push that arrives while the app is in the background or closed (Android
+/// shows it itself). Only notes Module 3 alerts so the on-device check does
+/// not show the same alert again.
+@pragma('vm:entry-point')
+Future<void> _onBackgroundPush(RemoteMessage m) => CropNotifications.markPushed(m.data);
+
 class PushService {
   PushService._();
   static final instance = PushService._();
 
   bool _ready = false;
+
+  /// Firebase is up (pushes can arrive, and [register] asks for permission).
+  bool get isReady => _ready;
   StreamSubscription<String>? _tokenRefresh;
   Map<String, dynamic>? _pendingTap;
   final _foreground = StreamController<RemoteMessage>.broadcast();
@@ -48,8 +73,15 @@ class PushService {
       return;
     }
     _ready = true;
-    FirebaseMessaging.onMessage.listen(_foreground.add);
-    FirebaseMessaging.onMessageOpenedApp.listen((m) => open(m.data));
+    FirebaseMessaging.onMessage.listen((m) {
+      CropNotifications.markPushed(m.data).ignore();
+      _foreground.add(m);
+    });
+    FirebaseMessaging.onMessageOpenedApp.listen((m) {
+      CropNotifications.markPushed(m.data).ignore();
+      open(m.data);
+    });
+    FirebaseMessaging.onBackgroundMessage(_onBackgroundPush);
     try {
       // Opened from a push while the app was closed: open it once the
       // splash screen has reached the dashboard.
@@ -95,6 +127,10 @@ class PushService {
 
   Future<void> _send(String token) => ApiClient.instance.patch('/api/v1/users/me', {'fcm_token': token});
 
+  /// A tap that launched the app (e.g. an on-device crop alert): opened by
+  /// [openPendingTap] once the dashboard shows.
+  void queueTap(Map<String, dynamic> data) => _pendingTap = data;
+
   /// Opens the push that launched the app, if any. Call when the dashboard shows.
   void openPendingTap() {
     final data = _pendingTap;
@@ -114,13 +150,22 @@ class PushService {
     }
     if (threadId != null && threadId.isNotEmpty) return NegotiationThreadScreen(threadId: threadId);
     if (type == 'reel_approved' || type == 'reel_rejected') return const MyReelsScreen();
+    // Module 3 advisory pushes (module3_crop_advisory_backend.md §6).
+    if (cropAdvisoryPushTypes.contains(type)) {
+      final cropId = data['crop_id'] as String?;
+      return cropId != null && cropId.isNotEmpty ? CropDashboardScreen(cropId: cropId) : const CropHubScreen();
+    }
     return null;
   }
 
   void open(Map<String, dynamic> data) {
     final screen = screenFor(data);
     final nav = appNavigatorKey.currentState;
-    if (screen == null || nav == null) return;
+    if (screen == null) return;
+    if (nav == null) {
+      _pendingTap = data; // app still starting: open after the splash
+      return;
+    }
     nav.push(MaterialPageRoute(builder: (_) => screen));
   }
 }

@@ -293,3 +293,60 @@ class ZGrid extends StatelessWidget {
     );
   }
 }
+
+/// A [GridView] that sits inside a scrolling page (it does not scroll by
+/// itself). Columns follow the available width; every tile gets the same
+/// height, [tileHeight], which grows with the font scale and the user's text
+/// size so Urdu and large text never overflow.
+class ZTileGrid extends StatelessWidget {
+  final List<Widget> children;
+  final double tileHeight;
+  final double minTileWidth;
+  final int maxColumns;
+
+  /// Fixed column count; overrides [minTileWidth] / [maxColumns].
+  final int? columns;
+  final double spacing;
+
+  const ZTileGrid({
+    super.key,
+    required this.children,
+    required this.tileHeight,
+    this.minTileWidth = 150,
+    this.maxColumns = 4,
+    this.columns,
+    this.spacing = 12,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8);
+    return LayoutBuilder(
+      builder: (context, box) {
+        var cols = columns ?? ZBreakpoints.columns(box.maxWidth, minTileWidth: minTileWidth, max: maxColumns);
+        // Avoid a lone tile on the last row when a smaller even count fits.
+        if (columns == null) {
+          while (cols > 2 && children.length % cols != 0 && children.length > cols) {
+            cols--;
+          }
+          if (children.length < cols) cols = children.length.clamp(1, cols);
+        }
+        return GridView.builder(
+          shrinkWrap: true,
+          primary: false,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: children.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: spacing.h,
+            crossAxisSpacing: spacing.w,
+            mainAxisExtent: tileHeight.sp * textScale,
+          ),
+          itemBuilder: (_, i) => children[i],
+        );
+      },
+    );
+  }
+}

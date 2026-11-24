@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../l10n/app_strings.dart';
 import 'app_theme.dart';
 
 class ZType {
   ZType._();
 
+  /// Negative tracking tightens Latin headings but pulls joined Nastaliq
+  /// letters into each other, so Urdu gets none.
+  static double _track(double v) => currentLang == 'ur' ? 0 : v;
+
   static TextStyle get display => TextStyle(
         fontSize: 33.sp,
         height: 1.4,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.6,
+        letterSpacing: _track(-0.6),
         color: ZaraiColors.ink,
         fontFamily: ZaraiFonts.text,
         fontFamilyFallback: ZaraiFonts.textFallback,
@@ -20,7 +25,7 @@ class ZType {
         fontSize: 28.sp,
         height: 1.45,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
+        letterSpacing: _track(-0.4),
         color: ZaraiColors.ink,
         fontFamily: ZaraiFonts.text,
         fontFamilyFallback: ZaraiFonts.textFallback,
@@ -30,7 +35,7 @@ class ZType {
         fontSize: 21.sp,
         height: 1.55,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
+        letterSpacing: _track(-0.2),
         color: ZaraiColors.ink,
         fontFamily: ZaraiFonts.text,
         fontFamilyFallback: ZaraiFonts.textFallback,

@@ -167,18 +167,7 @@ class _Rates extends ConsumerWidget {
                   child: const Center(child: ZDots(color: ZaraiColors.sarson, size: 8)),
                 )
               : message(context.tr(rates.hasError ? 'board_failed' : 'board_empty')),
-      footer: InkWell(
-        onTap: onAll,
-        child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(18.w, 12.h, 12.w, 12.h),
-          child: Row(
-            children: [
-              Expanded(child: Text(context.tr('board_all'), style: ZType.label.copyWith(color: ZaraiColors.sarson))),
-              Icon(ZIcons.chevronForward, color: ZaraiColors.sarson, size: 22.sp),
-            ],
-          ),
-        ),
-      ),
+      footer: MandiBoardLink(label: context.tr('board_all'), onTap: onAll),
     );
   }
 }
@@ -207,10 +196,10 @@ class MarketListingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZPanelList(
+    return CardColumn(
       children: [
         for (final l in listings)
-          ListingRow(
+          ListingCard(
             crop: l.cropType,
             variety: l.variety,
             imageUrl: l.imageUrl,

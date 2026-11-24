@@ -127,16 +127,19 @@ void main() {
 
     testWidgets('FT-1.2 all 10 crops are offered with Urdu names; choosing one switches the scanner',
         (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpScreen(tester);
       for (final crop in CropType.values.reversed) {
-        await tester.tap(find.byType(DropdownButton<CropType>));
-        await tester.pumpAndSettle();
-        expect(find.text('${crop.name} (${crop.urduName})'), findsAtLeastNWidgets(1));
-        await tester.tap(find.text('${crop.name} (${crop.urduName})').last);
+        final chip = find.bySemanticsLabel('${crop.name} (${crop.urduName})');
+        expect(chip, findsOneWidget);
+        await tester.ensureVisible(chip);
+        await tester.pump();
+        await tester.tap(chip);
         await tester.pumpAndSettle();
         expect(find.text('${crop.emoji} ${crop.name} Disease Scanner'), findsOneWidget);
       }
       expect(CropType.values.length, 10);
+      semantics.dispose();
     });
 
     testWidgets('FT-1.3 model that cannot load shows "Model not ready" and a Retry button (no crash)',
@@ -160,6 +163,8 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_picker, (call) async => photo.path);
       await pumpScreen(tester);
+      await tester.ensureVisible(find.text('Gallery'));
+      await tester.pump();
       await tester.tap(find.text('Gallery'));
       await settle(tester);
       expect(find.textContaining('Wheat model is not ready'), findsOneWidget);
@@ -174,6 +179,8 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_picker, (call) async => photo.path);
       await pumpScreen(tester, leaf: null);
+      await tester.ensureVisible(find.text('Gallery'));
+      await tester.pump();
       await tester.tap(find.text('Gallery'));
       await settle(tester);
       expect(find.textContaining('leaf check could not start'), findsOneWidget);
@@ -188,6 +195,8 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_picker, (call) async => photo.path);
       await pumpScreen(tester, leaf: false);
+      await tester.ensureVisible(find.text('Gallery'));
+      await tester.pump();
       await tester.tap(find.text('Gallery'));
       await settle(tester);
       expect(find.text('This is not a crop photo'), findsOneWidget);
@@ -199,6 +208,8 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           _picker, (call) async => throw PlatformException(code: 'no_available_camera'));
       await pumpScreen(tester);
+      await tester.ensureVisible(find.text('Camera'));
+      await tester.pump();
       await tester.tap(find.text('Camera'));
       await settle(tester);
       expect(find.textContaining('Failed to select image'), findsOneWidget);
@@ -208,6 +219,8 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(_picker, (call) async => null);
       await pumpScreen(tester);
+      await tester.ensureVisible(find.text('Gallery'));
+      await tester.pump();
       await tester.tap(find.text('Gallery'));
       await settle(tester);
       expect(find.textContaining('Failed to select image'), findsNothing);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import 'package:zarailink_app/core/constants/crops.dart';
 import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/features/marketplace/models/listing_model.dart';
 import 'package:zarailink_app/shared/widgets/widgets.dart';
@@ -75,70 +76,137 @@ class _ListingSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = context.trValue(listing.cropType);
+    final info = cropInfo(listing.cropType);
+    final radius = BorderRadius.circular(ZaraiRadius.modal);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Photo with the crop and price set over a dark fade at the bottom.
         LayoutBuilder(
-          builder: (context, box) => ZNetImage(
-            url: listing.imageUrl,
-            width: box.maxWidth,
-            height: (box.maxWidth * 9 / 16).clamp(160.0, 300.0),
-            radius: ZaraiRadius.card,
-          ),
-        ),
-        Gap(14.h),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(listing.variety == null ? name : '$name (${listing.variety})', style: ZType.h1),
-                  Gap(4.h),
-                  Wrap(
-                    spacing: 6.w,
-                    runSpacing: 6.h,
+          builder: (context, box) {
+            final h = (box.maxWidth * 10 / 16).clamp(200.0, 320.0);
+            return DecoratedBox(
+              decoration: BoxDecoration(borderRadius: radius, boxShadow: ZPanel.shadow),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: SizedBox(
+                  height: h,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      ListingStatusPill(status: listing.status),
-                      ZStatusPill(
-                        label: context.tr(listing.zaraiAgentActive ? 'mode_agent' : 'mode_manual'),
-                        tone: listing.zaraiAgentActive ? ZTone.brand : ZTone.neutral,
-                        icon: listing.zaraiAgentActive ? ZIcons.bot : ZIcons.user,
+                      ZNetImage(
+                        url: listing.imageUrl,
+                        width: box.maxWidth,
+                        height: h,
+                        radius: 0,
+                        placeholderIcon: info.icon,
+                        placeholderEmoji: info.emoji,
+                        placeholderColor: info.color,
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0.35, 1],
+                            colors: [Color(0x00000000), Color(0xC7062A1E)],
+                          ),
+                        ),
+                      ),
+                      PositionedDirectional(
+                        top: 12.h,
+                        start: 12.w,
+                        end: 12.w,
+                        child: Wrap(
+                          spacing: 6.w,
+                          runSpacing: 6.h,
+                          children: [
+                            ListingStatusPill(status: listing.status),
+                            ZStatusPill(
+                              label: context.tr(listing.zaraiAgentActive ? 'mode_agent' : 'mode_manual'),
+                              tone: listing.zaraiAgentActive ? ZTone.brand : ZTone.neutral,
+                              icon: listing.zaraiAgentActive ? ZIcons.bot : ZIcons.user,
+                            ),
+                          ],
+                        ),
+                      ),
+                      PositionedDirectional(
+                        start: 16.w,
+                        end: 16.w,
+                        bottom: 14.h,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                listing.variety == null || listing.variety!.isEmpty ? name : '$name (${listing.variety})',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: ZType.h1.copyWith(color: Colors.white, height: 1.3),
+                              ),
+                            ),
+                            Gap(12.w),
+                            ZFigure(
+                              value: rs(listing.unitPricePkr),
+                              unit: context.tr('per_maund_short'),
+                              size: 32,
+                              color: ZaraiColors.sarson,
+                              unitColor: Colors.white.withValues(alpha: 0.85),
+                              align: CrossAxisAlignment.end,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
+            );
+          },
+        ),
+        Gap(14.h),
+        ZTileGrid(
+          columns: 2,
+          tileHeight: 76,
+          spacing: 10,
+          children: [
+            ZStatTile(
+              icon: ZIcons.weight,
+              color: ZaraiColors.harvest,
+              value: context.tr('qty_maunds', {'qty': qty(listing.quantityAvailableMaund)}),
+              label: context.tr('available_qty_short'),
             ),
-            Gap(12.w),
-            ZFigure(
-              value: rs(listing.unitPricePkr),
-              unit: context.tr('per_maund_short'),
-              size: 34,
+            ZStatTile(
+              icon: ZIcons.grade,
               color: ZaraiColors.nehar,
-              align: CrossAxisAlignment.end,
+              value: context.trValue(listing.qualityGrade),
+              label: context.tr('quality_grade'),
             ),
           ],
         ),
-        Gap(14.h),
+        Gap(12.h),
         ZPanel(
           padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 4.h),
           child: Column(
             children: [
               ZInfoRow(
-                icon: ZIcons.weight,
-                label: context.tr('available_qty_short'),
-                value: context.tr('qty_maunds', {'qty': qty(listing.quantityAvailableMaund)}),
+                icon: ZIcons.money,
+                iconColor: ZaraiColors.leaf,
+                label: context.tr('mk_stock_value'),
+                value: fmt(listing.unitPricePkr * listing.quantityAvailableMaund),
               ),
               const Divider(height: 1),
-              ZInfoRow(icon: ZIcons.grade, label: context.tr('quality_grade'), value: context.trValue(listing.qualityGrade)),
-              const Divider(height: 1),
-              ZInfoRow(icon: ZIcons.location, label: context.tr('location'), value: listing.pickupLocation ?? '—'),
+              ZInfoRow(
+                icon: ZIcons.location,
+                iconColor: ZaraiColors.berry,
+                label: context.tr('location'),
+                value: listing.pickupLocation ?? '—',
+              ),
               if (listing.expectedHarvestDt != null) ...[
                 const Divider(height: 1),
                 ZInfoRow(
                   icon: ZIcons.calendar,
+                  iconColor: ZaraiColors.sky,
                   label: context.tr('harvest_deadline'),
                   value: listing.expectedHarvestDt!,
                   valueDirection: TextDirection.ltr,

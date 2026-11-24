@@ -15,7 +15,7 @@ import '../../../core/constants/crop_regions.dart';
 import '../../../core/constants/crops.dart';
 import '../providers/listing_form_provider.dart';
 import '../widgets/market_price_hint.dart';
-import '../widgets/market_widgets.dart' show categoryLabel;
+import '../widgets/market_widgets.dart' show ListingCard, categoryLabel;
 
 class Listingdetails extends ConsumerStatefulWidget {
   const Listingdetails({super.key});
@@ -112,83 +112,309 @@ class ListingState extends ConsumerState<Listingdetails> {
       if (d.wrongRegion) _wrongRegion(d);
     });
     final sending = ref.watch(listingSubmitProvider).isLoading;
+    final fields = Listenable.merge([_quantity, _price, _reservation]);
     return ZScaffold(
       title: context.tr('create_listing'),
-      actions: [
-        TextButton(
-          onPressed: sending ? null : () => _send(publish: false),
-          child: Text(context.tr('draft')),
-        ),
-      ],
       body: ZScrollBody(
+        padding: EdgeInsets.only(top: 8.h, bottom: 32.h),
         children: [
           _VoiceFill(onTranscript: _applyVoice),
-          Gap(16.h),
+          Gap(20.h),
           const _ProductSection(),
-          Gap(16.h),
+          Gap(14.h),
           _PricingSection(quantity: _quantity, price: _price),
-          Gap(16.h),
+          Gap(14.h),
           const _GradeSection(),
-          Gap(16.h),
+          Gap(14.h),
           const _PhotoSection(),
-          Gap(16.h),
+          Gap(14.h),
           const _PlaceSection(),
-          Gap(16.h),
+          Gap(14.h),
           _NegotiationSection(reservation: _reservation),
+          Gap(14.h),
+          ListenableBuilder(listenable: fields, builder: (_, _) => _PreviewSection(form: _form)),
         ],
       ),
       bottomBar: ZBottomBar(
+        above: ListenableBuilder(listenable: fields, builder: (_, _) => _Progress(form: _form)),
         children: [
-          ZButton(label: context.tr('post_listing'), loading: sending, onPressed: () => _send(publish: true)),
+          ZButton.secondary(
+            label: context.tr('draft'),
+            icon: ZIcons.notes,
+            onPressed: sending ? null : () => _send(publish: false),
+          ),
+          ZButton(
+            label: context.tr('post_listing'),
+            icon: ZIcons.upload,
+            loading: sending,
+            onPressed: () => _send(publish: true),
+          ),
         ],
       ),
     );
   }
 }
 
-/// A titled panel for one part of the form.
+/// The parts of the form that must be filled before posting, in order.
+List<bool> _requiredSteps(ListingForm f) {
+  final d = f.draft;
+  return [
+    d.category != null && d.crop.isNotEmpty,
+    f.quantityMaund >= kMinListingMaund && f.priceValue > 0,
+    d.city != null && !d.wrongRegion && d.harvestBy != null,
+    if (d.agent) f.reservationValue > 0 && f.reservationValue <= f.priceValue,
+  ];
+}
+
+/// How much of the form is ready, over the post button.
+class _Progress extends ConsumerWidget {
+  final ListingForm form;
+  const _Progress({required this.form});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Rebuild on draft changes too, not just typing.
+    ref.watch(listingDraftProvider);
+    final steps = _requiredSteps(form);
+    final done = steps.where((s) => s).length;
+    final ready = done == steps.length;
+    return Row(
+      children: [
+        Icon(ready ? ZIcons.ok : ZIcons.list, size: 16.sp, color: ready ? ZaraiColors.healthy : ZaraiColors.matti),
+        Gap(6.w),
+        Expanded(
+          flex: 3,
+          child: Text(
+            context.tr(ready ? 'mk_form_ready' : 'mk_form_progress', {'done': '$done', 'total': '${steps.length}'}),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ZType.caption.copyWith(
+              height: 1.4,
+              fontWeight: FontWeight.w600,
+              color: ready ? ZaraiColors.healthy : ZaraiColors.ink,
+            ),
+          ),
+        ),
+        Gap(10.w),
+        Expanded(
+          flex: 2,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: steps.isEmpty ? 0 : done / steps.length),
+              duration: const Duration(milliseconds: 300),
+              builder: (_, v, _) => LinearProgressIndicator(
+                value: v,
+                minHeight: 6,
+                backgroundColor: ZaraiColors.chunaDeep,
+                color: ready ? ZaraiColors.healthy : ZaraiColors.nehar,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A numbered panel for one part of the form: coloured icon, step number and
+/// title, and a green tick once that part is filled.
 class _Section extends StatelessWidget {
+  final int step;
+  final IconData icon;
+  final Color color;
   final String title;
+  final String? subtitle;
+  final bool done;
   final Widget child;
-  const _Section({required this.title, required this.child});
+  const _Section({
+    required this.step,
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    this.done = false,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ZPanel(
       padding: EdgeInsets.all(16.w),
+      borderColor: done ? ZaraiColors.healthy.withValues(alpha: 0.35) : const Color(0xFFEDEFF3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [Text(title, style: ZType.h3), Gap(12.h), child],
+        children: [
+          Row(
+            children: [
+              ZIconDisc(icon: icon, color: color, size: 40),
+              Gap(12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr('mk_step', {'n': '$step'}),
+                      style: ZType.caption.copyWith(height: 1.3, fontWeight: FontWeight.w700, color: color),
+                    ),
+                    Text(title, style: ZType.h3.copyWith(height: 1.4)),
+                    if (subtitle != null) Text(subtitle!, style: ZType.caption.copyWith(height: 1.4)),
+                  ],
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                child: done
+                    ? Container(
+                        key: const ValueKey('done'),
+                        width: 26.w,
+                        height: 26.w,
+                        decoration: const BoxDecoration(color: ZaraiColors.healthy, shape: BoxShape.circle),
+                        child: Icon(ZIcons.check, size: 15.sp, color: Colors.white),
+                      )
+                    : const SizedBox(key: ValueKey('todo')),
+              ),
+            ],
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 14.h),
+            child: const Divider(height: 1),
+          ),
+          child,
+        ],
       ),
     );
   }
 }
 
+/// Fill the form by speaking: the lead card, with the mic button in marigold
+/// (red while listening).
 class _VoiceFill extends StatelessWidget {
   final Future<void> Function(String) onTranscript;
   const _VoiceFill({required this.onTranscript});
 
   @override
   Widget build(BuildContext context) {
+    return ZGradientCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 46.w,
+                height: 46.w,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), shape: BoxShape.circle),
+                child: Icon(ZIcons.mic, color: Colors.white, size: 22.sp),
+              ),
+              Gap(12.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(context.tr('mk_voice_title'), style: ZType.h3.copyWith(color: ZGradientCard.onCard, height: 1.4)),
+                    Gap(2.h),
+                    Text(
+                      context.tr('voice_fill_hint'),
+                      style: ZType.caption.copyWith(color: ZGradientCard.onCardMuted, height: 1.55),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Gap(14.h),
+          VoiceMicButton(
+            onTranscript: onTranscript,
+            builder: (context, recording, busy, onTap) {
+              final bg = recording ? ZaraiColors.blight : ZaraiColors.sarson;
+              final fg = recording ? Colors.white : ZaraiColors.sarsonInk;
+              return SizedBox(
+                height: 50.h,
+                child: TextButton(
+                  onPressed: busy ? null : onTap,
+                  style: TextButton.styleFrom(
+                    backgroundColor: bg,
+                    disabledBackgroundColor: bg,
+                    foregroundColor: fg,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: busy
+                      ? ZDots(color: fg, size: 6)
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(recording ? ZIcons.stop : ZIcons.mic, size: 20.sp, color: fg),
+                            Gap(8.w),
+                            Flexible(
+                              child: Text(
+                                context.tr(recording ? 'tap_to_stop' : 'voice_fill'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: ZType.label.copyWith(fontSize: 16.sp, height: 1.5, color: fg, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The listing as buyers will see it in the market, updated as the form fills.
+class _PreviewSection extends ConsumerWidget {
+  final ListingForm form;
+  const _PreviewSection({required this.form});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(listingDraftProvider);
+    final f = ListingForm(draft: d, quantity: form.quantity, price: form.price, reservation: form.reservation);
     return ZPanel(
       color: ZaraiColors.selectedTint,
       borderColor: ZaraiColors.neharSoft,
+      elevated: false,
       padding: EdgeInsets.all(14.w),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(context.tr('voice_fill_hint'), style: ZType.bodySm),
-          Gap(10.h),
-          VoiceMicButton(
-            onTranscript: onTranscript,
-            builder: (context, recording, busy, onTap) => ZButton(
-              kind: recording ? ZButtonKind.danger : ZButtonKind.primary,
-              label: context.tr(recording ? 'tap_to_stop' : 'voice_fill'),
-              icon: recording ? ZIcons.stop : ZIcons.mic,
-              loading: busy,
-              onPressed: onTap,
-            ),
+          Row(
+            children: [
+              Icon(ZIcons.eye, size: 18.sp, color: ZaraiColors.neharDeep),
+              Gap(8.w),
+              Expanded(
+                child: Text(
+                  context.tr('mk_preview'),
+                  style: ZType.label.copyWith(color: ZaraiColors.neharDeep),
+                ),
+              ),
+            ],
           ),
+          Text(context.tr('mk_preview_sub'), style: ZType.caption.copyWith(height: 1.45)),
+          Gap(12.h),
+          if (d.crop.isEmpty)
+            ZBanner(tone: ZTone.neutral, icon: ZIcons.crop, message: context.tr('select_category_first'))
+          else
+            ListingCard(
+              crop: d.crop,
+              image: d.photos.isEmpty ? null : FileImage(d.photos.first),
+              quantityMaund: f.quantityMaund,
+              pricePerMaund: f.priceValue,
+              grade: d.grade,
+              place: d.city == null ? null : context.trValue(d.city!),
+              badges: ZStatusPill(
+                label: context.trValue(d.agent ? 'ZaraiAgent' : 'Manual'),
+                tone: d.agent ? ZTone.brand : ZTone.neutral,
+                icon: d.agent ? ZIcons.bot : ZIcons.user,
+              ),
+            ),
         ],
       ),
     );
@@ -203,6 +429,10 @@ class _ProductSection extends ConsumerWidget {
     final d = ref.watch(listingDraftProvider);
     final form = ref.read(listingDraftProvider.notifier);
     return _Section(
+      step: 1,
+      icon: ZIcons.crop,
+      color: ZaraiColors.nehar,
+      done: d.category != null && d.crop.isNotEmpty,
       title: context.tr('product_details'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -332,7 +562,22 @@ class _PricingSection extends ConsumerWidget {
     final unit = ref.watch(listingDraftProvider.select((d) => d.unit));
     final crop = ref.watch(listingDraftProvider.select((d) => d.crop));
     final digits = [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,7}(\.\d{0,2})?'))];
+    return ListenableBuilder(
+      listenable: Listenable.merge([quantity, price]),
+      builder: (context, _) {
+        final f = ListingForm(draft: ref.read(listingDraftProvider), quantity: quantity.text, price: price.text, reservation: '');
+        return _section(context, ref, unit, crop, digits, done: _requiredSteps(f)[1]);
+      },
+    );
+  }
+
+  Widget _section(BuildContext context, WidgetRef ref, String unit, String crop, List<TextInputFormatter> digits,
+      {required bool done}) {
     return _Section(
+      step: 2,
+      icon: ZIcons.price,
+      color: ZaraiColors.harvest,
+      done: done,
       title: context.tr('qty_pricing'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -402,6 +647,10 @@ class _GradeSection extends ConsumerWidget {
     const icons = {'Premium': ZIcons.star, 'Standard': ZIcons.verified, 'Economy': ZIcons.package};
     const colors = {'Premium': ZaraiColors.wheat, 'Standard': ZaraiColors.leaf, 'Economy': ZaraiColors.soil};
     return _Section(
+      step: 3,
+      icon: ZIcons.grade,
+      color: ZaraiColors.wheat,
+      done: true,
       title: context.tr('quality_grade'),
       child: Column(
         children: [
@@ -470,8 +719,13 @@ class _PhotoSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final photos = ref.watch(listingDraftProvider.select((d) => d.photos));
-    final size = 84.w;
+    final size = 96.w;
     return _Section(
+      step: 4,
+      icon: ZIcons.camera,
+      color: ZaraiColors.sky,
+      done: photos.isNotEmpty,
+      subtitle: context.tr('mk_photos_count', {'n': '${photos.length}', 'max': '$maxListingPhotos'}),
       title: context.tr('photos'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -489,6 +743,28 @@ class _PhotoSection extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(ZaraiRadius.card),
                       child: Image.file(photos[i], width: size, height: size, fit: BoxFit.cover),
                     ),
+                    // The first photo is the one buyers see in the market list.
+                    if (i == 0)
+                      PositionedDirectional(
+                        start: 6,
+                        bottom: 6,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 1.h),
+                          decoration: BoxDecoration(
+                            color: ZaraiColors.sarson,
+                            borderRadius: BorderRadius.circular(ZaraiRadius.chip),
+                          ),
+                          child: Text(
+                            context.tr('mk_cover'),
+                            style: ZType.caption.copyWith(
+                              fontSize: 10.sp,
+                              height: 1.5,
+                              fontWeight: FontWeight.w700,
+                              color: ZaraiColors.sarsonInk,
+                            ),
+                          ),
+                        ),
+                      ),
                     PositionedDirectional(
                       top: 2,
                       end: 2,
@@ -512,12 +788,36 @@ class _PhotoSection extends ConsumerWidget {
                     child: Container(
                       width: size,
                       height: size,
+                      padding: EdgeInsets.all(6.w),
                       decoration: BoxDecoration(
-                        color: ZaraiColors.chuna,
+                        color: ZaraiColors.selectedTint,
                         borderRadius: BorderRadius.circular(ZaraiRadius.card),
                         border: Border.all(color: ZaraiColors.nehar.withValues(alpha: 0.4), width: 1.5),
                       ),
-                      child: Icon(ZIcons.camera, color: ZaraiColors.nehar, size: 26.sp),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 36.w,
+                            height: 36.w,
+                            decoration: const BoxDecoration(color: ZaraiColors.nehar, shape: BoxShape.circle),
+                            child: Icon(ZIcons.add, color: Colors.white, size: 20.sp),
+                          ),
+                          Gap(6.h),
+                          Text(
+                            context.tr('add_photo'),
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: ZType.caption.copyWith(
+                              fontSize: 11.sp,
+                              height: 1.35,
+                              fontWeight: FontWeight.w600,
+                              color: ZaraiColors.neharDeep,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -539,6 +839,10 @@ class _PlaceSection extends ConsumerWidget {
     final date = d.harvestBy;
     final dateText = date == null ? '' : MaterialLocalizations.of(context).formatMediumDate(date);
     return _Section(
+      step: 5,
+      icon: ZIcons.location,
+      color: ZaraiColors.berry,
+      done: d.city != null && !d.wrongRegion && d.harvestBy != null,
       title: context.tr('location_expiry'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -693,7 +997,19 @@ class _NegotiationSection extends ConsumerWidget {
       selected: d.agent,
       onTap: () => form.setAgent(true),
     );
+    return ListenableBuilder(
+      listenable: reservation,
+      builder: (context, _) => _section(context, d, form, manual, agent),
+    );
+  }
+
+  Widget _section(BuildContext context, ListingDraft d, ListingDraftNotifier form, Widget manual, Widget agent) {
+    final r = double.tryParse(reservation.text.trim()) ?? 0;
     return _Section(
+      step: 6,
+      icon: ZIcons.deal,
+      color: ZaraiColors.leaf,
+      done: !d.agent || r > 0,
       title: context.tr('negotiation_mode'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:zarailink_app/core/models/auth_response.dart';
 import 'package:zarailink_app/core/services/api_service.dart';
 import 'package:zarailink_app/core/services/storage_service.dart';
+import 'package:zarailink_app/features/notifications/crop_notifications.dart';
 import 'package:zarailink_app/features/notifications/push_service.dart';
 
 class AuthRepository {
@@ -216,6 +217,7 @@ class AuthRepository {
   Future<void> logout() async {
     // Needs the session, so before clearing it.
     await PushService.instance.unregister();
+    await CropNotifications.instance.stop();
     await _storage.clearAll();
   }
 

@@ -103,3 +103,10 @@ voice_server/local.env
 
 # Official source PDF for tool/crop_regions (downloaded by extract_mnfsr.py)
 tool/crop_regions/*.pdf
+
+# ZaraiDost brain (Module 3 RAG service): environment, caches, own settings
+zarai_brain/.venv/
+zarai_brain/.cache/
+zarai_brain/local.env
+zarai_brain/**/__pycache__/
+zarai_brain/.pytest_cache/

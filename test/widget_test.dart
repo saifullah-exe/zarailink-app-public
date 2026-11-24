@@ -37,6 +37,7 @@ void main() {
   });
 
   testWidgets('DiseaseScanScreen renders scanner UI with crop selector and supports Cotton', (WidgetTester tester) async {
+    final semantics = tester.ensureSemantics();
     await tester.pumpWidget(ProviderScope(child:
       ScreenUtilInit(
         designSize: const Size(393, 873),
@@ -55,23 +56,23 @@ void main() {
     expect(find.text('Camera'), findsOneWidget);
     expect(find.text('Gallery'), findsOneWidget);
 
-    // Tap dropdown to open and verify items appear without overflow
-    await tester.tap(find.byType(DropdownButton<CropType>));
-    await tester.pumpAndSettle();
+    // Every crop is a chip in the rail, named in both languages for screen readers
+    expect(find.bySemanticsLabel('Tomato (ٹماٹر)'), findsOneWidget);
+    expect(find.bySemanticsLabel('Cotton (کپاس)'), findsOneWidget);
 
-    // Verify Tomato and Cotton options appear in the dropdown list
-    expect(find.text('Tomato (ٹماٹر)'), findsAtLeastNWidgets(1));
-    expect(find.text('Cotton (کپاس)'), findsAtLeastNWidgets(1));
-
-    // Tap Cotton in the menu
-    await tester.tap(find.text('Cotton (کپاس)').last);
+    // Tap the Cotton chip
+    await tester.ensureVisible(find.bySemanticsLabel('Cotton (کپاس)'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Cotton (کپاس)'));
     await tester.pumpAndSettle();
 
     // Verify AppBar updated to Cotton
     expect(find.textContaining('Cotton Disease Scanner'), findsOneWidget);
+    semantics.dispose();
   });
 
-  testWidgets('Dropdown and UI render without overflow on narrow screens', (WidgetTester tester) async {
+  testWidgets('Crop rail and UI render without overflow on narrow screens', (WidgetTester tester) async {
+    final semantics = tester.ensureSemantics();
     tester.view.physicalSize = const Size(320, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -91,12 +92,13 @@ void main() {
     await tester.pump();
     expect(find.text('Select Crop Model'), findsOneWidget);
 
-    // Open dropdown and ensure no overflow on narrow 320px screen
-    await tester.tap(find.byType(DropdownButton<CropType>));
+    // Pick a crop from the rail; no overflow on a narrow 320px screen
+    expect(find.bySemanticsLabel('Tomato (ٹماٹر)'), findsOneWidget);
+    await tester.ensureVisible(find.bySemanticsLabel('Tomato (ٹماٹر)'));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Tomato (ٹماٹر)'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Tomato (ٹماٹر)'), findsAtLeastNWidgets(1));
-    await tester.tap(find.text('Tomato (ٹماٹر)').last);
-    await tester.pumpAndSettle();
+    expect(find.textContaining('Tomato Disease Scanner'), findsOneWidget);
+    semantics.dispose();
   });
 }

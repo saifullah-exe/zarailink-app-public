@@ -88,6 +88,8 @@ dependencies:
   lottie: ^3.6.1
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
+  flutter_local_notifications: ^22.1.0
+  workmanager: ^0.10.10
 
 
 dev_dependencies:
@@ -120,6 +122,7 @@ flutter:
     - assets/models/
     - assets/models/alternates/
     - assets/disease_context/
+    - assets/crop_advisory/
     - assets/animations/
     - .env
 

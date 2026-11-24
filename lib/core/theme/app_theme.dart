@@ -38,6 +38,40 @@ class ZaraiColors {
 class AppTheme {
   static ThemeData get lightTheme => zaraiLightTheme;
 
+  /// Light theme for Urdu: Gulzar Nastaliq needs taller lines than Latin
+  /// and no letter-spacing (tracking breaks the joined letters apart).
+  static final ThemeData urduTheme = () {
+    TextStyle? nastaliq(TextStyle? s) {
+      if (s == null) return null;
+      final h = s.height ?? 1.0;
+      return s.copyWith(letterSpacing: 0, height: h < 1.6 ? 1.6 : h);
+    }
+
+    final t = zaraiLightTheme.textTheme;
+    return zaraiLightTheme.copyWith(
+      textTheme: TextTheme(
+        displayLarge: nastaliq(t.displayLarge),
+        displayMedium: nastaliq(t.displayMedium),
+        displaySmall: nastaliq(t.displaySmall),
+        headlineLarge: nastaliq(t.headlineLarge),
+        headlineMedium: nastaliq(t.headlineMedium),
+        headlineSmall: nastaliq(t.headlineSmall),
+        titleLarge: nastaliq(t.titleLarge),
+        titleMedium: nastaliq(t.titleMedium),
+        titleSmall: nastaliq(t.titleSmall),
+        bodyLarge: nastaliq(t.bodyLarge),
+        bodyMedium: nastaliq(t.bodyMedium),
+        bodySmall: nastaliq(t.bodySmall),
+        labelLarge: nastaliq(t.labelLarge),
+        labelMedium: nastaliq(t.labelMedium),
+        labelSmall: nastaliq(t.labelSmall),
+      ),
+      appBarTheme: zaraiLightTheme.appBarTheme.copyWith(
+        titleTextStyle: nastaliq(zaraiLightTheme.appBarTheme.titleTextStyle),
+      ),
+    );
+  }();
+
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,

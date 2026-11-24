@@ -49,6 +49,6 @@ class UserRepository {
     };
 
     final res = await _api.post('/api/v1/users/me/farm-plots', body);
-    return FarmPlot.fromJson(res);
+    return FarmPlot.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
 }
