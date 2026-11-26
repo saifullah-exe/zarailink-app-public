@@ -8,6 +8,7 @@ import 'package:record/record.dart';
 
 import '../../shared/widgets/z_icons.dart';
 import '../l10n/app_strings.dart';
+import 'offline_intent.dart';
 import 'voice_service.dart';
 import '../../shared/widgets/z_loader.dart';
 
@@ -35,6 +36,16 @@ class SilenceDetector {
 
 class VoiceMicButton extends ConsumerStatefulWidget {
   final Future<void> Function(String transcript) onTranscript;
+
+  /// Labels the on-phone command model may pick here (this screen's commands).
+  /// When set, a sure on-phone guess acts at once without the server, and when the
+  /// server can't be reached, [onOffline] gets the guess (or null: nothing usable).
+  final Set<String>? offlineLabels;
+  final Future<void> Function(OfflineGuess? guess)? onOffline;
+
+  /// False: always try the server first (a whole spoken sentence carries more than
+  /// one label, e.g. the listing form's quantity + price); the guess is the fallback.
+  final bool offlineFirst;
   final String? label;
   final bool compact;
   final String? tooltip;
@@ -43,6 +54,9 @@ class VoiceMicButton extends ConsumerStatefulWidget {
   const VoiceMicButton(
       {super.key,
       required this.onTranscript,
+      this.offlineLabels,
+      this.onOffline,
+      this.offlineFirst = true,
       this.label,
       this.compact = false,
       this.tooltip,
@@ -106,9 +120,21 @@ class _VoiceMicButtonState extends ConsumerState<VoiceMicButton> {
     try {
       path = await _rec.stop();
       if (path == null) return;
-      // UI language: in English mode Whisper writes English, so English commands match
-      final lang = ref.read(localeProvider).languageCode;
-      final text = await ref.read(voiceServiceProvider).transcribe(File(path), lang: lang);
+      final offline = widget.offlineLabels == null || widget.onOffline == null
+          ? null
+          : await ref.read(offlineIntentProvider).classify(path, allowed: widget.offlineLabels);
+      if (!mounted) return;
+      if (widget.offlineFirst && offline != null && offline.skipServer) return await widget.onOffline!(offline);
+      String text;
+      try {
+        // UI language: in English mode Whisper writes English, so English commands match
+        final lang = ref.read(localeProvider).languageCode;
+        text = await ref.read(voiceServiceProvider).transcribe(File(path), lang: lang);
+      } catch (e) {
+        // no server / no internet: the on-phone guess is all we have
+        if (widget.onOffline != null && offline != null) return await widget.onOffline!(offline);
+        rethrow;
+      }
       if (!mounted) return;
       await widget.onTranscript(text);
     } on VoiceNotConfigured {

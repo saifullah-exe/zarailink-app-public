@@ -26,6 +26,11 @@ const _voiceCrops = {
   'onion': 'Onion',
 };
 
+const _voiceGrades = {'gradeA': 'Premium', 'gradeB': 'Standard', 'gradeC': 'Economy'};
+
+/// On-phone model labels the listing form accepts said on their own (no internet needed).
+final spokenChoiceLabels = {..._voiceCrops.keys, ..._voiceGrades.keys, 'agent', 'manual'};
+
 /// Choices on the create-listing form (free-text fields stay in the screen's
 /// controllers).
 class ListingDraft {
@@ -148,6 +153,24 @@ class ListingDraftNotifier extends AutoDisposeNotifier<ListingDraft> {
   }
 
   void removePhoto(int i) => state = state.copyWith(photos: [...state.photos]..removeAt(i));
+
+  /// Sets one field from a single spoken choice (an on-phone model label: crop,
+  /// gradeA/B/C, agent/manual). Returns what was set (a value or a string key), or null.
+  String? applySpokenChoice(String label) {
+    final crop = _voiceCrops[label];
+    if (crop != null) {
+      state = state.copyWith(category: cropInfo(crop).category, crop: crop);
+      return crop;
+    }
+    final grade = _voiceGrades[label];
+    if (grade != null) {
+      setGrade(grade);
+      return grade;
+    }
+    if (label != 'agent' && label != 'manual') return null;
+    setAgent(label == 'agent');
+    return label == 'agent' ? 'mode_agent' : 'mode_manual';
+  }
 
   /// Applies a spoken listing ("40 man gandum 4000 rupay ...") to the form.
   /// Returns the text-field values, or null if nothing was understood.

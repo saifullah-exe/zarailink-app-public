@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/widgets/widgets.dart' show showZSnack;
 import '../l10n/app_strings.dart';
 import 'intent_router.dart';
+import 'offline_intent.dart';
 import 'voice_mic_button.dart';
 import 'voice_service.dart';
 
@@ -21,6 +23,12 @@ Future<bool> confirmByVoice(BuildContext context, String question) async {
         VoiceMicButton(
           compact: true,
           tooltip: c.tr('answer_by_voice'),
+          // yes / no works on the phone too, without the server
+          offlineLabels: const {'yes', 'no'},
+          onOffline: (g) async {
+            if (g != null && g.likely) return Navigator.pop(c, g.label == 'yes');
+            unawaited(speakAloud(voice, c.tr('say_yes_no')));
+          },
           onTranscript: (t) async {
             switch (offerReply(t)) {
               case OfferReply.accept:
@@ -38,4 +46,31 @@ Future<bool> confirmByVoice(BuildContext context, String question) async {
     ),
   );
   return yes == true;
+}
+
+/// Confirms a weak match by voice, says what is opening, then calls [open].
+/// [speak] false when the screen speaks for itself (the rates screen reads the rate).
+Future<void> actOnVoice(BuildContext context, VoiceIntent intent,
+    {required bool exact, bool speak = true, required VoidCallback open}) async {
+  final screen = context.tr('screen_${intent.name}');
+  if (!exact) {
+    final yes = await confirmByVoice(context, context.tr('did_you_mean', {'screen': screen}));
+    if (!yes || !context.mounted) return;
+  }
+  if (speak) {
+    final voice = ProviderScope.containerOf(context).read(voiceServiceProvider);
+    unawaited(speakAloud(voice, context.tr('opening', {'screen': screen})));
+  }
+  open();
+}
+
+/// The on-phone model's guess as a command; null when it is not good enough to act on.
+VoiceIntent? offlineCommand(OfflineGuess? g) =>
+    g != null && g.likely ? VoiceIntent.values.asNameMap()[g.label] : null;
+
+/// "Not understood" on screen and aloud.
+void sayNotUnderstood(BuildContext context, [String? heard]) {
+  showZSnack(context, heard == null ? context.tr('not_understood') : '${context.tr('not_understood')}: $heard');
+  final voice = ProviderScope.containerOf(context).read(voiceServiceProvider);
+  unawaited(speakAloud(voice, context.tr('say_again')));
 }

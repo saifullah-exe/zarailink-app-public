@@ -2,6 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:zarailink_app/core/l10n/app_strings.dart';
+import 'package:zarailink_app/core/voice/intent_router.dart';
+import 'package:zarailink_app/core/voice/offline_intent.dart';
+import 'package:zarailink_app/core/voice/voice_confirm.dart';
+import 'package:zarailink_app/core/voice/voice_mic_button.dart';
+import 'package:zarailink_app/features/home/voice_understanding.dart';
+import 'package:zarailink_app/features/market_insights/screens/market_insights_screen.dart';
+import 'package:zarailink_app/features/market_insights/widgets/insight_common.dart' show InsightsSide;
+import 'package:zarailink_app/features/profile/widgets/account_view.dart' show confirmLogout;
 import 'package:zarailink_app/features/marketplace/buyerside/BidsPage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/HomePage.dart';
 import 'package:zarailink_app/features/marketplace/buyerside/MarketPage.dart';
@@ -20,12 +28,57 @@ class MainPageBuyer extends ConsumerWidget {
 
   static const _titles = ['nav_home', 'nav_market', 'nav_negotiate', 'nav_my_bids', 'nav_profile'];
 
+  static const _tabFor = {
+    VoiceIntent.home: 0,
+    VoiceIntent.back: 0,
+    VoiceIntent.marketplace: 1,
+    VoiceIntent.negotiations: 2,
+    VoiceIntent.bids: 3,
+    VoiceIntent.profile: 4,
+  };
+
+  void _open(BuildContext context, WidgetRef ref, VoiceIntent intent, String? crop) {
+    final tab = _tabFor[intent];
+    if (tab != null) {
+      ref.read(buyerTabProvider.notifier).state = tab;
+    } else if (intent == VoiceIntent.logout) {
+      confirmLogout(context, ref);
+    } else {
+      Navigator.push(context, MaterialPageRoute(
+          builder: (_) => MarketInsightsScreen(side: InsightsSide.buyer, spokenCrop: crop)));
+    }
+  }
+
+  /// Buyer mic: tabs, mandi rates, logout (same rules as the farmer mic).
+  Future<void> _onTranscript(BuildContext context, WidgetRef ref, String text) async {
+    final heard = understandCommand(text, allowed: buyerIntents);
+    final intent = heard.intent;
+    if (intent == null) return sayNotUnderstood(context, text);
+    await actOnVoice(context, intent,
+        exact: heard.exact, speak: heard.rateCrop == null, open: () => _open(context, ref, intent, heard.rateCrop));
+  }
+
+  Future<void> _onOffline(BuildContext context, WidgetRef ref, OfflineGuess? guess) async {
+    final intent = offlineCommand(guess);
+    if (intent == null) return sayNotUnderstood(context);
+    await actOnVoice(context, intent, exact: guess!.sure, open: () => _open(context, ref, intent, null));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(buyerTabProvider);
     return Scaffold(
       backgroundColor: ZaraiColors.chuna,
-      appBar: ZAppBar(title: context.tr(_titles[tab]), showBack: false),
+      appBar: ZAppBar(title: context.tr(_titles[tab]), showBack: false, actions: [
+        VoiceMicButton(
+          compact: true,
+          tooltip: context.tr('speak_command'),
+          onTranscript: (t) => _onTranscript(context, ref, t),
+          offlineLabels: {for (final i in buyerIntents) i.name},
+          onOffline: (g) => _onOffline(context, ref, g),
+        ),
+        const SizedBox(width: 12),
+      ]),
       body: IndexedStack(
         index: tab,
         children: const [HomePage(), MarketPage(), NegotiationInboxScreen(), BidsPage(), ProfilePage()],

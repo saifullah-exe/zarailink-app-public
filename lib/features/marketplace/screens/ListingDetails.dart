@@ -1,3 +1,4 @@
+import 'package:zarailink_app/core/voice/offline_intent.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -86,6 +87,20 @@ class ListingState extends ConsumerState<Listingdetails> {
     unawaited(speakAloud(voice, '$summary ${context.tr('check_and_post')}'));
   }
 
+  /// No server: the on-phone model understands one choice at a time (crop,
+  /// grade, mode); numbers still need typing.
+  Future<void> _applyOffline(OfflineGuess? g) async {
+    final voice = ref.read(voiceServiceProvider);
+    final set = g != null && g.likely ? ref.read(listingDraftProvider.notifier).applySpokenChoice(g.label) : null;
+    if (set == null) {
+      showZSnack(context, context.tr('voice_offline_choices'));
+      unawaited(speakAloud(voice, context.tr('voice_offline_choices')));
+      return;
+    }
+    final shown = set.startsWith('mode_') ? context.tr(set) : context.trValue(set);
+    showZSnack(context, context.tr('voice_set', {'value': shown}), tone: ZTone.good);
+  }
+
   /// The crop isn't grown in the chosen district: say where it is grown and
   /// let the farmer pick one of those, or clear the district to choose again.
   Future<void> _wrongRegion(ListingDraft d) async {
@@ -118,7 +133,7 @@ class ListingState extends ConsumerState<Listingdetails> {
       body: ZScrollBody(
         padding: EdgeInsets.only(top: 8.h, bottom: 32.h),
         children: [
-          _VoiceFill(onTranscript: _applyVoice),
+          _VoiceFill(onTranscript: _applyVoice, onOffline: _applyOffline),
           Gap(20.h),
           const _ProductSection(),
           Gap(14.h),
@@ -292,7 +307,8 @@ class _Section extends StatelessWidget {
 /// (red while listening).
 class _VoiceFill extends StatelessWidget {
   final Future<void> Function(String) onTranscript;
-  const _VoiceFill({required this.onTranscript});
+  final Future<void> Function(OfflineGuess?) onOffline;
+  const _VoiceFill({required this.onTranscript, required this.onOffline});
 
   @override
   Widget build(BuildContext context) {
@@ -328,6 +344,9 @@ class _VoiceFill extends StatelessWidget {
           Gap(14.h),
           VoiceMicButton(
             onTranscript: onTranscript,
+            offlineLabels: spokenChoiceLabels,
+            onOffline: onOffline,
+            offlineFirst: false,
             builder: (context, recording, busy, onTap) {
               final bg = recording ? ZaraiColors.blight : ZaraiColors.sarson;
               final fg = recording ? Colors.white : ZaraiColors.sarsonInk;

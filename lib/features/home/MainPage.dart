@@ -21,9 +21,9 @@ import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart' show 
 import '../../../core/l10n/app_strings.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../core/voice/intent_router.dart';
+import '../../../core/voice/offline_intent.dart';
 import '../../../core/voice/voice_confirm.dart';
 import '../../../core/voice/voice_mic_button.dart';
-import '../../../core/voice/voice_service.dart';
 import '../marketplace/screens/MarketPlacePage.dart';
 import '../market_insights/screens/market_insights_screen.dart';
 import 'voice_understanding.dart';
@@ -76,7 +76,6 @@ class MainPage extends ConsumerWidget {
   /// Mic transcript -> screen. Weak (fuzzy-only) matches are confirmed first,
   /// and every outcome is spoken back (SDS FR11.1, FR11.2).
   Future<void> _onTranscript(BuildContext context, WidgetRef ref, String text) async {
-    final voice = ref.read(voiceServiceProvider);
     final heard = understandCommand(text, allowed: farmerIntents);
     final intent = heard.intent;
     if (intent == null) {
@@ -87,20 +86,23 @@ class MainPage extends ConsumerWidget {
         Navigator.push(context, MaterialPageRoute(builder: (_) => ZaraiHelpScreen(question: text)));
         return;
       }
-      showZSnack(context, '${context.tr('not_understood')}: $text');
-      unawaited(speakAloud(voice, context.tr('say_again')));
-      return;
+      return sayNotUnderstood(context, text);
     }
-    final screen = context.tr('screen_${intent.name}');
-    if (!heard.exact) {
-      final yes = await confirmByVoice(context, context.tr('did_you_mean', {'screen': screen}));
-      if (!yes || !context.mounted) return;
-    }
-    // the rates screen speaks the asked crop's rate itself
-    final crop = heard.rateCrop;
-    if (crop == null) unawaited(speakAloud(voice, context.tr('opening', {'screen': screen})));
-    if (context.mounted) _onVoiceIntent(context, ref, intent, crop: crop ?? heard.crop);
+    await _act(context, ref, intent, exact: heard.exact, rateCrop: heard.rateCrop, crop: heard.crop);
   }
+
+  /// The on-phone model's guess, used when it is sure or the server can't be reached.
+  Future<void> _onOffline(BuildContext context, WidgetRef ref, OfflineGuess? guess) async {
+    final intent = offlineCommand(guess);
+    if (intent == null) return sayNotUnderstood(context);
+    await _act(context, ref, intent, exact: guess!.sure);
+  }
+
+  Future<void> _act(BuildContext context, WidgetRef ref, VoiceIntent intent,
+          {required bool exact, String? rateCrop, String? crop}) =>
+      // the rates screen speaks the asked crop's rate itself
+      actOnVoice(context, intent,
+          exact: exact, speak: rateCrop == null, open: () => _onVoiceIntent(context, ref, intent, crop: rateCrop ?? crop));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -148,6 +150,8 @@ class MainPage extends ConsumerWidget {
         ],
         center: VoiceMicButton(
           onTranscript: (t) => _onTranscript(context, ref, t),
+          offlineLabels: {for (final i in farmerIntents) i.name},
+          onOffline: (g) => _onOffline(context, ref, g),
           builder: (context, recording, busy, onTap) => _DockedMic(recording: recording, busy: busy, onTap: onTap),
         ),
       ),

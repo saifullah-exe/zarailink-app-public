@@ -541,6 +541,12 @@ const _strings = <String, Map<String, String>>{
   'rate_spoken': {'en': 'The average rate for {crop} is Rs. {avg} per maund, from {n} listings.', 'ur': '{crop} کا اوسط ریٹ {avg} روپے فی من ہے، {n} لسٹنگز کے مطابق۔'},
   'rate_none': {'en': 'There are no {crop} listings right now.', 'ur': 'اس وقت {crop} کی کوئی لسٹنگ نہیں۔'},
   'answer_by_voice': {'en': 'Answer by voice', 'ur': 'بول کر جواب دیں'},
+  'speak_command': {'en': 'Speak a command', 'ur': 'بول کر حکم دیں'},
+  'voice_set': {'en': 'Set: {value}', 'ur': '{value} چن لیا گیا'},
+  'voice_offline_choices': {
+    'en': 'Without internet, say one choice at a time: the crop, the grade, or agent / manual. Please type quantity and price.',
+    'ur': 'انٹرنیٹ کے بغیر ایک وقت میں ایک چیز بولیں: فصل، گریڈ، یا ایجنٹ / خود۔ مقدار اور قیمت لکھ دیں۔'
+  },
   'say_yes_no': {'en': 'Please say yes or no.', 'ur': 'براہ کرم ہاں یا نہیں کہیں۔'},
   // Disease scan screen
   'ds_title': {'en': '{emoji} {crop} Disease Scanner', 'ur': '{emoji} {crop} کی بیماری کی جانچ'},
