@@ -99,10 +99,12 @@ class MainPage extends ConsumerWidget {
   }
 
   Future<void> _act(BuildContext context, WidgetRef ref, VoiceIntent intent,
-          {required bool exact, String? rateCrop, String? crop}) =>
-      // the rates screen speaks the asked crop's rate itself
-      actOnVoice(context, intent,
-          exact: exact, speak: rateCrop == null, open: () => _onVoiceIntent(context, ref, intent, crop: rateCrop ?? crop));
+      {required bool exact, String? rateCrop, String? crop}) async {
+    if (intent == VoiceIntent.guide) return speakGuide(context, 'guide_farmer_${ref.read(farmerTabProvider)}');
+    // the rates screen speaks the asked crop's rate itself
+    await actOnVoice(context, intent,
+        exact: exact, speak: rateCrop == null, open: () => _onVoiceIntent(context, ref, intent, crop: rateCrop ?? crop));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -152,7 +154,11 @@ class MainPage extends ConsumerWidget {
           onTranscript: (t) => _onTranscript(context, ref, t),
           offlineLabels: {for (final i in farmerIntents) i.name},
           onOffline: (g) => _onOffline(context, ref, g),
-          builder: (context, recording, busy, onTap) => _DockedMic(recording: recording, busy: busy, onTap: onTap),
+          builder: (context, recording, busy, onTap) => _DockedMic(
+              recording: recording,
+              busy: busy,
+              onTap: onTap,
+              onLongPress: () => speakGuide(context, 'guide_farmer_$tab')),
         ),
       ),
     );
@@ -181,8 +187,8 @@ class _ProfileButton extends StatelessWidget {
 /// stop icon while listening.
 class _DockedMic extends StatelessWidget {
   final bool recording, busy;
-  final VoidCallback onTap;
-  const _DockedMic({required this.recording, required this.busy, required this.onTap});
+  final VoidCallback onTap, onLongPress;
+  const _DockedMic({required this.recording, required this.busy, required this.onTap, required this.onLongPress});
 
   @override
   Widget build(BuildContext context) {
@@ -190,10 +196,11 @@ class _DockedMic extends StatelessWidget {
     final ink = recording ? Colors.white : ZaraiColors.sarsonInk;
     return Semantics(
       button: true,
-      label: context.tr(recording ? 'tap_to_stop' : 'speak'),
+      label: context.tr(recording ? 'tap_to_stop' : 'mic_hint'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
+        onLongPress: onLongPress,
         child: OverflowBox(
           maxHeight: double.infinity,
           alignment: Alignment.bottomCenter,

@@ -4,6 +4,8 @@ enum VoiceIntent {
   home, soil, disease, aiHelp, profile, marketplace, crop, insights, reels,
   // crop advisory, mandi sub-tabs, reels actions, app-wide
   cropHub, planting, addCrop, negotiations, orders, bids, reelsSearch, uploadReel, back, logout,
+  // "where am I / what can I say here?": the app reads the current screen's guide aloud
+  guide,
 }
 
 const _keywords = <VoiceIntent, List<String>>{
@@ -34,6 +36,8 @@ const _keywords = <VoiceIntent, List<String>>{
   VoiceIntent.uploadReel: ['اپلوڈ', 'اپ لوڈ', 'ویڈیو اپلوڈ', 'ویڈیو بناؤ', 'upload', 'upload video'],
   VoiceIntent.back: ['واپس', 'پیچھے جاؤ', 'پچھے', 'back', 'go back', 'wapas'],
   VoiceIntent.logout: ['لاگ آؤٹ', 'لاگ اؤٹ', 'logout', 'log out', 'sign out'],
+  VoiceIntent.guide: ['رہنمائی', 'میں کہاں ہوں', 'یہاں کیا ہے', 'کیا بولوں', 'کیا کہوں', 'میں کتھے آں', 'ایتھے کی اے',
+      'guide', 'where am i', 'what can i say', 'kahan hoon'],
 };
 
 /// Commands the farmer shell handles; the buyer shell has its own set.
@@ -41,11 +45,11 @@ const farmerIntents = {
   VoiceIntent.home, VoiceIntent.soil, VoiceIntent.disease, VoiceIntent.aiHelp, VoiceIntent.profile,
   VoiceIntent.marketplace, VoiceIntent.crop, VoiceIntent.insights, VoiceIntent.reels, VoiceIntent.cropHub,
   VoiceIntent.planting, VoiceIntent.addCrop, VoiceIntent.negotiations, VoiceIntent.orders,
-  VoiceIntent.reelsSearch, VoiceIntent.uploadReel, VoiceIntent.back, VoiceIntent.logout,
+  VoiceIntent.reelsSearch, VoiceIntent.uploadReel, VoiceIntent.back, VoiceIntent.logout, VoiceIntent.guide,
 };
 const buyerIntents = {
   VoiceIntent.home, VoiceIntent.marketplace, VoiceIntent.negotiations, VoiceIntent.bids, VoiceIntent.profile,
-  VoiceIntent.insights, VoiceIntent.back, VoiceIntent.logout,
+  VoiceIntent.insights, VoiceIntent.back, VoiceIntent.logout, VoiceIntent.guide,
 };
 
 final _neverFuzzy = {

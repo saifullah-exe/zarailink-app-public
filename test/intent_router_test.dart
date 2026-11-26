@@ -28,6 +28,10 @@ void main() {
       'واپس جاؤ': VoiceIntent.back,
       'لاگ آؤٹ کرو': VoiceIntent.logout,
       'میری فصلیں': VoiceIntent.crop, // still the listings
+      'میں کہاں ہوں': VoiceIntent.guide,
+      'یہاں کیا ہے': VoiceIntent.guide,
+      'کیا بولوں': VoiceIntent.guide,
+      'میں کتھے آں': VoiceIntent.guide,
     };
     cases.forEach((text, intent) => expect(matchIntent(text, allowed: farmerIntents), intent, reason: text));
   });

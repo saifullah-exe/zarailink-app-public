@@ -49,11 +49,18 @@ class MainPageBuyer extends ConsumerWidget {
     }
   }
 
+  /// Reads what this tab is and what to say (profile shares the farmer's wording).
+  void _guide(BuildContext context, WidgetRef ref) {
+    final tab = ref.read(buyerTabProvider);
+    speakGuide(context, tab == 4 ? 'guide_farmer_4' : 'guide_buyer_$tab');
+  }
+
   /// Buyer mic: tabs, mandi rates, logout (same rules as the farmer mic).
   Future<void> _onTranscript(BuildContext context, WidgetRef ref, String text) async {
     final heard = understandCommand(text, allowed: buyerIntents);
     final intent = heard.intent;
     if (intent == null) return sayNotUnderstood(context, text);
+    if (intent == VoiceIntent.guide) return _guide(context, ref);
     await actOnVoice(context, intent,
         exact: heard.exact, speak: heard.rateCrop == null, open: () => _open(context, ref, intent, heard.rateCrop));
   }
@@ -61,6 +68,7 @@ class MainPageBuyer extends ConsumerWidget {
   Future<void> _onOffline(BuildContext context, WidgetRef ref, OfflineGuess? guess) async {
     final intent = offlineCommand(guess);
     if (intent == null) return sayNotUnderstood(context);
+    if (intent == VoiceIntent.guide) return _guide(context, ref);
     await actOnVoice(context, intent, exact: guess!.sure, open: () => _open(context, ref, intent, null));
   }
 
@@ -70,12 +78,16 @@ class MainPageBuyer extends ConsumerWidget {
     return Scaffold(
       backgroundColor: ZaraiColors.chuna,
       appBar: ZAppBar(title: context.tr(_titles[tab]), showBack: false, actions: [
-        VoiceMicButton(
-          compact: true,
-          tooltip: context.tr('speak_command'),
-          onTranscript: (t) => _onTranscript(context, ref, t),
-          offlineLabels: {for (final i in buyerIntents) i.name},
-          onOffline: (g) => _onOffline(context, ref, g),
+        // long press: hear where you are and what you can say
+        GestureDetector(
+          onLongPress: () => _guide(context, ref),
+          child: VoiceMicButton(
+            compact: true,
+            tooltip: context.tr('mic_hint'),
+            onTranscript: (t) => _onTranscript(context, ref, t),
+            offlineLabels: {for (final i in buyerIntents) i.name},
+            onOffline: (g) => _onOffline(context, ref, g),
+          ),
         ),
         const SizedBox(width: 12),
       ]),

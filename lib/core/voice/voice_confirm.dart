@@ -68,6 +68,17 @@ Future<void> actOnVoice(BuildContext context, VoiceIntent intent,
 VoiceIntent? offlineCommand(OfflineGuess? g) =>
     g != null && g.likely ? VoiceIntent.values.asNameMap()[g.label] : null;
 
+/// Reads the guide for the screen in front of the user (string key [key]):
+/// where they are, what is here, what to say next. On screen too, for reading.
+void speakGuide(BuildContext context, String key) {
+  final text = context.tr(key);
+  ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 10)));
+  final voice = ProviderScope.containerOf(context).read(voiceServiceProvider);
+  unawaited(speakAloud(voice, text));
+}
+
 /// "Not understood" on screen and aloud.
 void sayNotUnderstood(BuildContext context, [String? heard]) {
   showZSnack(context, heard == null ? context.tr('not_understood') : '${context.tr('not_understood')}: $heard');

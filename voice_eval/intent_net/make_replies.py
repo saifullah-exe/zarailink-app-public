@@ -33,7 +33,8 @@ def replies() -> list[str]:
     screens = [v for k, v in s.items() if k.startswith('screen_')]
     return sorted({*(s['opening'].replace('{screen}', x) for x in screens),
                    *(s['did_you_mean'].replace('{screen}', x) for x in screens),
-                   *(s[k] for k in FIXED)})
+                   *(s[k] for k in FIXED),
+                   *(v for k, v in s.items() if k.startswith('guide_'))})  # "where am I" guide per screen
 
 
 async def main():

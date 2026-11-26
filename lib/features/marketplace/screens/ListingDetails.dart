@@ -1,3 +1,5 @@
+import 'package:zarailink_app/core/voice/intent_router.dart';
+import 'package:zarailink_app/core/voice/voice_confirm.dart';
 import 'package:zarailink_app/core/voice/offline_intent.dart';
 import 'dart:async';
 
@@ -68,6 +70,7 @@ class ListingState extends ConsumerState<Listingdetails> {
   }
 
   Future<void> _applyVoice(String transcript) async {
+    if (matchIntent(transcript, allowed: const {VoiceIntent.guide}) != null) return speakGuide(context, 'guide_listing');
     final voice = ref.read(voiceServiceProvider);
     final d = parseMandate(transcript);
     final texts = ref.read(listingDraftProvider.notifier).applyVoice(d);
@@ -91,6 +94,7 @@ class ListingState extends ConsumerState<Listingdetails> {
   /// grade, mode); numbers still need typing.
   Future<void> _applyOffline(OfflineGuess? g) async {
     final voice = ref.read(voiceServiceProvider);
+    if (g != null && g.likely && g.label == 'guide') return speakGuide(context, 'guide_listing');
     final set = g != null && g.likely ? ref.read(listingDraftProvider.notifier).applySpokenChoice(g.label) : null;
     if (set == null) {
       showZSnack(context, context.tr('voice_offline_choices'));
@@ -342,9 +346,12 @@ class _VoiceFill extends StatelessWidget {
             ],
           ),
           Gap(14.h),
-          VoiceMicButton(
+          // long press on the mic: hear what this form needs and how to say it
+          GestureDetector(
+            onLongPress: () => speakGuide(context, 'guide_listing'),
+            child: VoiceMicButton(
             onTranscript: onTranscript,
-            offlineLabels: spokenChoiceLabels,
+            offlineLabels: {...spokenChoiceLabels, 'guide'},
             onOffline: onOffline,
             offlineFirst: false,
             builder: (context, recording, busy, onTap) {
@@ -380,7 +387,7 @@ class _VoiceFill extends StatelessWidget {
                 ),
               );
             },
-          ),
+          )),
         ],
       ),
     );
