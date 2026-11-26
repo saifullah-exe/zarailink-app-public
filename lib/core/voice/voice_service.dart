@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -68,24 +69,38 @@ final voiceServiceProvider = Provider<VoiceService>((_) {
   return url.isEmpty ? NoVoiceService() : HttpVoiceService(url.replaceAll(RegExp(r'/+$'), ''));
 });
 
-/// Speaks [text] aloud via [voice]; does nothing if speech output is unavailable
-/// (no server set, server down), so callers never fail because of it.
+/// Speaks [text] aloud via [voice]; with no server, a fixed Urdu reply is played
+/// from the app's bundled clips (assets/voice_replies, voice_eval/intent_net/make_replies.py).
+/// Never fails, so callers don't have to care whether speech output is available.
 Future<void> speakAloud(VoiceService voice, String text) async {
   File? file;
   try {
     file = await voice.speak(text);
   } catch (_) {
-    return;
+    // server down: try the bundled clip below
   }
-  if (file == null) return;
+  final clip = file == null ? await bundledReply(text) : null;
+  if (file == null && clip == null) return;
   final player = AudioPlayer();
   try {
-    await player.play(DeviceFileSource(file.path));
+    await player.play(file != null ? DeviceFileSource(file.path) : AssetSource('voice_replies/$clip'));
     await player.onPlayerComplete.first.timeout(const Duration(seconds: 30));
   } catch (_) {
     // playback problems are not worth interrupting the farmer for
   } finally {
     await player.dispose();
-    file.delete().ignore();
+    file?.delete().ignore();
+  }
+}
+
+Future<Map<String, dynamic>>? _replies;
+
+/// File name of the bundled clip for [text], or null when there is none.
+Future<String?> bundledReply(String text) async {
+  try {
+    _replies ??= rootBundle.loadString('assets/voice_replies/index.json').then((s) => jsonDecode(s) as Map<String, dynamic>);
+    return (await _replies)![text] as String?;
+  } catch (_) {
+    return null;
   }
 }

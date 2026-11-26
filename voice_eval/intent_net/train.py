@@ -96,12 +96,16 @@ class LogMel(nn.Module):
         basis = np.concatenate([np.cos(2 * np.pi * k * n / 400), -np.sin(2 * np.pi * k * n / 400)]) * win
         self.register_buffer('basis', torch.tensor(basis, dtype=torch.float32)[:, None, :])
         self.register_buffer('mel', torch.tensor(mel_filters, dtype=torch.float32))  # (201, 80)
+        # reflect padding by 200 either side, as one constant gather (F.pad 'reflect' exports
+        # as a dynamic shape computation that breaks in TFLite)
+        idx = np.concatenate([np.arange(200, 0, -1), np.arange(WIN), np.arange(WIN - 2, WIN - 202, -1)])
+        self.register_buffer('reflect', torch.tensor(idx, dtype=torch.long))
 
     def forward(self, wave):                                   # (B, 64000)
-        x = F.pad(wave[:, None, :], (200, 200), mode='reflect')
+        x = wave[:, self.reflect][:, None, :]
         spec = F.conv1d(x, self.basis, stride=160)[:, :, :FRAMES]  # Whisper drops the last frame
         power = spec[:, :201] ** 2 + spec[:, 201:] ** 2
-        mel = torch.einsum('bft,fm->bmt', power, self.mel)
+        mel = F.conv1d(power, self.mel.T[:, :, None])         # filterbank as a 1x1 conv: TFLite-friendly
         logm = torch.log10(torch.clamp(mel, min=1e-10))
         logm = torch.maximum(logm, logm.amax(dim=(1, 2), keepdim=True) - 8.0)
         return (logm + 4.0) / 4.0                              # (B, 80, 400)
@@ -117,8 +121,8 @@ class Encoder(nn.Module):
 
     def forward(self, mel):
         e = self.enc
-        x = F.gelu(e.conv1(mel))
-        x = F.gelu(e.conv2(x)).permute(0, 2, 1)
+        x = F.gelu(e.conv1(mel), approximate='tanh')
+        x = F.gelu(e.conv2(x), approximate='tanh').permute(0, 2, 1)
         x = x + e.embed_positions.weight[:x.shape[1]]
         for layer in e.layers:
             x = layer(x, None)
@@ -140,7 +144,10 @@ class Head(nn.Module):
 def frontend():
     from transformers import WhisperFeatureExtractor, WhisperModel
     fe = WhisperFeatureExtractor.from_pretrained(WHISPER)
-    enc = WhisperModel.from_pretrained(WHISPER, attn_implementation='eager').encoder.eval()
+    # tanh GELU everywhere: exact GELU needs Erf, which plain TFLite lacks (the head is trained on
+    # these outputs, so the app's model and the trained one see the same encoder)
+    enc = WhisperModel.from_pretrained(WHISPER, attn_implementation='eager',
+                                       activation_function='gelu_pytorch_tanh').encoder.eval()
     return nn.Sequential(LogMel(fe.mel_filters), Encoder(enc)).eval()
 
 
@@ -156,7 +163,14 @@ def encode(front, waves: list[np.ndarray], bs=32) -> np.ndarray:
 
 def clips(folders):
     rows = []
+    nav = {r['id']: r['label'] for r in csv.DictReader(open(HERE.parent / 'nav_commands.csv', encoding='utf-8-sig'))}
     for d in folders:
+        if not (Path(d) / 'index.csv').exists():  # a Voice Studio folder: {id}_{speaker}_{condition}.wav
+            for f in sorted(Path(d).glob('*.wav')):
+                pid, speaker = f.stem.split('_')[:2]
+                if pid in nav:
+                    rows.append((f, nav[pid], speaker))
+            continue
         for r in csv.DictReader(open(Path(d) / 'index.csv', encoding='utf-8')):
             rows.append((Path(d) / r['file'], r['label'], r['speaker']))
     return rows

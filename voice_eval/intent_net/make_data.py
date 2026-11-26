@@ -44,8 +44,10 @@ def phrases(labels: set[str]) -> list[tuple[str, str, str]]:
     for name in ('test_statements.csv', 'prompts_pa.csv'):
         for r in read(name):
             action = dict(kv.split('=', 1) for kv in r['expect'].split(';') if '=' in kv).get('action')
+            # a whole listing sentence ("پچاس من گندم ... روپے") is not a short command either:
+            # 'unknown' sends it to the server, whose parser reads the numbers
             lab = action if r['feature'] == 'command' and action in labels else \
-                'unknown' if r['feature'] in ('faq', 'free') else None
+                'unknown' if r['feature'] in ('faq', 'free', 'listing') else None
             if lab:
                 out.append((f"{name[:4]}_{r['id']}", lab, r['text']))
     return out

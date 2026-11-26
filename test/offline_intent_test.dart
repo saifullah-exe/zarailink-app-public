@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -37,6 +38,27 @@ void main() {
     // reference numbers printed by the Python version on the same signal
     expect(y.indexWhere((v) => v != 0), 2721);
     expect(y.lastIndexWhere((v) => v != 0), 18719);
+  });
+
+  test('log-mel matches train.LogMel (Python reference values)', () {
+    final x = Float32List(48000);
+    for (var i = 0; i < 16000; i++) {
+      x[16000 + i] = 0.5 * math.sin(2 * math.pi * 440 * i / 16000);
+    }
+    final bytes = File('assets/models/voice_intent_mel.bin').readAsBytesSync();
+    final filters = bytes.buffer.asFloat32List(bytes.offsetInBytes, bytes.lengthInBytes ~/ 4);
+    final m = logMel(trimAndPad(readWav(wav(x))), filters); // (400 frames x 80), time first
+    double at(int t, int bin) => m[t * melBins + bin];
+    var best = 0;
+    for (var b = 1; b < melBins; b++) {
+      if (at(60, b) > at(60, best)) best = b;
+    }
+    expect(best, 11); // 440 Hz lands in mel bin 11
+    expect(at(60, 11), closeTo(1.438197, 1e-3));
+    expect(at(18, 10), closeTo(1.3494511, 1e-3));
+    expect(at(117, 11), closeTo(1.2929153, 1e-3));
+    expect(at(60, 40), closeTo(-0.561803, 1e-3)); // floor: max - 8
+    expect(m.reduce((a, b) => a + b) / m.length, closeTo(-0.53047913, 1e-3));
   });
 
   test('silence and very short clips do not crash', () {

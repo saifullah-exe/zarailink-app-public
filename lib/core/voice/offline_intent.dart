@@ -84,6 +84,63 @@ Float32List trimAndPad(Float32List x) {
   return out;
 }
 
+const frames = window ~/ 160, melBins = 80, _fftBins = 201;
+
+// Hann-windowed DFT tables (n_fft 400), built once per isolate.
+final _dft = () {
+  final re = Float64List(_fftBins * 400), im = Float64List(_fftBins * 400);
+  for (var n = 0; n < 400; n++) {
+    final w = 0.5 - 0.5 * math.cos(2 * math.pi * n / 400); // periodic Hann
+    for (var k = 0; k < _fftBins; k++) {
+      final a = 2 * math.pi * ((k * n) % 400) / 400;
+      re[k * 400 + n] = w * math.cos(a);
+      im[k * 400 + n] = -w * math.sin(a);
+    }
+  }
+  return (re, im);
+}();
+
+/// Whisper's log-mel of a 4 s window, time first (400 frames x 80), exactly as
+/// train.LogMel: reflect-pad 200, 400-point STFT every 160 samples (last frame
+/// dropped), power, [filters] (201 x 80, row = FFT bin), log10, floor at max - 8, (x + 4) / 4.
+Float32List logMel(Float32List wave, Float32List filters) {
+  final x = Float32List(window + 400);
+  for (var i = 0; i < 200; i++) {
+    x[i] = wave[200 - i];
+    x[200 + window + i] = wave[window - 2 - i];
+  }
+  x.setRange(200, 200 + window, wave);
+  final (re, im) = _dft;
+  final out = Float32List(frames * melBins);
+  final power = Float64List(_fftBins);
+  var top = double.negativeInfinity;
+  for (var t = 0; t < frames; t++) {
+    final o = t * 160;
+    for (var k = 0; k < _fftBins; k++) {
+      var a = 0.0, b = 0.0;
+      final row = k * 400;
+      for (var n = 0; n < 400; n++) {
+        a += x[o + n] * re[row + n];
+        b += x[o + n] * im[row + n];
+      }
+      power[k] = a * a + b * b;
+    }
+    for (var m = 0; m < melBins; m++) {
+      var e = 0.0;
+      for (var k = 0; k < _fftBins; k++) {
+        e += power[k] * filters[k * melBins + m];
+      }
+      final v = math.log(math.max(e, 1e-10)) / math.ln10;
+      out[t * melBins + m] = v;
+      if (v > top) top = v;
+    }
+  }
+  for (var i = 0; i < out.length; i++) {
+    out[i] = (math.max(out[i], top - 8) + 4) / 4;
+  }
+  return out;
+}
+
 /// Softmax over the labels in [allowed] only (the current screen's commands
 /// plus 'unknown'); null = all labels.
 OfflineGuess bestOf(List<double> logits, List<String> labels, Set<String>? allowed) {
@@ -99,15 +156,17 @@ OfflineGuess bestOf(List<double> logits, List<String> labels, Set<String>? allow
   return OfflineGuess(labels[best], 1 / sum); // the winner's softmax share
 }
 
-Float32List _prepare(String path) => trimAndPad(readWav(File(path).readAsBytesSync()));
+Float32List _prepare((String, Float32List) a) => logMel(trimAndPad(readWav(File(a.$1).readAsBytesSync())), a.$2);
 
 class OfflineIntent {
   static const _model = 'assets/models/voice_intent.tflite';
   static const _labelsAsset = 'assets/models/voice_intent_labels.json';
+  static const _melAsset = 'assets/models/voice_intent_mel.bin';
 
   Interpreter? _interpreter;
   IsolateInterpreter? _runner;
   List<String> _labels = const [];
+  late Float32List _filters;
   Future<bool>? _loading;
 
   /// False when the model is not bundled or fails to load; voice then uses the server only.
@@ -116,6 +175,8 @@ class OfflineIntent {
   Future<bool> _load() async {
     try {
       _labels = List<String>.from(jsonDecode(await rootBundle.loadString(_labelsAsset)) as List);
+      final mel = await rootBundle.load(_melAsset);
+      _filters = Float32List.fromList(mel.buffer.asFloat32List(mel.offsetInBytes, mel.lengthInBytes ~/ 4));
       _interpreter = await Interpreter.fromAsset(_model, options: InterpreterOptions()..threads = 4);
       _runner = await IsolateInterpreter.create(address: _interpreter!.address);
       return true;
@@ -128,9 +189,9 @@ class OfflineIntent {
   /// Which command the WAV at [path] is, among [allowed] labels; null if no model.
   Future<OfflineGuess?> classify(String path, {Set<String>? allowed}) async {
     if (!await load()) return null;
-    final wave = await compute(_prepare, path);
+    final mel = await compute(_prepare, (path, _filters));
     final output = [List<double>.filled(_labels.length, 0)];
-    await _runner!.run(wave.reshape([1, window]), output);
+    await _runner!.run(mel.reshape([1, frames, melBins]), output);
     return bestOf(output[0], _labels, allowed);
   }
 }
