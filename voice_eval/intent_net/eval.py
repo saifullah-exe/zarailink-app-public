@@ -30,7 +30,7 @@ def expected(labels):
     for name in ('test_statements.csv', 'prompts_pa.csv'):
         for r in csv.DictReader(train.HERE.parent.joinpath(name).open(encoding='utf-8-sig')):
             action = dict(kv.split('=', 1) for kv in r['expect'].split(';') if '=' in kv).get('action')
-            if r['feature'] in ('command', 'faq', 'free'):
+            if r['feature'] in ('command', 'faq', 'free', 'listing'):
                 exp[r['id']] = action if action in labels else 'unknown'
     return exp
 
