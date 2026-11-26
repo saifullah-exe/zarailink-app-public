@@ -99,7 +99,7 @@ class AccountView extends ConsumerWidget {
             SizedBox(
               height: 52.h,
               child: OutlinedButton.icon(
-                onPressed: () => _logout(context, ref),
+                onPressed: () => confirmLogout(context, ref),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: ZaraiColors.blight,
                   backgroundColor: ZaraiColors.surface,
@@ -178,19 +178,6 @@ class AccountView extends ConsumerWidget {
     ];
   }
 
-  Future<void> _logout(BuildContext context, WidgetRef ref) async {
-    final ok = await showZConfirm(
-      context,
-      title: context.tr('logout'),
-      message: context.tr('logout_q'),
-      confirmLabel: context.tr('logout'),
-      destructive: true,
-    );
-    if (!ok || !context.mounted) return;
-    await ref.read(accountControllerProvider.notifier).logout();
-    if (!context.mounted) return;
-    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
-  }
 
   void _upgradeToBuyer(BuildContext context) {
     showZSheet<void>(context, builder: (_) => const _UpgradeToBuyerSheet());
@@ -408,4 +395,19 @@ class _UpgradeToBuyerSheetState extends ConsumerState<_UpgradeToBuyerSheet> {
       ),
     );
   }
+}
+
+/// Asks first, then logs out and returns to the welcome screen (Profile button and voice "لاگ آؤٹ").
+Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
+  final ok = await showZConfirm(
+    context,
+    title: context.tr('logout'),
+    message: context.tr('logout_q'),
+    confirmLabel: context.tr('logout'),
+    destructive: true,
+  );
+  if (!ok || !context.mounted) return;
+  await ref.read(accountControllerProvider.notifier).logout();
+  if (!context.mounted) return;
+  Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
 }

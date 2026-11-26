@@ -1,6 +1,10 @@
 /// Maps a transcript (Urdu, Punjabi (Shahmukhi), or Roman) to an app
 /// destination. Keyword matching with 1-edit tolerance so STT slips still hit.
-enum VoiceIntent { home, soil, disease, aiHelp, profile, marketplace, crop, insights, reels }
+enum VoiceIntent {
+  home, soil, disease, aiHelp, profile, marketplace, crop, insights, reels,
+  // crop advisory, mandi sub-tabs, reels actions, app-wide
+  cropHub, planting, addCrop, negotiations, orders, bids, reelsSearch, uploadReel, back, logout,
+}
 
 const _keywords = <VoiceIntent, List<String>>{
   // 'ہم پر جاؤ' / 'ہم تے چلو': how Whisper writes "go home" (ہوم -> ہم); never said otherwise
@@ -17,6 +21,31 @@ const _keywords = <VoiceIntent, List<String>>{
   // the long phrases outweigh 'منڈی' alone: "منڈی کے ریٹ" means rates, not the mandi
   VoiceIntent.insights: ['ریٹ', 'قیمت', 'بھاؤ', 'بھاو', 'بھاء', 'منڈی کے ریٹ', 'منڈی کا ریٹ', 'منڈی کے بھاؤ',
       'rate', 'price', 'prices', 'bhao', 'bhav', 'market rate', 'market price', 'mandi rate'],
+  // longer than 'فصل' alone, so "فصل کا مشورہ" opens advisory, not the listings
+  VoiceIntent.cropHub: ['مشورہ', 'مشورے', 'دیکھ بھال', 'فصل کا مشورہ', 'فصل کی دیکھ بھال', 'زرعی مشورہ',
+      'advisory', 'crop advisory', 'crop hub', 'mashwara'],
+  // the plan screen only: "گندم کی بوائی کب کریں" is a question and stays with Zarai Madad's FAQ
+  VoiceIntent.planting: ['بوائی کا منصوبہ', 'بیجائی کا منصوبہ', 'کاشت کا منصوبہ', 'planting plan', 'sowing plan'],
+  VoiceIntent.addCrop: ['نئی فصل', 'فصل شامل', 'فصل لگائی', 'فصل درج', 'نویں فصل', 'add crop', 'new crop'],
+  VoiceIntent.negotiations: ['بات چیت', 'مذاکرات', 'سودے بازی', 'negotiation', 'negotiations', 'baat cheet'],
+  VoiceIntent.orders: ['آرڈر', 'آرڈرز', 'آڈر', 'order', 'orders'],
+  VoiceIntent.bids: ['بولیاں', 'میری بولی', 'bids', 'my bids', 'boli'],
+  VoiceIntent.reelsSearch: ['تلاش', 'ویڈیو تلاش', 'ریلز تلاش', 'ویڈیو ڈھونڈو', 'search video', 'explore'],
+  VoiceIntent.uploadReel: ['اپلوڈ', 'اپ لوڈ', 'ویڈیو اپلوڈ', 'ویڈیو بناؤ', 'upload', 'upload video'],
+  VoiceIntent.back: ['واپس', 'پیچھے جاؤ', 'پچھے', 'back', 'go back', 'wapas'],
+  VoiceIntent.logout: ['لاگ آؤٹ', 'لاگ اؤٹ', 'logout', 'log out', 'sign out'],
+};
+
+/// Commands the farmer shell handles; the buyer shell has its own set.
+const farmerIntents = {
+  VoiceIntent.home, VoiceIntent.soil, VoiceIntent.disease, VoiceIntent.aiHelp, VoiceIntent.profile,
+  VoiceIntent.marketplace, VoiceIntent.crop, VoiceIntent.insights, VoiceIntent.reels, VoiceIntent.cropHub,
+  VoiceIntent.planting, VoiceIntent.addCrop, VoiceIntent.negotiations, VoiceIntent.orders,
+  VoiceIntent.reelsSearch, VoiceIntent.uploadReel, VoiceIntent.back, VoiceIntent.logout,
+};
+const buyerIntents = {
+  VoiceIntent.home, VoiceIntent.marketplace, VoiceIntent.negotiations, VoiceIntent.bids, VoiceIntent.profile,
+  VoiceIntent.insights, VoiceIntent.back, VoiceIntent.logout,
 };
 
 final _neverFuzzy = {
@@ -54,14 +83,18 @@ class IntentMatch {
   const IntentMatch(this.intent, {required this.exact});
 }
 
-VoiceIntent? matchIntent(String transcript) => matchIntentDetailed(transcript)?.intent;
+VoiceIntent? matchIntent(String transcript, {Set<VoiceIntent>? allowed}) =>
+    matchIntentDetailed(transcript, allowed: allowed)?.intent;
 
-IntentMatch? matchIntentDetailed(String transcript) {
+/// [allowed]: only these commands can match (the current screen's commands);
+/// fewer candidates means fewer wrong screens.
+IntentMatch? matchIntentDetailed(String transcript, {Set<VoiceIntent>? allowed}) {
   final text = normalizeVoiceText(transcript);
   final tokens = text.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
   IntentMatch? best;
   var bestScore = 0;
   _keywords.forEach((intent, words) {
+    if (allowed != null && !allowed.contains(intent)) return;
     var score = 0;
     var exact = false;
     for (final w in words) {

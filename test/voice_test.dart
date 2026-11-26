@@ -33,7 +33,8 @@ void main() {
     });
     test('everyday words one letter from a keyword are not matched', () {
       expect(matchIntentDetailed('قسمت'), isNull); // "fate", not قیمت (price)
-      expect(matchIntentDetailed('پیچھے جاؤ'), isNull); // "go back", not بیچنے (sell)
+      // "go back" is the back command, never بیچنے (sell)
+      expect(matchIntentDetailed('پیچھے جاؤ')?.intent, VoiceIntent.back);
     });
   });
 

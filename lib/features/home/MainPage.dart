@@ -3,12 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/features/crop/screens/add_crop_screen.dart';
+import 'package:zarailink_app/features/crop/screens/crop_hub_screen.dart';
+import 'package:zarailink_app/features/crop/screens/planting_advisor_screen.dart';
 import 'package:zarailink_app/features/disease_detection/providers/disease_scan_provider.dart';
 import 'package:zarailink_app/features/disease_detection/providers/photo_guide_provider.dart';
 import 'package:zarailink_app/features/disease_detection/screens/disease_scan_screen.dart';
 import 'package:zarailink_app/features/home/HomeScreen.dart';
 import 'package:zarailink_app/features/profile/screens/farmer_profile_screen.dart';
+import 'package:zarailink_app/features/profile/widgets/account_view.dart' show confirmLogout;
+import 'package:zarailink_app/features/reels/screens/reel_explore_screen.dart';
 import 'package:zarailink_app/features/reels/screens/reels_screen.dart';
+import 'package:zarailink_app/features/reels/screens/upload_reel_screen.dart';
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
 import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 
@@ -42,15 +48,26 @@ class MainPage extends ConsumerWidget {
   static const _titleKeys = ['nav_home', 'nav_soil', 'nav_disease', 'nav_reels', 'nav_profile'];
 
   void _onVoiceIntent(BuildContext context, WidgetRef ref, VoiceIntent intent, {String? crop}) {
-    final tab = _tabFor[intent];
+    final tab = _tabFor[intent] ?? (intent == VoiceIntent.back ? 0 : null);
     if (tab != null) {
       ref.read(farmerTabProvider.notifier).state = tab;
       return;
     }
-    final screen = switch (intent) {
+    if (intent == VoiceIntent.logout) {
+      confirmLogout(context, ref);
+      return;
+    }
+    final Widget screen = switch (intent) {
       VoiceIntent.aiHelp => const ZaraiHelpScreen(),
       // "my crops" = the farmer's listings (first tab of the marketplace)
-      VoiceIntent.marketplace || VoiceIntent.crop => Marketplacepage(),
+      VoiceIntent.marketplace || VoiceIntent.crop => const Marketplacepage(),
+      VoiceIntent.negotiations => mandiAt(1),
+      VoiceIntent.orders => mandiAt(2),
+      VoiceIntent.cropHub => const CropHubScreen(),
+      VoiceIntent.planting => PlantingAdvisorScreen(initialCrop: crop),
+      VoiceIntent.addCrop => AddCropScreen(initialCrop: crop),
+      VoiceIntent.reelsSearch => const ReelExploreScreen(),
+      VoiceIntent.uploadReel => const UploadReelScreen(),
       _ => MarketInsightsScreen(spokenCrop: crop),
     };
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -60,7 +77,7 @@ class MainPage extends ConsumerWidget {
   /// and every outcome is spoken back (SDS FR11.1, FR11.2).
   Future<void> _onTranscript(BuildContext context, WidgetRef ref, String text) async {
     final voice = ref.read(voiceServiceProvider);
-    final heard = understandCommand(text);
+    final heard = understandCommand(text, allowed: farmerIntents);
     final intent = heard.intent;
     if (intent == null) {
       // not a screen name: a farming / app question
@@ -82,7 +99,7 @@ class MainPage extends ConsumerWidget {
     // the rates screen speaks the asked crop's rate itself
     final crop = heard.rateCrop;
     if (crop == null) unawaited(speakAloud(voice, context.tr('opening', {'screen': screen})));
-    if (context.mounted) _onVoiceIntent(context, ref, intent, crop: crop);
+    if (context.mounted) _onVoiceIntent(context, ref, intent, crop: crop ?? heard.crop);
   }
 
   @override

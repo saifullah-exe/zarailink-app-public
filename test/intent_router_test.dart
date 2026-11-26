@@ -15,4 +15,26 @@ void main() {
     cases.forEach((text, intent) => expect(matchIntent(text), intent, reason: text));
     expect(matchIntent('السلام علیکم'), isNull);
   });
+
+  test('new commands: crop advisory, mandi tabs, reels, back, logout', () {
+    const cases = {
+      'فصل کا مشورہ کھولو': VoiceIntent.cropHub,
+      'گندم کی بوائی کا منصوبہ': VoiceIntent.planting,
+      'نئی فصل شامل کرو': VoiceIntent.addCrop,
+      'بات چیت دکھاؤ': VoiceIntent.negotiations,
+      'میرے آرڈر': VoiceIntent.orders,
+      'ویڈیو اپلوڈ کرنی ہے': VoiceIntent.uploadReel,
+      'ویڈیو تلاش کرو': VoiceIntent.reelsSearch,
+      'واپس جاؤ': VoiceIntent.back,
+      'لاگ آؤٹ کرو': VoiceIntent.logout,
+      'میری فصلیں': VoiceIntent.crop, // still the listings
+    };
+    cases.forEach((text, intent) => expect(matchIntent(text, allowed: farmerIntents), intent, reason: text));
+  });
+
+  test('screen scope: a buyer command cannot open a farmer-only screen', () {
+    expect(matchIntent('میری بولیاں', allowed: buyerIntents), VoiceIntent.bids);
+    expect(matchIntent('میری بولیاں', allowed: farmerIntents), isNull);
+    expect(matchIntent('مٹی کھولو', allowed: buyerIntents), isNull);
+  });
 }
