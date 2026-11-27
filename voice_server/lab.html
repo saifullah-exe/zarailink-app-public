@@ -70,7 +70,10 @@
 <script>
 const $ = id => document.getElementById(id);
 const SCREENS = { home: 'ہوم', soil: 'مٹی کا تجزیہ', disease: 'بیماری کی پہچان', aiHelp: 'زرعی مدد',
-  profile: 'پروفائل', marketplace: 'منڈی', crop: 'میری فصلیں', insights: 'منڈی کے ریٹ' };
+  profile: 'پروفائل', marketplace: 'منڈی', crop: 'میری فصلیں', insights: 'منڈی کے ریٹ', reels: 'زرعی ویڈیوز',
+  cropHub: 'فصل کا مشورہ', planting: 'بوائی کا منصوبہ', addCrop: 'نئی فصل', negotiations: 'بات چیت', orders: 'آرڈرز',
+  bids: 'میری بولیاں', reelsSearch: 'ویڈیو تلاش', uploadReel: 'ویڈیو اپلوڈ', back: 'ہوم', logout: 'لاگ آؤٹ',
+  newListing: 'نئی لسٹنگ', myReels: 'میری ویڈیوز', savedReels: 'محفوظ ویڈیوز', language: 'زبان', guide: 'رہنمائی' };
 const CROPS = { wheat: 'گندم', maize: 'مکئی', rice: 'چاول', cotton: 'کپاس', potato: 'آلو', tomato: 'ٹماٹر', onion: 'پیاز', sugarcane: 'گنا' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -106,6 +109,9 @@ function describe(text) {
   if (c.action === 'faq') { home = `Opens Zarai Madad and answers: «${c.faq.question}»`; reply = c.faq.answer; }
   else if (c.action === 'none') { home = 'Not understood — asks the farmer to say it again'; reply = 'معاف کیجیے، سمجھ نہیں آیا۔ دوبارہ بولیں۔'; }
   else if (!c.exact) { home = `Unsure — asks “did you mean ${SCREENS[c.action]}?” (yes/no by voice)`; reply = `کیا آپ ${SCREENS[c.action]} کھولنا چاہتے ہیں؟`; }
+  else if (c.action === 'guide') { home = 'Reads aloud the guide for the screen that is open (where you are, what to say)'; reply = '(the guide of the current screen)'; }
+  else if (c.action === 'language') { home = 'Switches the app between Urdu and English'; reply = '(no reply: the app changes language)'; }
+  else if (c.action === 'logout') { home = 'Asks to confirm, then logs out'; reply = 'لاگ آؤٹ کھول رہے ہیں'; }
   else if (c.rateCrop) { home = `Opens ${SCREENS[c.action]} and speaks the ${c.rateCrop} rate from live listings`; reply = `${CROPS[c.rateCrop] ?? c.rateCrop} کا ریٹ سنایا جائے گا`; }
   else { home = `Opens ${SCREENS[c.action]}`; reply = `${SCREENS[c.action]} کھول رہے ہیں`; }
   const fields = [['Crop', CROPS[l.crop] ?? l.crop], ['Quantity (maund)', l.quantityMaund], ['Minimum price', l.reservationPrice],

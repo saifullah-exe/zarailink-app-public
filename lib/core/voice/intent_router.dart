@@ -13,6 +13,7 @@ enum VoiceIntent {
 }
 
 const _keywords = <VoiceIntent, List<String>>{
+  // Whisper's spellings are keywords too (voice_eval/server_test.py finds them).
   // 'ہم پر جاؤ' / 'ہم تے چلو': how Whisper writes "go home" (ہوم -> ہم); never said otherwise
   VoiceIntent.home: ['ہوم', 'ہوم پیج', 'گھر', 'ہم پر جاؤ', 'ہم پر چلو', 'ہم تے جاؤ', 'ہم تے چلو', 'home', 'ghar',
       'مین پیج', 'پہلا صفحہ', 'main page'],
@@ -21,10 +22,10 @@ const _keywords = <VoiceIntent, List<String>>{
       'sick', 'pest', 'pests', 'insect', 'fungus', 'spots', 'health', 'bemari', 'keera',
       'کیڑا لگ', 'کیڑے لگ', 'سونڈی', 'روگ', 'سکین', 'پتہ سکین', 'scan', 'scan leaf'],
   VoiceIntent.aiHelp: ['مدد', 'سوال', 'اے آئی', 'help', 'madad', 'sawal', 'question', 'assistant',
-      'زرعی دوست', 'زرعی ڈاکٹر', 'ماہر', 'پوچھنا', 'zarai dost', 'chatbot'],
+      'زرعی دوست', 'زری دوست', 'دوست', 'زرعی ڈاکٹر', 'ماہر', 'پوچھنا', 'zarai dost', 'chatbot'],
   VoiceIntent.profile: ['پروفائل', 'پروفیل', 'اکاؤنٹ', 'profile', 'account', 'settings',
       'میری معلومات', 'سیٹنگ', 'سیٹنگز', 'ترتیبات'],
-  VoiceIntent.reels: ['ریلز', 'ویڈیو', 'ویڈیوز', 'وڈیو', 'reels', 'reel', 'video', 'ویڈیواں', 'videos'],
+  VoiceIntent.reels: ['ریلز', 'ویڈیو', 'ویڈیوز', 'وڈیو', 'reels', 'reel', 'video', 'ویڈیواں', 'videos', 'وی ڈیو'],
   VoiceIntent.marketplace: ['منڈی', 'بازار', 'مارکیٹ', 'بیچنا', 'بیچنی', 'بیچنے', 'ویچنا', 'ویچنی', 'فروخت', 'خریدار',
       'market', 'mandi', 'bazar', 'sell', 'selling', 'buyer', 'buyers', 'bechna', 'bechni', 'bechne',
       'مال بیچنا', 'ویچݨا', 'خریداری', 'veechna'],
@@ -38,24 +39,24 @@ const _keywords = <VoiceIntent, List<String>>{
       'advisory', 'crop advisory', 'crop hub', 'mashwara',
       'فصل کا حال', 'فصل کی حالت', 'فصل دا حال', 'الرٹ', 'crop status'],
   // the plan screen only: "گندم کی بوائی کب کریں" is a question and stays with Zarai Madad's FAQ
-  VoiceIntent.planting: ['بوائی کا منصوبہ', 'بیجائی کا منصوبہ', 'کاشت کا منصوبہ', 'بوائی دا منصوبہ', 'بیجائی دا منصوبہ', 'planting plan', 'sowing plan'],
+  VoiceIntent.planting: ['بوائی کا منصوبہ', 'بیجائی کا منصوبہ', 'کاشت کا منصوبہ', 'بوائی دا منصوبہ', 'بیجائی دا منصوبہ', 'منصوبہ', 'planting plan', 'sowing plan'],
   VoiceIntent.addCrop: ['نئی فصل', 'فصل شامل', 'فصل لگائی', 'فصل درج', 'نویں فصل', 'add crop', 'new crop'],
   VoiceIntent.negotiations: ['بات چیت', 'مذاکرات', 'سودے بازی', 'negotiation', 'negotiations', 'baat cheet',
       'گل بات', 'چیٹ'],
   VoiceIntent.orders: ['آرڈر', 'آرڈرز', 'آڈر', 'order', 'orders',
       'میرے سودے', 'ڈیل', 'deal', 'deals'],
   VoiceIntent.bids: ['بولیاں', 'میری بولی', 'bids', 'my bids', 'boli', 'میریاں بولیاں', 'بڈز'],
-  VoiceIntent.reelsSearch: ['تلاش', 'ویڈیو تلاش', 'ریلز تلاش', 'ویڈیو ڈھونڈو', 'ویڈیو لبھو', 'ریلز میں تلاش', 'search video', 'explore'],
-  VoiceIntent.uploadReel: ['اپلوڈ', 'اپ لوڈ', 'ویڈیو اپلوڈ', 'ویڈیو بناؤ', 'upload', 'upload video',
+  VoiceIntent.reelsSearch: ['تلاش', 'ویڈیو تلاش', 'ریلز تلاش', 'ویڈیو ڈھونڈو', 'ویڈیو لبھو', 'ویڈیو لبو', 'ویڈیو لب ہو', 'ریلز میں تلاش', 'search video', 'explore'],
+  VoiceIntent.uploadReel: ['اپلوڈ', 'اپ لوڈ', 'ویڈیو اپلوڈ', 'ویڈیو بناؤ', 'upload', 'upload video', 'video بناؤ',
       'ویڈیو ڈالو', 'ویڈیو لگاؤ', 'ویڈیو پاؤ', 'ویڈیو ریکارڈ'],
   VoiceIntent.back: ['واپس', 'پیچھے جاؤ', 'پچھے', 'back', 'go back', 'wapas',
       'پیچھے', 'پچھلا صفحہ', 'بند کرو', 'بند کریں', 'close'],
   VoiceIntent.logout: ['لاگ آؤٹ', 'لاگ اؤٹ', 'logout', 'log out', 'sign out', 'باہر نکلو', 'سائن آؤٹ'],
   VoiceIntent.guide: ['رہنمائی', 'میں کہاں ہوں', 'یہاں کیا ہے', 'کیا بولوں', 'کیا کہوں', 'میں کتھے آں', 'ایتھے کی اے',
-      'guide', 'where am i', 'what can i say', 'kahan hoon',
+      'guide', 'where am i', 'what can i say', 'kahan hoon', 'میں کہا ہوں',
       'کون سا صفحہ', 'کیہڑا صفحہ', 'ہدایات', 'یہ کیا ہے', 'what is here'],
   // longer than 'لسٹنگ' / 'فصل' alone, so these open the new-listing form, not the list
-  VoiceIntent.newListing: ['نئی لسٹنگ', 'لسٹنگ بناؤ', 'لسٹنگ لگاؤ', 'لسٹنگ ڈالو', 'نویں لسٹنگ', 'اشتہار',
+  VoiceIntent.newListing: ['نئی لسٹنگ', 'لسٹنگ بناؤ', 'لسٹنگ لگاؤ', 'لسٹنگ ڈالو', 'نویں لسٹنگ', 'نوی لسٹنگ', 'اشتہار',
       'new listing', 'post listing', 'add listing'],
   // longer than 'ویڈیو' alone
   VoiceIntent.myReels: ['میری ویڈیوز', 'میری ویڈیو', 'میری ریلز', 'اپنی ویڈیوز', 'میریاں ویڈیواں', 'my videos', 'my reels'],
