@@ -110,3 +110,5 @@ zarai_brain/.cache/
 zarai_brain/local.env
 zarai_brain/**/__pycache__/
 zarai_brain/.pytest_cache/
+voice_eval/intent_net/out/
+voice_eval/results/server_test_audio/

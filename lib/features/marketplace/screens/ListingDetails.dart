@@ -1,3 +1,6 @@
+import 'package:zarailink_app/core/voice/intent_router.dart';
+import 'package:zarailink_app/core/voice/voice_confirm.dart';
+import 'package:zarailink_app/core/voice/offline_intent.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -67,6 +70,7 @@ class ListingState extends ConsumerState<Listingdetails> {
   }
 
   Future<void> _applyVoice(String transcript) async {
+    if (matchIntent(transcript, allowed: const {VoiceIntent.guide}) != null) return speakGuide(context, 'guide_listing');
     final voice = ref.read(voiceServiceProvider);
     final d = parseMandate(transcript);
     final texts = ref.read(listingDraftProvider.notifier).applyVoice(d);
@@ -84,6 +88,21 @@ class ListingState extends ConsumerState<Listingdetails> {
       duration: const Duration(seconds: 6),
     ));
     unawaited(speakAloud(voice, '$summary ${context.tr('check_and_post')}'));
+  }
+
+  /// No server: the on-phone model understands one choice at a time (crop,
+  /// grade, mode); numbers still need typing.
+  Future<void> _applyOffline(OfflineGuess? g) async {
+    final voice = ref.read(voiceServiceProvider);
+    if (g != null && g.likely && g.label == 'guide') return speakGuide(context, 'guide_listing');
+    final set = g != null && g.likely ? ref.read(listingDraftProvider.notifier).applySpokenChoice(g.label) : null;
+    if (set == null) {
+      showZSnack(context, context.tr('voice_offline_choices'));
+      unawaited(speakAloud(voice, context.tr('voice_offline_choices')));
+      return;
+    }
+    final shown = set.startsWith('mode_') ? context.tr(set) : context.trValue(set);
+    showZSnack(context, context.tr('voice_set', {'value': shown}), tone: ZTone.good);
   }
 
   /// The crop isn't grown in the chosen district: say where it is grown and
@@ -118,7 +137,7 @@ class ListingState extends ConsumerState<Listingdetails> {
       body: ZScrollBody(
         padding: EdgeInsets.only(top: 8.h, bottom: 32.h),
         children: [
-          _VoiceFill(onTranscript: _applyVoice),
+          _VoiceFill(onTranscript: _applyVoice, onOffline: _applyOffline),
           Gap(20.h),
           const _ProductSection(),
           Gap(14.h),
@@ -292,7 +311,8 @@ class _Section extends StatelessWidget {
 /// (red while listening).
 class _VoiceFill extends StatelessWidget {
   final Future<void> Function(String) onTranscript;
-  const _VoiceFill({required this.onTranscript});
+  final Future<void> Function(OfflineGuess?) onOffline;
+  const _VoiceFill({required this.onTranscript, required this.onOffline});
 
   @override
   Widget build(BuildContext context) {
@@ -326,8 +346,14 @@ class _VoiceFill extends StatelessWidget {
             ],
           ),
           Gap(14.h),
-          VoiceMicButton(
+          // long press on the mic: hear what this form needs and how to say it
+          GestureDetector(
+            onLongPress: () => speakGuide(context, 'guide_listing'),
+            child: VoiceMicButton(
             onTranscript: onTranscript,
+            offlineLabels: {...spokenChoiceLabels, 'guide'},
+            onOffline: onOffline,
+            offlineFirst: false,
             builder: (context, recording, busy, onTap) {
               final bg = recording ? ZaraiColors.blight : ZaraiColors.sarson;
               final fg = recording ? Colors.white : ZaraiColors.sarsonInk;
@@ -361,7 +387,7 @@ class _VoiceFill extends StatelessWidget {
                 ),
               );
             },
-          ),
+          )),
         ],
       ),
     );

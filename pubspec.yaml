@@ -124,6 +124,7 @@ flutter:
     - assets/disease_context/
     - assets/crop_advisory/
     - assets/animations/
+    - assets/voice_replies/
     - .env
 
   # Bundled so Urdu and prices render the same offline (see core/theme/app_theme.dart).

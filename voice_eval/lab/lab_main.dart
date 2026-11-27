@@ -19,7 +19,7 @@ external set _zlCheck(JSFunction f);
 String _num(double? v) => v == null ? '' : (v == v.roundToDouble() ? '${v.toInt()}' : '$v');
 
 String understandAll(String text) {
-  final c = understandCommand(text);
+  final c = understandCommand(text, allowed: farmerIntents); // the farmer mic
   final d = parseMandate(text);
   return jsonEncode({
     'normalized': normalizeVoiceText(text),

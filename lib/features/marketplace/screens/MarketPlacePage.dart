@@ -29,6 +29,12 @@ final marketRoleSyncProvider = FutureProvider.autoDispose<void>((ref) async {
   }
 });
 
+/// The farmer Mandi opened on tab [tab] (1 negotiations, 2 orders), e.g. by voice.
+Widget mandiAt(int tab) => ProviderScope(
+      overrides: [marketplaceTabProvider.overrideWith((_) => tab)],
+      child: const Marketplacepage(),
+    );
+
 /// Farmer marketplace: Sell | Negotiations | Orders.
 class Marketplacepage extends ConsumerWidget {
   const Marketplacepage({super.key});

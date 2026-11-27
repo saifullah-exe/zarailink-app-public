@@ -15,7 +15,7 @@ n13,ur,nav,home,ہوم پر جاؤ
 n14,ur,nav,profile,میری پروفائل کھولو
 n15,ur,nav,aiHelp,مجھے مدد چاہیے
 n16,ur,nav,aiHelp,اے آئی سے سوال پوچھنا ہے
-n17,ur,nav,none,پیچھے جاؤ
+n17,ur,nav,back,پیچھے جاؤ
 n18,ur,nav,none,السلام علیکم
 p01,pa,nav,soil,مٹی دی جانچ کرو
 p02,pa,nav,soil,زمین دا حال دسو
@@ -29,7 +29,7 @@ p09,pa,nav,insights,آلواں دا بھاء دسو
 p10,pa,nav,home,ہوم تے جاؤ
 p11,pa,nav,profile,میرا پروفائل کھولو
 p12,pa,nav,aiHelp,مینوں مدد چاہیدی اے
-p13,pa,nav,none,واپس جاؤ
+p13,pa,nav,back,واپس جاؤ
 m01,ur,mandate,na,میری کم از کم قیمت تین ہزار روپے فی من ہے
 m02,ur,mandate,na,گندم کی پچاس من فروخت کرنی ہے
 m03,ur,mandate,na,ترجیحی قیمت تین ہزار دو سو روپے رکھو

@@ -96,3 +96,33 @@ f011,ur,faq,خودکار سودا کیسے ہوتا ہے,action=faq;faq=zaraiage
 f012,ur,faq,آج موسم کیسا رہے گا,action=faq;faq=weather
 f013,ur,faq,گندم پر پیلی کنگی ہے کیا کروں,action=disease
 f014,ur,faq,مٹی کا ٹیسٹ کیسے کرواؤں,action=soil
+c035,ur,command,نئی لسٹنگ بناؤ,action=newListing
+c036,ur,command,فصل کا اشتہار لگاؤ,action=newListing
+c037,ur,command,میری ویڈیوز دکھاؤ,action=myReels
+c038,ur,command,محفوظ ویڈیوز کھولو,action=savedReels
+c039,ur,command,زبان بدلو,action=language
+c040,ur,command,انگریزی میں کرو,action=language
+c041,ur,command,ویڈیو بناؤ,action=uploadReel
+c042,ur,command,ویڈیو تلاش کرو,action=reelsSearch
+c043,ur,command,پتہ سکین کرو,action=disease
+c044,ur,command,گندم کا نرخ بتاؤ,action=insights;crop=wheat
+c045,ur,command,میرے سودے دکھاؤ,action=orders
+c046,ur,command,بند کرو,action=back
+c047,ur,command,ایپ سے باہر نکلو,action=logout
+c048,ur,command,یہ کون سا صفحہ ہے,action=guide
+c049,ur,command,میں کہاں ہوں,action=guide
+c050,ur,command,فصل کا مشورہ کھولو,action=cropHub
+c051,ur,command,بوائی کا منصوبہ کھولو,action=planting
+c052,ur,command,نئی فصل شامل کرو,action=addCrop
+c053,ur,command,زرعی دوست سے پوچھو,action=aiHelp
+c054,ur,command,سیٹنگز کھولو,action=profile
+c055,ur,command,ویڈیو دکھاؤ,action=reels
+c056,ur,command,آفر قبول کرو,action=none
+c057,pa,command,نویں لسٹنگ پاؤ,action=newListing
+c058,pa,command,میریاں ویڈیواں وکھاؤ,action=myReels
+c059,pa,command,بولی بدلو,action=language
+c060,pa,command,فصل نوں کیڑے لگ گئے نیں,action=disease
+c061,pa,command,گل بات کھولو,action=negotiations
+c062,pa,command,ویڈیو لبھو,action=reelsSearch
+c063,pa,command,میں کتھے آں,action=guide
+c064,pa,command,پچھے چلو,action=back

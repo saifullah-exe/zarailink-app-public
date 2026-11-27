@@ -23,8 +23,8 @@ Map<String, String> actual(String feature, String text) {
       };
     case 'offer':
       return {'reply': offerReply(text)?.name ?? 'none'};
-    default: // command, faq: what the main mic does
-      final c = understandCommand(text);
+    default: // command, faq: what the farmer's main mic does (same screen mask as the app)
+      final c = understandCommand(text, allowed: farmerIntents);
       return {'action': c.action, 'crop': c.rateCrop ?? '', 'faq': c.faq?.id ?? ''};
   }
 }

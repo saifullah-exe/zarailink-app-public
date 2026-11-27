@@ -12,17 +12,20 @@ class CommandUnderstanding {
   /// Crop whose rate to speak ('wheat'), for "گندم کا ریٹ".
   final String? rateCrop;
 
+  /// Crop named with planting / add-crop ("گندم کی بوائی" -> 'wheat').
+  final String? crop;
+
   /// FAQ answer when no screen matched (opens Zarai Madad).
   final FaqEntry? faq;
 
-  const CommandUnderstanding({this.intent, this.exact = false, this.rateCrop, this.faq});
+  const CommandUnderstanding({this.intent, this.exact = false, this.rateCrop, this.crop, this.faq});
 
   /// One word for logs and tests: a screen name, 'faq' or 'none'.
   String get action => intent?.name ?? (faq != null ? 'faq' : 'none');
 }
 
-CommandUnderstanding understandCommand(String transcript) {
-  final match = matchIntentDetailed(transcript);
+CommandUnderstanding understandCommand(String transcript, {Set<VoiceIntent>? allowed}) {
+  final match = matchIntentDetailed(transcript, allowed: allowed);
   if (match == null) return CommandUnderstanding(faq: matchFaq(transcript));
   if (match.intent == VoiceIntent.insights) {
     final d = parseMandate(transcript);
@@ -31,6 +34,9 @@ CommandUnderstanding understandCommand(String transcript) {
       return const CommandUnderstanding(intent: VoiceIntent.marketplace, exact: true);
     }
     return CommandUnderstanding(intent: match.intent, exact: match.exact, rateCrop: d.crop);
+  }
+  if (match.intent == VoiceIntent.planting || match.intent == VoiceIntent.addCrop) {
+    return CommandUnderstanding(intent: match.intent, exact: match.exact, crop: parseMandate(transcript).crop);
   }
   return CommandUnderstanding(intent: match.intent, exact: match.exact);
 }

@@ -103,9 +103,10 @@ SETS = {
     'commands': ('commands.csv', 'recordings'),                      # 57-phrase test set (RESULTS.md)
     'statements': ('test_statements.csv', 'recordings/statements'),  # 97 statements with expected outcomes
     'punjabi': ('prompts_pa.csv', 'dataset/punjabi'),                # Punjabi training prompts (PUNJABI_DATASET.md)
+    'navcmd': ('nav_commands.csv', 'dataset/nav'),                   # short commands for the on-phone model (intent_net)
     'synthetic': ('commands.csv', 'synthetic'),                      # TTS voices (make_synthetic.py), kept in EVAL_DIR
 }
-RECORDABLE = ('commands', 'statements', 'punjabi')
+RECORDABLE = ('commands', 'statements', 'punjabi', 'navcmd')
 SPEAKER_SHEET = re.compile(r'^speakers(_[a-z]{1,16})?\.csv$')  # one sheet per member prefix: speakers_sai.csv
 RUNS = DATA_DIR / 'results' / 'runs'  # {set}__{label}.csv: file,hyp,sec
 TRANSCRIPTS = re.compile(r'^transcripts(_[A-Za-z0-9-]{1,32})?\.csv$')
@@ -210,7 +211,7 @@ def eval_phrases(set: str = 'commands', speaker: str = '', condition: str = ''):
     done = []
     if SAFE.match(speaker) and SAFE.match(condition):
         done = [f.name.split('_')[0] for f in folder.glob(f'*_{speaker}_{condition}.wav')]
-    return [{'id': r['id'], 'lang': r['lang'], 'text': r['text'], 'feature': r.get('feature', ''),
+    return [{'id': r['id'], 'lang': r.get('lang', ''), 'text': r['text'], 'feature': r.get('feature', ''),
              'expect': r.get('expect', ''), 'done': r['id'] in done} for r in prompts.values()]
 
 

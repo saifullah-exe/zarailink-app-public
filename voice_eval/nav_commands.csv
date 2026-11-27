@@ -1,0 +1,156 @@
+id,label,group,text
+h1,home,nav,ہوم کھولو
+h2,home,nav,ہوم پر جاؤ
+h3,home,nav,گھر والا صفحہ
+h4,home,nav,ہوم تے چلو
+h5,home,nav,home
+s1,soil,nav,مٹی کا تجزیہ
+s2,soil,nav,مٹی کھولو
+s3,soil,nav,زمین کی جانچ
+s4,soil,nav,مٹی دی جانچ کرو
+d1,disease,nav,بیماری کی پہچان
+d2,disease,nav,پتوں کی بیماری دیکھو
+d3,disease,nav,فصل کو بیماری لگ گئی ہے
+d4,disease,nav,پتے تے داغ نیں
+d5,disease,nav,سنڈی لگ گئی
+a1,aiHelp,nav,مدد چاہیے
+a2,aiHelp,nav,زرعی مدد کھولو
+a3,aiHelp,nav,سوال پوچھنا ہے
+a4,aiHelp,nav,مینوں مدد چاہیدی اے
+p1,profile,nav,پروفائل کھولو
+p2,profile,nav,میرا اکاؤنٹ
+p3,profile,nav,پروفائل دکھاؤ
+p4,profile,nav,میرا پروفائل
+m1,marketplace,nav,منڈی کھولو
+m2,marketplace,nav,مجھے فصل بیچنی ہے
+m3,marketplace,nav,منڈی وچ چلو
+m4,marketplace,nav,بازار کھولو
+m5,marketplace,nav,مال ویچنا اے
+c1,crop,nav,میری فصلیں
+c2,crop,nav,میری لسٹنگ دکھاؤ
+c3,crop,nav,اپنی فصلاں دکھاؤ
+i1,insights,nav,منڈی کے ریٹ
+i2,insights,nav,گندم کا ریٹ
+i3,insights,nav,آج کا بھاؤ کیا ہے
+i4,insights,nav,کنک دا ریٹ دسو
+i5,insights,nav,کپاس کی قیمت
+r1,reels,nav,ریلز کھولو
+r2,reels,nav,ویڈیو دکھاؤ
+r3,reels,nav,زرعی ویڈیوز
+r4,reels,nav,ویڈیو ویکھنی اے
+ch1,cropHub,nav,فصل کا مشورہ
+ch2,cropHub,nav,فصل کی دیکھ بھال
+ch3,cropHub,nav,زرعی مشورہ کھولو
+ch4,cropHub,nav,فصل دا مشورہ
+pl1,planting,nav,بوائی کا منصوبہ
+pl2,planting,nav,بوائی کا منصوبہ کھولو
+pl3,planting,nav,کاشت کا منصوبہ
+pl4,planting,nav,بیجائی دا منصوبہ
+ac1,addCrop,nav,نئی فصل شامل کرو
+ac2,addCrop,nav,نئی فصل
+ac3,addCrop,nav,میں نے فصل لگائی ہے
+ac4,addCrop,nav,نویں فصل لکھو
+ng1,negotiations,nav,بات چیت دکھاؤ
+ng2,negotiations,nav,سودے بازی
+ng3,negotiations,nav,خریدار سے بات چیت
+ng4,negotiations,nav,گل بات کھولو
+o1,orders,nav,میرے آرڈر
+o2,orders,nav,آرڈرز دکھاؤ
+o3,orders,nav,آرڈر کھولو
+o4,orders,nav,میرے آرڈر دکھاؤ
+b1,bids,nav,میری بولیاں
+b2,bids,nav,بولیاں دکھاؤ
+b3,bids,nav,میری بولی
+b4,bids,nav,میریاں بولیاں
+rs1,reelsSearch,nav,ویڈیو تلاش کرو
+rs2,reelsSearch,nav,ویڈیو ڈھونڈو
+rs3,reelsSearch,nav,ریلز میں تلاش
+rs4,reelsSearch,nav,ویڈیو لبھو
+u1,uploadReel,nav,ویڈیو اپلوڈ کرو
+u2,uploadReel,nav,اپلوڈ کرنی ہے
+u3,uploadReel,nav,ویڈیو بناؤ
+u4,uploadReel,nav,ویڈیو پاؤ
+bk1,back,nav,واپس جاؤ
+bk2,back,nav,پیچھے جاؤ
+bk3,back,nav,واپس
+bk4,back,nav,پچھے چلو
+lo1,logout,nav,لاگ آؤٹ کرو
+lo2,logout,nav,لاگ آؤٹ
+lo3,logout,nav,ایپ سے باہر نکلو
+y1,yes,answer,ہاں
+y2,yes,answer,جی ہاں
+y3,yes,answer,ٹھیک ہے
+y4,yes,answer,قبول ہے
+y5,yes,answer,ہاں جی
+y6,yes,answer,منظور ہے
+n1,no,answer,نہیں
+n2,no,answer,جی نہیں
+n3,no,answer,نئیں
+n4,no,answer,منظور نہیں
+n5,no,answer,رد کر دو
+n6,no,answer,نہ جی
+cw1,wheat,crop,گندم
+cw2,wheat,crop,کنک
+cr1,rice,crop,چاول
+cr2,rice,crop,دھان
+cc1,cotton,crop,کپاس
+cc2,cotton,crop,نرما
+cs1,sugarcane,crop,گنا
+cs2,sugarcane,crop,کماد
+cm1,maize,crop,مکئی
+cm2,maize,crop,مکی
+cp1,potato,crop,آلو
+cp2,potato,crop,آلو کی فصل
+ct1,tomato,crop,ٹماٹر
+ct2,tomato,crop,ٹماٹر کی فصل
+cl1,chilli,crop,مرچ
+cl2,chilli,crop,ہری مرچ
+co1,onion,crop,پیاز
+co2,onion,crop,گنڈا
+ga1,gradeA,grade,اے گریڈ
+ga2,gradeA,grade,پہلا درجہ
+ga3,gradeA,grade,گریڈ اے
+gb1,gradeB,grade,بی گریڈ
+gb2,gradeB,grade,دوسرا درجہ
+gb3,gradeB,grade,گریڈ بی
+gc1,gradeC,grade,سی گریڈ
+gc2,gradeC,grade,تیسرا درجہ
+gc3,gradeC,grade,گریڈ سی
+ma1,agent,mode,زرعی ایجنٹ
+ma2,agent,mode,ایجنٹ کرے
+ma3,agent,mode,خود کار
+mm1,manual,mode,خود کروں گا
+mm2,manual,mode,مینول
+mm3,manual,mode,میں آپ کراں گا
+gd1,guide,nav,میں کہاں ہوں
+gd2,guide,nav,یہاں کیا ہے
+gd3,guide,nav,کیا بولوں
+gd4,guide,nav,رہنمائی کرو
+gd5,guide,nav,میں کتھے آں
+gd6,guide,nav,ایتھے کی اے
+h6,home,nav,مین پیج کھولو
+d6,disease,nav,پتہ سکین کرو
+d7,disease,nav,فصل نوں کیڑا لگ گیا
+a5,aiHelp,nav,زرعی دوست سے پوچھو
+p5,profile,nav,سیٹنگز کھولو
+i6,insights,nav,گندم کا نرخ
+ch5,cropHub,nav,میری فصل کا حال
+ng5,negotiations,nav,چیٹ کھولو
+o5,orders,nav,میرے سودے
+bk5,back,nav,بند کرو
+lo4,logout,nav,باہر نکلو
+gd7,guide,nav,یہ کون سا صفحہ ہے
+nl1,newListing,nav,نئی لسٹنگ بناؤ
+nl2,newListing,nav,لسٹنگ لگاؤ
+nl3,newListing,nav,نویں لسٹنگ پاؤ
+nl4,newListing,nav,فصل کا اشتہار لگاؤ
+my1,myReels,nav,میری ویڈیوز
+my2,myReels,nav,اپنی ویڈیوز دکھاؤ
+my3,myReels,nav,میریاں ویڈیواں
+sv1,savedReels,nav,محفوظ ویڈیوز
+sv2,savedReels,nav,سیو کی ہوئی ویڈیو
+sv3,savedReels,nav,محفوظ کیتیاں ویڈیواں
+lg1,language,nav,زبان بدلو
+lg2,language,nav,انگریزی میں کرو
+lg3,language,nav,اردو میں کرو
+lg4,language,nav,بولی بدلو
