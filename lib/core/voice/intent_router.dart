@@ -51,12 +51,12 @@ const _keywords = <VoiceIntent, List<String>>{
       'ویڈیو ڈالو', 'ویڈیو لگاؤ', 'ویڈیو پاؤ', 'ویڈیو ریکارڈ'],
   VoiceIntent.back: ['واپس', 'پیچھے جاؤ', 'پچھے', 'back', 'go back', 'wapas',
       'پیچھے', 'پچھلا صفحہ', 'بند کرو', 'بند کریں', 'close'],
-  VoiceIntent.logout: ['لاگ آؤٹ', 'لاگ اؤٹ', 'logout', 'log out', 'sign out', 'باہر نکلو', 'سائن آؤٹ'],
+  VoiceIntent.logout: ['لاگ آؤٹ', 'لاگ اؤٹ', 'logout', 'log out', 'sign out', 'باہر نکلو', 'بہر نکلو', 'سائن آؤٹ'],
   VoiceIntent.guide: ['رہنمائی', 'میں کہاں ہوں', 'یہاں کیا ہے', 'کیا بولوں', 'کیا کہوں', 'میں کتھے آں', 'ایتھے کی اے',
       'guide', 'where am i', 'what can i say', 'kahan hoon', 'میں کہا ہوں',
-      'کون سا صفحہ', 'کیہڑا صفحہ', 'ہدایات', 'یہ کیا ہے', 'what is here'],
+      'کون سا صفحہ', 'کونسا صفحہ', 'کیہڑا صفحہ', 'ہدایات', 'یہ کیا ہے', 'what is here'],
   // longer than 'لسٹنگ' / 'فصل' alone, so these open the new-listing form, not the list
-  VoiceIntent.newListing: ['نئی لسٹنگ', 'لسٹنگ بناؤ', 'لسٹنگ لگاؤ', 'لسٹنگ ڈالو', 'نویں لسٹنگ', 'نوی لسٹنگ', 'اشتہار',
+  VoiceIntent.newListing: ['نئی لسٹنگ', 'لسٹنگ بناؤ', 'لسٹنگ لگاؤ', 'لسٹنگ ڈالو', 'نویں لسٹنگ', 'نوی لسٹنگ', 'نویلسٹنگ', 'اشتہار',
       'new listing', 'post listing', 'add listing'],
   // longer than 'ویڈیو' alone
   VoiceIntent.myReels: ['میری ویڈیوز', 'میری ویڈیو', 'میری ریلز', 'اپنی ویڈیوز', 'میریاں ویڈیواں', 'my videos', 'my reels'],
