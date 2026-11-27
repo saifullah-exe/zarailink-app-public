@@ -1144,6 +1144,11 @@ const _strings = <String, Map<String, String>>{
   'mi_other': {'en': 'Other districts', 'ur': 'دیگر اضلاع'},
   'mi_other_note': {'en': "Districts with fewer than 5 listings are grouped under 'Other districts' to protect sellers' privacy.", 'ur': '5 سے کم لسٹنگز والے اضلاع رازداری کے لیے "دیگر اضلاع" میں شامل ہیں۔'},
   'mi_updated': {'en': 'Updated {date}', 'ur': '{date} کو تازہ کیا گیا'},
+  'mi_trend_up': {'en': 'It is up {pct}% this week.', 'ur': 'اس ہفتے قیمت {pct} فیصد بڑھی ہے۔'},
+  'mi_trend_down': {'en': 'It is down {pct}% this week.', 'ur': 'اس ہفتے قیمت {pct} فیصد کم ہوئی ہے۔'},
+  'mi_trend_flat': {'en': 'It has held steady this week.', 'ur': 'اس ہفتے قیمت تقریباً ایک جیسی رہی۔'},
+  'mi_asking_spoken': {'en': 'On ZaraiLink, sellers are asking Rs. {avg} per maund on average, across {n} listings.', 'ur': 'زرعی لنک پر {n} لسٹنگز میں اوسط مانگی گئی قیمت {avg} روپے فی من ہے۔'},
+  'mi_week_spoken': {'en': 'Next week it is expected around Rs. {price}.', 'ur': 'اگلے ہفتے تقریباً {price} روپے کی توقع ہے۔'},
   'mi_rate_spoken': {'en': '{crop} is selling for about Rs. {price} per maund in Punjab mandis.', 'ur': 'پنجاب کی منڈیوں میں {crop} کا ریٹ تقریباً {price} روپے فی من ہے۔'},
   // AMIS crop names
   'v:Rice Basmati': {'en': 'Rice Basmati', 'ur': 'باسمتی چاول'},

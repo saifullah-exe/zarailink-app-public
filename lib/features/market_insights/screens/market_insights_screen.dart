@@ -57,37 +57,56 @@ class _MarketInsightsScreenState extends ConsumerState<MarketInsightsScreen> {
     if (spoken != null) WidgetsBinding.instance.addPostFrameCallback((_) => _speakRate(spoken));
   }
 
-  /// "Wheat: 4,200 rupees a maund in Punjab mandis". Crops AMIS doesn't
-  /// report fall back to the ZaraiLink listing average.
+  /// Spoken analysis for "گندم کا ریٹ": mandi price, this week's change,
+  /// ZaraiLink asking price, 7-day forecast and the sell/buy advice. Whatever
+  /// fails to load is left out; crops AMIS doesn't report get the listings only.
   Future<void> _speakRate(String spoken) async {
     final voice = ref.read(voiceServiceProvider);
     final amis = amisCropFor(spoken);
     final listingCrop = spoken[0].toUpperCase() + spoken.substring(1);
-    String? text;
-    if (amis != null) {
-      try {
-        final t = await ref.read(priceTrendProvider((crop: amis, district: null, period: PricePeriod.week)).future);
-        if (t.latest case final p? when mounted) {
-          text = context.tr('mi_rate_spoken', {'crop': context.trValue(amis), 'price': p.median.toStringAsFixed(0)});
-        }
-      } catch (_) {
-        // no mandi price: try the listings below
-      }
-    }
-    try {
-      if (text == null) {
-        final r = rateFor(await ref.read(mandiRatesProvider.future), spoken);
-        if (!mounted) return;
-        final name = context.trValue(listingCrop);
-        text = r == null
-            ? context.tr('rate_none', {'crop': name})
-            : context.tr('rate_spoken', {'crop': name, 'avg': r.avg.toStringAsFixed(0), 'n': '${r.listings}'});
-      }
-    } catch (_) {
-      if (!mounted) return;
-      text = context.tr('rate_none', {'crop': context.trValue(amis ?? listingCrop)});
-    }
-    if (mounted) unawaited(speakAloud(voice, text));
+    Future<T?> orNull<T>(Future<T> f) => f.then<T?>((v) => v, onError: (_) => null);
+    // started together: the farmer is waiting on the slowest one, not the sum
+    final trendF = amis == null
+        ? null
+        : orNull(ref.read(priceTrendProvider((crop: amis, district: null, period: PricePeriod.week)).future));
+    final adviceF = amis == null ? null : orNull(ref.read(adviceProvider(amis).future));
+    final ratesF = orNull(ref.read(mandiRatesProvider.future));
+    final trend = await trendF, advice = await adviceF, rates = await ratesF;
+    if (!mounted) return;
+
+    String rs(double v) => v.toStringAsFixed(0);
+    final name = context.trValue(amis ?? listingCrop);
+    final p = trend?.latest;
+    final r = rates == null ? null : rateFor(rates, spoken);
+    final change = trend?.changePct;
+    final week = advice?.predictedPrice7d;
+    final buyer = widget.side == InsightsSide.buyer;
+    final text = [
+      if (p != null) context.tr('mi_rate_spoken', {'crop': name, 'price': rs(p.median)}),
+      if (p != null && change != null)
+        context.tr(change.abs() < 1 ? 'mi_trend_flat' : (change > 0 ? 'mi_trend_up' : 'mi_trend_down'),
+            {'pct': rs(change.abs())}),
+      if (r != null)
+        p == null
+            ? context.tr('rate_spoken', {'crop': name, 'avg': rs(r.avg), 'n': '${r.listings}'})
+            : context.tr('mi_asking_spoken', {'avg': rs(r.avg), 'n': '${r.listings}'})
+      else if (p == null)
+        context.tr('rate_none', {'crop': name}),
+      if (week != null) context.tr('mi_week_spoken', {'price': rs(week)}),
+      if (advice != null)
+        context.tr(buyer
+            ? switch (advice.buyerSignal) {
+                BuyerSignal.buyNow => 'mi_sig_buy_now',
+                BuyerSignal.wait => 'mi_sig_wait',
+                BuyerSignal.neutral => 'mi_sig_neutral',
+              }
+            : switch (advice.sellerSignal) {
+                SellerSignal.hold => 'mi_sig_hold',
+                SellerSignal.sellNow => 'mi_sig_sell_now',
+                SellerSignal.neutral => 'mi_sig_neutral',
+              }),
+    ].join(' ');
+    unawaited(speakAloud(voice, text));
   }
 
   Future<void> _refresh() async {
