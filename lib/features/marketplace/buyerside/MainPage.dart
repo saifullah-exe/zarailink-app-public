@@ -61,6 +61,10 @@ class MainPageBuyer extends ConsumerWidget {
     final intent = heard.intent;
     if (intent == null) return sayNotUnderstood(context, text);
     if (intent == VoiceIntent.guide) return _guide(context, ref);
+    if (intent == VoiceIntent.language) {
+      toggleAppLanguage(context);
+      return;
+    }
     await actOnVoice(context, intent,
         exact: heard.exact, speak: heard.rateCrop == null, open: () => _open(context, ref, intent, heard.rateCrop));
   }
@@ -69,6 +73,10 @@ class MainPageBuyer extends ConsumerWidget {
     final intent = offlineCommand(guess);
     if (intent == null) return sayNotUnderstood(context);
     if (intent == VoiceIntent.guide) return _guide(context, ref);
+    if (intent == VoiceIntent.language) {
+      toggleAppLanguage(context);
+      return;
+    }
     await actOnVoice(context, intent, exact: guess!.sure, open: () => _open(context, ref, intent, null));
   }
 

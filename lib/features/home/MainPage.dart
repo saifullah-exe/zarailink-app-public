@@ -12,7 +12,11 @@ import 'package:zarailink_app/features/disease_detection/screens/disease_scan_sc
 import 'package:zarailink_app/features/home/HomeScreen.dart';
 import 'package:zarailink_app/features/profile/screens/farmer_profile_screen.dart';
 import 'package:zarailink_app/features/profile/widgets/account_view.dart' show confirmLogout;
+import 'package:zarailink_app/features/marketplace/screens/ListingDetails.dart';
+import 'package:zarailink_app/features/reels/providers/reels_providers.dart' show ReelFeedKey;
+import 'package:zarailink_app/features/reels/screens/my_reels_screen.dart';
 import 'package:zarailink_app/features/reels/screens/reel_explore_screen.dart';
+import 'package:zarailink_app/features/reels/screens/reel_grid_screen.dart';
 import 'package:zarailink_app/features/reels/screens/reels_screen.dart';
 import 'package:zarailink_app/features/reels/screens/upload_reel_screen.dart';
 import 'package:zarailink_app/features/soil_analysis/screens/soilanalysis.dart';
@@ -68,6 +72,10 @@ class MainPage extends ConsumerWidget {
       VoiceIntent.addCrop => AddCropScreen(initialCrop: crop),
       VoiceIntent.reelsSearch => const ReelExploreScreen(),
       VoiceIntent.uploadReel => const UploadReelScreen(),
+      VoiceIntent.newListing => const Listingdetails(),
+      VoiceIntent.myReels => const MyReelsScreen(),
+      VoiceIntent.savedReels => ReelGridScreen(
+          title: context.tr('reels_saved'), feed: ReelFeedKey.saved, emptyText: context.tr('reels_saved_empty')),
       _ => MarketInsightsScreen(spokenCrop: crop),
     };
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -101,6 +109,11 @@ class MainPage extends ConsumerWidget {
   Future<void> _act(BuildContext context, WidgetRef ref, VoiceIntent intent,
       {required bool exact, String? rateCrop, String? crop}) async {
     if (intent == VoiceIntent.guide) return speakGuide(context, 'guide_farmer_${ref.read(farmerTabProvider)}');
+    // the whole app flips language: that is the answer, no "opening …"
+    if (intent == VoiceIntent.language) {
+      toggleAppLanguage(context);
+      return;
+    }
     // the rates screen speaks the asked crop's rate itself
     await actOnVoice(context, intent,
         exact: exact, speak: rateCrop == null, open: () => _onVoiceIntent(context, ref, intent, crop: rateCrop ?? crop));

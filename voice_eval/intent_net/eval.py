@@ -21,7 +21,8 @@ import train
 
 ACT, ASK = 0.85, 0.5  # same thresholds as lib/core/voice/offline_intent.dart
 FARMER = {'home', 'soil', 'disease', 'aiHelp', 'profile', 'marketplace', 'crop', 'insights', 'reels', 'cropHub',
-          'planting', 'addCrop', 'negotiations', 'orders', 'reelsSearch', 'uploadReel', 'back', 'logout', 'unknown'}
+          'planting', 'addCrop', 'negotiations', 'orders', 'reelsSearch', 'uploadReel', 'back', 'logout', 'guide',
+          'newListing', 'myReels', 'savedReels', 'language', 'unknown'}
 
 
 def expected(labels):
