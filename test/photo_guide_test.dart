@@ -126,7 +126,9 @@ void main() {
     _phone(tester);
     await tester.pumpWidget(_app(const DiseaseScanScreen()));
     await tester.pump();
-    await tester.scrollUntilVisible(find.text('How to take a good photo'), 200);
+    // The page scrolls; the crop rail inside it is a second, sideways scrollable.
+    await tester.scrollUntilVisible(find.text('How to take a good photo'), 200,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('How to take a good photo'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

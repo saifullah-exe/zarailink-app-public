@@ -3,8 +3,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zarailink_app/features/crop/models/crop_models.dart';
+import 'package:zarailink_app/features/crop/providers/crop_providers.dart';
 import 'package:zarailink_app/features/zarai_bot/faq.dart';
 import 'package:zarailink_app/features/zarai_bot/screens/askAiScreen.dart';
+import 'package:zarailink_app/features/zarai_bot/services/assistant_context.dart';
 
 void main() {
   // advice rows of voice_eval/commands.csv plus app-help questions
@@ -31,34 +35,51 @@ void main() {
     }
   });
 
-  testWidgets('typed Urdu question shows the matching answer', (tester) async {
+  testWidgets('typed Urdu question gets the matching answer in ZaraiDost', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    final container = ProviderContainer();
+    // No server in tests: ZaraiDost answers on the phone (FAQ + context).
+    final container = ProviderContainer(
+      overrides: [
+        cropsProvider.overrideWith(_NoCrops.new),
+        assistantContextProvider.overrideWithValue(({String? focusCropId, required String lang}) async => {}),
+      ],
+    );
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: ScreenUtilInit(
-        designSize: const Size(393, 873),
-        builder: (_, child) => MaterialApp(
-          locale: const Locale('ur'),
-          supportedLocales: const [Locale('ur'), Locale('en')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: child,
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: ScreenUtilInit(
+          designSize: const Size(393, 873),
+          builder: (_, child) => MaterialApp(
+            locale: const Locale('ur'),
+            supportedLocales: const [Locale('ur'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: child,
+          ),
+          child: const Askaiscreen(),
         ),
-        child: const Askaiscreen(),
       ),
-    ));
-    await tester.enterText(find.byType(TextField), 'کھاد کتنی ڈالنی ہے');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    );
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'کھاد کتنی ڈالنی ہے');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(find.text('کھاد کتنی ڈالنی ہے'), findsOneWidget); // the farmer's bubble
     expect(find.text('گندم کو کھاد کتنی اور کب ڈالنی ہے؟'), findsWidgets);
 
     // a question handed over from the global mic is answered too
     container.read(pendingQuestionProvider.notifier).state = 'اس ہفتے بارش ہو گی کیا';
     await tester.pumpAndSettle();
-    expect(find.textContaining('آپ نے پوچھا: اس ہفتے بارش'), findsOneWidget);
+    expect(find.text('اس ہفتے بارش ہو گی کیا'), findsOneWidget);
+    expect(find.text('اس ہفتے بارش ہو گی؟ موسم کہاں دیکھوں؟'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _NoCrops extends CropsNotifier {
+  @override
+  Future<List<Crop>> build() async => [];
 }

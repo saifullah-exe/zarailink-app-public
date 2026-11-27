@@ -228,8 +228,8 @@ void main() {
       expect(find.text('گندم'), findsWidgets); // crop strip
       expect(find.textContaining('قیمتیں 17'), findsOneWidget); // "price data as of" label (stale)
       expect(find.text('روپے 4,200'), findsOneWidget); // latest median
-      await tester.scrollUntilVisible(find.text('ناکافی ڈیٹا'), 300, scrollable: vertical);
-      expect(find.text('ناکافی ڈیٹا'), findsOneWidget); // Multan
+      await tester.scrollUntilVisible(find.text('ابھی کافی ڈیٹا نہیں'), 300, scrollable: vertical);
+      expect(find.text('ابھی کافی ڈیٹا نہیں'), findsOneWidget); // Multan
       await tester.scrollUntilVisible(find.text('زرعی لنک لسٹنگز'), 300, scrollable: vertical);
       expect(tester.takeException(), isNull);
     });

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../crop/data/last_scan.dart';
 import '../classifiers/apple_disease_classifier.dart';
 import '../classifiers/banana_disease_classifier.dart';
 import '../classifiers/chilli_disease_classifier.dart';
@@ -330,6 +331,16 @@ class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
     try {
       final p = await model.classify(image);
       if (_alive) state = state.copyWith(result: p, resultCrop: crop);
+      // Module 3: the crop dashboard and ZaraiDost use the latest scan.
+      unawaited(LastScanStore.save(LastScan(
+        crop: crop.name,
+        label: p.label,
+        labelKey: p.labelKey,
+        confidence: p.confidence,
+        unsure: p.isUnsure,
+        healthy: (p.labelKey ?? '').toLowerCase().contains('healthy'),
+        at: DateTime.now(),
+      )));
     } catch (e) {
       debugPrint('Disease scan: ${crop.name} classify failed: $e');
       if (_alive) state = state.copyWith(error: ScanError(ScanErrorKind.classifyFailed, crop, '$e'));

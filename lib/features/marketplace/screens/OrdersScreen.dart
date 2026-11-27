@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/shared/widgets/widgets.dart';
@@ -27,6 +28,13 @@ class OrderScreen extends ConsumerWidget {
         if (v.stage == NegotiationStage.accepted) v,
     ];
     final tabs = [context.tr('tab_active_bids'), context.tr('tab_in_progress'), context.tr('tab_completed')];
+    final activeList = active.valueOrNull;
+    final dealList0 = deals.valueOrNull;
+    final counts = <int?>[
+      activeList?.where((v) => v.stage != NegotiationStage.accepted).length,
+      dealList0 == null ? null : accepted.length + dealList0.where((v) => !v.deal.isFinished).length,
+      null, // finished deals need no badge
+    ];
     Future<void> refresh() async {
       refreshMarketActivity(ref.invalidate);
       await ref.read(myDealViewsProvider('farmer').future).then((_) {}, onError: (_) {});
@@ -62,13 +70,8 @@ class OrderScreen extends ConsumerWidget {
         child: Column(
           children: [
             ZPage(
-              child: TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelStyle: ZType.label,
-                unselectedLabelStyle: ZType.label.copyWith(fontWeight: FontWeight.w500),
-                tabs: [for (final t in tabs) Tab(text: t)],
-              ),
+              padding: EdgeInsets.only(top: 10.h, bottom: 2.h),
+              child: ZSegmentTabs(labels: tabs, counts: counts),
             ),
             Expanded(
               child: TabBarView(

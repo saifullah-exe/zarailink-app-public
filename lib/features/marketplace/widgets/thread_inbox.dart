@@ -41,6 +41,10 @@ class ThreadInbox extends ConsumerWidget {
     final threads = ref.watch(myThreadsProvider);
     // Not awaited: the list shows at once and the labels sharpen when ready.
     final stages = ref.watch(openThreadStagesProvider).valueOrNull ?? const {};
+    final all = threads.valueOrNull;
+    final counts = all == null
+        ? null
+        : [for (var i = 0; i < 3; i++) all.where((t) => _tabOf(t, stages[t.id]) == i).length];
     return DefaultTabController(
       length: 3,
       child: Material(
@@ -48,13 +52,8 @@ class ThreadInbox extends ConsumerWidget {
         child: Column(
           children: [
             ZPage(
-              child: TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelStyle: ZType.label,
-                unselectedLabelStyle: ZType.label.copyWith(fontWeight: FontWeight.w500),
-                tabs: [for (final k in tabKeys) Tab(text: context.tr(k))],
-              ),
+              padding: EdgeInsets.only(top: 10.h, bottom: 2.h),
+              child: ZSegmentTabs(labels: [for (final k in tabKeys) context.tr(k)], counts: counts),
             ),
             Expanded(
               child: ZAsyncView<List<ThreadSummary>>(
@@ -104,18 +103,12 @@ class _List extends StatelessWidget {
       onRefresh: onRefresh,
       padding: EdgeInsets.only(top: 14.h, bottom: 32.h),
       children: threads.isEmpty
-          ? [ZEmptyState(icon: ZIcons.chat, title: empty)]
+          ? [Padding(padding: EdgeInsets.only(top: 24.h), child: ZEmptyState(icon: ZIcons.chat, title: empty))]
           : [
-              ZPanel(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < threads.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
-                      ThreadRow(thread: threads[i], farmer: farmer, view: stages[threads[i].id]),
-                    ],
-                  ],
-                ),
-              ),
+              for (var i = 0; i < threads.length; i++) ...[
+                if (i > 0) Gap(10.h),
+                ThreadRow(thread: threads[i], farmer: farmer, view: stages[threads[i].id]),
+              ],
             ],
     );
   }
@@ -146,7 +139,9 @@ class ThreadRow extends StatelessWidget {
       _ => (context.tr('st_negotiating'), ZTone.warn),
     };
     final preview = messagePreview(context, thread.lastMessagePreview);
-    return InkWell(
+    final info = cropInfo(thread.cropType);
+    final unread = thread.unreadCount > 0;
+    return ZPanel(
       onTap: () => openNegotiationChat(
         context,
         threadId: thread.id,
@@ -154,60 +149,93 @@ class ThreadRow extends StatelessWidget {
         otherName: thread.otherPartyName,
         crop: thread.cropType,
       ),
-      child: Padding(
-        padding: EdgeInsets.all(12.w),
-        child: Row(
-          children: [
-            ZNetImage(
-              url: thread.imageUrl,
-              width: 56.w,
-              height: 56.w,
-              placeholderIcon: cropInfo(thread.cropType).icon,
-              placeholderEmoji: cropInfo(thread.cropType).emoji,
-              placeholderColor: cropInfo(thread.cropType).color,
-            ),
-            Gap(12.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.trValue(thread.cropType),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ZType.h3,
-                        ),
-                      ),
-                      Flexible(child: ZStatusPill(label: label, tone: tone)),
-                      if (thread.unreadCount > 0) ...[Gap(6.w), UnreadBadge(count: thread.unreadCount)],
-                    ],
-                  ),
-                  Text(thread.otherPartyName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ZType.label),
-                  if (preview.isNotEmpty)
-                    Text(
-                      preview,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: textDirOf(preview),
-                      style: ZType.caption,
-                    ),
-                ],
+      borderColor: unread ? ZaraiColors.nehar.withValues(alpha: 0.35) : const Color(0xFFEDEFF3),
+      padding: EdgeInsets.all(12.w),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ZNetImage(
+                url: thread.imageUrl,
+                width: 60.w,
+                height: 60.w,
+                radius: ZaraiRadius.input,
+                placeholderIcon: info.icon,
+                placeholderEmoji: info.emoji,
+                placeholderColor: info.color,
               ),
+              if (unread)
+                PositionedDirectional(
+                  top: -5.w,
+                  end: -5.w,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: ZaraiColors.surface, width: 2),
+                    ),
+                    child: UnreadBadge(count: thread.unreadCount),
+                  ),
+                ),
+            ],
+          ),
+          Gap(12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.trValue(thread.cropType),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ZType.h3.copyWith(height: 1.4),
+                ),
+                Row(
+                  children: [
+                    Icon(ZIcons.user, size: 13.sp, color: ZaraiColors.matti),
+                    Gap(4.w),
+                    Flexible(
+                      child: Text(
+                        thread.otherPartyName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ZType.caption.copyWith(color: ZaraiColors.ink, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                if (preview.isNotEmpty)
+                  Text(
+                    preview,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: textDirOf(preview),
+                    style: ZType.caption.copyWith(
+                      color: unread ? ZaraiColors.ink : ZaraiColors.matti,
+                      fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                Gap(6.h),
+                ZStatusPill(label: label, tone: tone),
+              ],
             ),
-            Gap(6.w),
-            if (thread.dealId != null)
-              IconButton(
-                tooltip: context.tr('view_deal'),
-                onPressed: () => openDeal(context, thread.dealId!),
-                icon: Icon(ZIcons.deal, size: 20.sp, color: ZaraiColors.nehar),
-              )
-            else
-              Icon(ZIcons.chevronForward, size: 18.sp, color: ZaraiColors.matti),
-          ],
-        ),
+          ),
+          Gap(6.w),
+          if (thread.dealId != null)
+            IconButton.filledTonal(
+              tooltip: context.tr('view_deal'),
+              onPressed: () => openDeal(context, thread.dealId!),
+              style: IconButton.styleFrom(backgroundColor: ZaraiColors.neharSoft),
+              icon: Icon(ZIcons.deal, size: 20.sp, color: ZaraiColors.neharDeep),
+            )
+          else
+            Container(
+              width: 32.w,
+              height: 32.w,
+              decoration: const BoxDecoration(color: ZaraiColors.chunaDeep, shape: BoxShape.circle),
+              child: Icon(ZIcons.chevronForward, size: 18.sp, color: ZaraiColors.matti),
+            ),
+        ],
       ),
     );
   }

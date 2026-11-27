@@ -170,20 +170,23 @@ class _NegotiationCardState extends ConsumerState<NegotiationCard> {
           ),
           if (offer != null) ...[
             Gap(12.h),
-            Row(
+            PriceStrip(
               children: [
-                Expanded(
-                  child: PriceCell(
-                    label: context.tr(mineOffer ? 'your_offer' : 'their_offer'),
-                    value: offer.offeredPricePkr,
-                  ),
+                PriceCell(
+                  label: context.tr(mineOffer ? 'your_offer' : 'their_offer'),
+                  value: offer.offeredPricePkr,
                 ),
-                Container(width: 1, height: 36.h, margin: EdgeInsets.symmetric(horizontal: 12.w), color: ZaraiColors.rule),
-                Expanded(child: PriceCell(label: context.tr('total'), value: offer.total, highlight: true)),
+                PriceCell(label: context.tr('total'), value: offer.total, highlight: true),
               ],
             ),
-            Gap(2.h),
-            Text(context.tr('qty_maunds', {'qty': qty(offer.offeredQuantityMaund)}), style: ZType.caption),
+            Gap(6.h),
+            Row(
+              children: [
+                Icon(ZIcons.weight, size: 13.sp, color: ZaraiColors.matti),
+                Gap(4.w),
+                Text(context.tr('qty_maunds', {'qty': qty(offer.offeredQuantityMaund)}), style: ZType.caption),
+              ],
+            ),
           ],
           if (stage == NegotiationStage.accepted && v.myRole == 'buyer') ...[
             Gap(10.h),
@@ -304,7 +307,7 @@ class ActivityList extends StatelessWidget {
       onRefresh: onRefresh,
       padding: EdgeInsets.only(top: 14.h, bottom: 32.h),
       children: children.isEmpty
-          ? [ZEmptyState(icon: emptyIcon, title: emptyText)]
+          ? [Padding(padding: EdgeInsets.only(top: 24.h), child: ZEmptyState(icon: emptyIcon, title: emptyText))]
           : [
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0) Gap(12.h),

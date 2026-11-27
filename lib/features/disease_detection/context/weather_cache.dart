@@ -106,6 +106,21 @@ class WeatherCache {
       return WeatherFetchResult(WeatherFetchStatus.ok, saved);
     }
 
+    return _download(lat, lon, saved);
+  }
+
+  /// Background refresh (crop alert notifications): re-downloads for the
+  /// place saved last time. No GPS, so no location permission is needed
+  /// while the app is closed. Returns the saved data when still fresh or
+  /// when offline.
+  Future<WeatherData?> refreshSaved() async {
+    final saved = await load();
+    if (saved == null) return null;
+    if (saved.ageHours() < kFreshHours) return saved;
+    return (await _download(saved.lat, saved.lon, saved)).data ?? saved;
+  }
+
+  Future<WeatherFetchResult> _download(double lat, double lon, WeatherData? saved) async {
     try {
       final resp = await http
           .get(WeatherData.forecastUri(lat, lon))

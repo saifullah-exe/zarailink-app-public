@@ -960,3 +960,328 @@ class ZIconDisc extends StatelessWidget {
     );
   }
 }
+
+/// A square-ish tile for a grid of tools: tinted icon, title, one or two
+/// lines of detail, and an optional badge in the top corner. Meant for
+/// [ZTileGrid], which gives every tile the same height.
+class ZFeatureTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? subtitle;
+  final Color? subtitleColor;
+  final Widget? badge;
+  final VoidCallback? onTap;
+
+  /// Icon and title only, centred; for small action tiles.
+  final bool compact;
+
+  const ZFeatureTile({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    this.subtitleColor,
+    this.badge,
+    this.onTap,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = Color.lerp(color, Colors.white, 0.93)!;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final glow = Positioned(
+      top: -26.w,
+      right: rtl ? null : -26.w,
+      left: rtl ? -26.w : null,
+      child: Container(
+        width: 92.w,
+        height: 92.w,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.08)),
+      ),
+    );
+    final Widget body;
+    if (compact) {
+      body = Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 12.h),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ZIconDisc(icon: icon, color: color, size: 44),
+            SizedBox(height: 8.h),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ZType.label.copyWith(height: 1.45),
+            ),
+          ],
+        ),
+      );
+    } else {
+      body = Padding(
+        padding: EdgeInsets.all(14.w),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ZIconDisc(icon: icon, color: color, size: 46, solid: true),
+                const Spacer(),
+                badge ?? Icon(ZIcons.chevronForward, color: color, size: 20.sp),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ZType.label.copyWith(fontSize: 15.sp, height: 1.45, fontWeight: FontWeight.w700),
+            ),
+            if (subtitle != null)
+              Text(
+                subtitle!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: ZType.caption.copyWith(
+                  height: 1.5,
+                  color: subtitleColor ?? ZaraiColors.matti,
+                  fontWeight: subtitleColor == null ? FontWeight.w400 : FontWeight.w700,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+    return ZPanel(
+      onTap: onTap,
+      color: compact ? ZaraiColors.surface : tint,
+      borderColor: compact ? const Color(0xFFEDEFF3) : Color.lerp(color, Colors.white, 0.8)!,
+      child: Stack(
+        clipBehavior: Clip.hardEdge,
+        fit: StackFit.expand,
+        children: [if (!compact) glow, body],
+      ),
+    );
+  }
+}
+
+/// A small figure with a label, for a row of stats in a [ZTileGrid].
+class ZStatTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String value;
+  final String label;
+  const ZStatTile({super.key, required this.icon, required this.color, required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return ZPanel(
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16.sp, color: color),
+              SizedBox(width: 6.w),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ZType.caption.copyWith(height: 1.5),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 2.h),
+          Text(
+            value,
+            maxLines: 1,
+            textDirection: TextDirection.ltr,
+            style: ZType.h2.copyWith(height: 1.3, color: ZaraiColors.ink),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Emerald gradient card with two soft rings in the corner: the lead card of
+/// a section page (sales summary, profile). Text inside should be light.
+class ZGradientCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final List<Color> colors;
+  const ZGradientCard({
+    super.key,
+    required this.child,
+    this.padding,
+    this.colors = const [ZaraiColors.nehar, ZaraiColors.neharDeep],
+  });
+
+  static const onCard = Colors.white;
+  static const onCardMuted = Color(0xD9FFFFFF);
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final radius = BorderRadius.circular(ZaraiRadius.modal);
+    Widget ring(double size, double offset, double alpha) => PositionedDirectional(
+          top: -offset,
+          end: -offset,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: alpha)),
+          ),
+        );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [BoxShadow(color: colors.first.withValues(alpha: 0.28), blurRadius: 22, offset: const Offset(0, 10))],
+        gradient: LinearGradient(
+          begin: rtl ? Alignment.topRight : Alignment.topLeft,
+          end: rtl ? Alignment.bottomLeft : Alignment.bottomRight,
+          colors: colors,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            ring(170.w, 60.w, 0.06),
+            ring(96.w, 24.w, 0.07),
+            Padding(padding: padding ?? EdgeInsets.all(18.w), child: child),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of figures on a [ZGradientCard], in a frosted strip with hairline
+/// dividers. Values are set in the condensed figure face.
+class ZHeroStats extends StatelessWidget {
+  final List<(String value, String label)> stats;
+  const ZHeroStats({super.key, required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 6.w),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(ZaraiRadius.card),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) VerticalDivider(width: 1, thickness: 1, color: Colors.white.withValues(alpha: 0.18)),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6.w),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          stats[i].$1,
+                          textDirection: TextDirection.ltr,
+                          style: ZType.figure(26, color: Colors.white),
+                        ),
+                      ),
+                      SizedBox(height: 4.h),
+                      Text(
+                        stats[i].$2,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: ZType.caption.copyWith(color: ZGradientCard.onCardMuted, height: 1.45),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tabs as a segmented pill: a quiet track with the selected tab raised in
+/// white. Needs a [DefaultTabController] (or [controller]) above it. A count
+/// after a label shows as a small badge.
+class ZSegmentTabs extends StatelessWidget {
+  final List<String> labels;
+  final List<int?>? counts;
+  final TabController? controller;
+  const ZSegmentTabs({super.key, required this.labels, this.counts, this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.all(4.w),
+      decoration: BoxDecoration(
+        color: ZaraiColors.chunaDeep,
+        borderRadius: BorderRadius.circular(ZaraiRadius.button),
+      ),
+      child: TabBar(
+        controller: controller,
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.tab,
+        splashBorderRadius: BorderRadius.circular(ZaraiRadius.button),
+        overlayColor: WidgetStateProperty.all(Colors.transparent),
+        indicator: BoxDecoration(
+          color: ZaraiColors.surface,
+          borderRadius: BorderRadius.circular(ZaraiRadius.button),
+          boxShadow: const [
+            BoxShadow(color: Color(0x14101828), blurRadius: 8, offset: Offset(0, 2)),
+          ],
+        ),
+        labelColor: ZaraiColors.neharDeep,
+        unselectedLabelColor: ZaraiColors.matti,
+        labelStyle: ZType.label.copyWith(fontSize: 13.sp, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: ZType.label.copyWith(fontSize: 13.sp, fontWeight: FontWeight.w500),
+        labelPadding: EdgeInsets.symmetric(horizontal: 4.w),
+        tabs: [
+          for (var i = 0; i < labels.length; i++)
+            Tab(
+              height: 40.h,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: Text(labels[i], maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if ((counts?.elementAtOrNull(i) ?? 0) > 0) ...[
+                    SizedBox(width: 5.w),
+                    Container(
+                      constraints: BoxConstraints(minWidth: 18.w),
+                      padding: EdgeInsets.symmetric(horizontal: 5.w),
+                      decoration: BoxDecoration(color: ZaraiColors.nehar, borderRadius: BorderRadius.circular(9)),
+                      child: Text(
+                        '${counts![i]}',
+                        textAlign: TextAlign.center,
+                        textDirection: TextDirection.ltr,
+                        style: ZType.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w700, height: 1.5, fontSize: 11.sp),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -169,6 +169,202 @@ class ListingRow extends StatelessWidget {
   }
 }
 
+/// A listing as its own card: a larger photo, crop and details, the price in
+/// a tinted chip, and status pills along the bottom. For the Sell tab and the
+/// buyer's market, where each listing deserves room.
+class ListingCard extends StatelessWidget {
+  final String crop;
+  final String? variety;
+  final String? imageUrl;
+  final double quantityMaund;
+  final double pricePerMaund;
+  final String? grade;
+  final String? status;
+  final String? place;
+  final Widget? badges;
+  final VoidCallback? onTap;
+
+  /// Shown instead of [imageUrl], e.g. a local photo in a form preview.
+  final ImageProvider? image;
+
+  const ListingCard({
+    super.key,
+    required this.crop,
+    this.variety,
+    this.imageUrl,
+    required this.quantityMaund,
+    required this.pricePerMaund,
+    this.grade,
+    this.status,
+    this.place,
+    this.badges,
+    this.onTap,
+    this.image,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final info = cropInfo(crop);
+    final name = context.trValue(crop);
+    Widget meta(IconData icon, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13.sp, color: ZaraiColors.matti),
+            Gap(4.w),
+            Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ZType.caption)),
+          ],
+        );
+    return ZPanel(
+      onTap: onTap,
+      padding: EdgeInsets.all(12.w),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            children: [
+              if (image != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(ZaraiRadius.input),
+                  child: Image(image: image!, width: 92.w, height: 92.w, fit: BoxFit.cover),
+                )
+              else
+              ZNetImage(
+                url: imageUrl,
+                width: 92.w,
+                height: 92.w,
+                radius: ZaraiRadius.input,
+                placeholderIcon: info.icon,
+                placeholderEmoji: info.emoji,
+                placeholderColor: info.color,
+              ),
+              if (status != null)
+                PositionedDirectional(
+                  top: 6.w,
+                  start: 6.w,
+                  child: ListingStatusDot(status: status!),
+                ),
+            ],
+          ),
+          Gap(12.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        variety == null || variety!.isEmpty ? name : '$name ($variety)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ZType.h3.copyWith(height: 1.4),
+                      ),
+                    ),
+                    if (onTap != null) Icon(ZIcons.chevronForward, size: 18.sp, color: ZaraiColors.matti),
+                  ],
+                ),
+                Gap(2.h),
+                Wrap(
+                  spacing: 10.w,
+                  runSpacing: 2.h,
+                  children: [
+                    meta(ZIcons.weight, context.tr('qty_maunds', {'qty': qty(quantityMaund)})),
+                    if (grade != null && grade!.isNotEmpty) meta(ZIcons.grade, context.trValue(grade!)),
+                    if (place != null && place!.isNotEmpty) meta(ZIcons.location, place!),
+                  ],
+                ),
+                Gap(8.h),
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                  decoration: BoxDecoration(
+                    color: ZaraiColors.selectedTint,
+                    borderRadius: BorderRadius.circular(ZaraiRadius.small),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${tr('rs')} ${rs(pricePerMaund)}',
+                        textDirection: TextDirection.ltr,
+                        style: ZType.figure(20, color: ZaraiColors.neharDeep),
+                      ),
+                      Gap(6.w),
+                      Flexible(
+                        child: Text(
+                          context.tr('per_maund_short'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ZType.caption.copyWith(color: ZaraiColors.neharDeep, height: 1.3),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (badges != null) ...[Gap(8.h), badges!],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Listing state as a small white pill with a coloured dot, for over a photo.
+class ListingStatusDot extends StatelessWidget {
+  final String status;
+  const ListingStatusDot({super.key, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (status) {
+      'active' => ('Active', ZaraiColors.healthy),
+      'sold' => ('Sold', ZaraiColors.rain),
+      'expired' => ('Expired', ZaraiColors.blight),
+      _ => ('Draft', ZaraiColors.matti),
+    };
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 1.h),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(ZaraiRadius.chip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 6.w, height: 6.w, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          Gap(4.w),
+          Text(
+            context.trValue(label),
+            style: ZType.caption.copyWith(fontSize: 10.sp, height: 1.5, fontWeight: FontWeight.w700, color: ZaraiColors.ink),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cards stacked with a gap.
+class CardColumn extends StatelessWidget {
+  final List<Widget> children;
+  final double gap;
+  const CardColumn({super.key, required this.children, this.gap = 12});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) Gap(gap.h),
+          children[i],
+        ],
+      ],
+    );
+  }
+}
+
 /// Rows separated by hairlines inside one panel.
 class ZPanelList extends StatelessWidget {
   final List<Widget> children;
@@ -221,6 +417,32 @@ class PriceCell extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Price cells side by side on a quiet tinted strip, split by hairlines.
+class PriceStrip extends StatelessWidget {
+  final List<Widget> children;
+  const PriceStrip({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      decoration: BoxDecoration(
+        color: ZaraiColors.chuna,
+        borderRadius: BorderRadius.circular(ZaraiRadius.input),
+        border: Border.all(color: const Color(0xFFEDEFF3)),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Container(width: 1, height: 36.h, margin: EdgeInsets.symmetric(horizontal: 12.w), color: ZaraiColors.rule),
+            Expanded(child: children[i]),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -322,14 +544,7 @@ class BidCard extends StatelessWidget {
             ],
           ),
           Gap(12.h),
-          Row(
-            children: [
-              for (var i = 0; i < prices.length; i++) ...[
-                if (i > 0) Container(width: 1, height: 36.h, margin: EdgeInsets.symmetric(horizontal: 12.w), color: ZaraiColors.rule),
-                Expanded(child: prices[i]),
-              ],
-            ],
-          ),
+          PriceStrip(children: prices),
           if (message != null && message!.trim().isNotEmpty) ...[
             Gap(10.h),
             Container(

@@ -5,8 +5,12 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/screens/welcome_screen.dart';
+import '../../crop/screens/crop_hub_screen.dart';
 import '../../home/MainPage.dart';
 import '../../marketplace/buyerside/MainPage.dart';
+import '../../marketplace/providers/marketplace_providers.dart';
+import '../../marketplace/screens/MarketPlacePage.dart';
+import '../../marketplace/widgets/market_widgets.dart' show qty;
 import '../../zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 import '../providers/account_provider.dart';
 
@@ -28,6 +32,11 @@ class AccountView extends ConsumerWidget {
           padding: EdgeInsets.only(top: 8.h, bottom: 40.h),
           children: [
             _Header(account: a, side: side),
+            if (side == 'farmer') ...[
+              Gap(24.h),
+              ZSectionHeader(title: context.tr('quick_actions')),
+              const _Shortcuts(),
+            ],
             Gap(24.h),
             ZSectionHeader(title: context.tr('account_info')),
             ZPanel(
@@ -63,23 +72,22 @@ class AccountView extends ConsumerWidget {
             ZPanel(
               child: Column(
                 children: [
-                  // Zarai Help left the farmer's nav bar for ZaraiReels; it lives here and on Home.
-                  if (side == 'farmer') ...[
-                    ZMenuTile(
-                      icon: ZIcons.help,
-                      iconColor: ZaraiColors.nehar,
-                      title: context.tr('nav_ai_assistant'),
-                      subtitle: context.tr('zarai_madad_sub'),
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ZaraiHelpScreen())),
-                    ),
-                    const Divider(height: 1, indent: 66),
-                  ],
                   ZMenuTile(
                     icon: ZIcons.language,
                     iconColor: ZaraiColors.sky,
                     title: context.tr('language'),
                     subtitle: context.tr('lang_name'),
-                    trailing: Text(context.tr('switch_language'), style: ZType.label.copyWith(color: ZaraiColors.nehar)),
+                    trailing: Container(
+                      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 4.h),
+                      decoration: BoxDecoration(
+                        color: ZaraiColors.neharSoft,
+                        borderRadius: BorderRadius.circular(ZaraiRadius.chip),
+                      ),
+                      child: Text(
+                        context.tr('switch_language'),
+                        style: ZType.label.copyWith(fontSize: 13.sp, color: ZaraiColors.neharDeep),
+                      ),
+                    ),
                     onTap: () => toggleAppLanguage(context),
                   ),
                   const Divider(height: 1, indent: 66),
@@ -87,13 +95,22 @@ class AccountView extends ConsumerWidget {
                 ],
               ),
             ),
-            Gap(24.h),
-            ZPanel(
-              child: ZMenuTile(
-                icon: ZIcons.logout,
-                title: context.tr('logout'),
-                destructive: true,
-                onTap: () => _logout(context, ref),
+            Gap(28.h),
+            SizedBox(
+              height: 52.h,
+              child: OutlinedButton.icon(
+                onPressed: () => _logout(context, ref),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ZaraiColors.blight,
+                  backgroundColor: ZaraiColors.surface,
+                  side: BorderSide(color: ZaraiColors.blight.withValues(alpha: 0.4), width: 1.5),
+                  shape: const StadiumBorder(),
+                ),
+                icon: Icon(ZIcons.logout, size: 20.sp),
+                label: Text(
+                  context.tr('logout'),
+                  style: ZType.label.copyWith(fontSize: 16.sp, height: 1.5, color: ZaraiColors.blight),
+                ),
               ),
             ),
           ],
@@ -180,58 +197,128 @@ class AccountView extends ConsumerWidget {
   }
 }
 
-class _Header extends StatelessWidget {
+/// Who is signed in: avatar, name, phone and roles on the emerald card, with
+/// their marketplace activity underneath.
+class _Header extends ConsumerWidget {
   final AccountInfo account;
   final String side;
   const _Header({required this.account, required this.side});
 
   @override
-  Widget build(BuildContext context) {
-    return ZHeroCard(
-      child: Row(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final threads = ref.watch(myThreadsProvider).valueOrNull;
+    final listings = side == 'farmer' ? ref.watch(myListingsProvider).valueOrNull : null;
+    String n(int? v) => v == null ? '–' : qty(v);
+    // Open talks on this side of the account: selling for farmers, buying for buyers.
+    final talks = threads?.where((t) => t.isActive && t.iAmSeller == (side == 'farmer')).length;
+    final deals = threads?.where((t) => t.status == 'deal_made' || t.dealId != null).length;
+    final stats = [
+      if (side == 'farmer') (n(listings?.where((l) => l.status == 'active').length), context.tr('mk_live_listings')),
+      (n(talks), context.tr(side == 'farmer' ? 'active_bids' : 'pf_negotiations')),
+      (n(deals), context.tr('tab_deals')),
+    ];
+
+    return ZGradientCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Marigold avatar with a white ring, so it stands out on the field.
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-            child: ZAvatar(
-              name: account.name,
-              size: 68,
-              background: ZaraiColors.sarson,
-              foreground: ZaraiColors.sarsonInk,
-            ),
-          ),
-          Gap(16.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  account.name ?? context.tr(side == 'buyer' ? 'buyer' : 'farmer'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: ZType.h1.copyWith(color: ZHeroCard.onHero),
+          Row(
+            children: [
+              // Marigold avatar with a white ring, so it stands out on the green.
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
                 ),
-                if (account.phone != null)
-                  Text(
-                    account.phone!,
-                    textDirection: TextDirection.ltr,
-                    style: ZType.bodySm.copyWith(color: ZHeroCard.onHeroMuted),
-                  ),
-                Gap(8.h),
-                Wrap(
-                  spacing: 6.w,
-                  runSpacing: 6.h,
+                child: ZAvatar(
+                  name: account.name,
+                  size: 72,
+                  background: ZaraiColors.sarson,
+                  foreground: ZaraiColors.sarsonInk,
+                ),
+              ),
+              Gap(16.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (account.isFarmer) _HeroPill(label: context.tr('farmer'), icon: ZIcons.tractor),
-                    if (account.isBuyer) _HeroPill(label: context.tr('buyer'), icon: ZIcons.cart),
+                    Text(
+                      account.name ?? context.tr(side == 'buyer' ? 'buyer' : 'farmer'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ZType.h1.copyWith(color: ZGradientCard.onCard, height: 1.3),
+                    ),
+                    if (account.phone != null)
+                      Row(
+                        children: [
+                          Icon(ZIcons.phone, size: 13.sp, color: ZGradientCard.onCardMuted),
+                          Gap(5.w),
+                          Text(
+                            account.phone!,
+                            textDirection: TextDirection.ltr,
+                            style: ZType.bodySm.copyWith(color: ZGradientCard.onCardMuted),
+                          ),
+                        ],
+                      ),
+                    Gap(8.h),
+                    Wrap(
+                      spacing: 6.w,
+                      runSpacing: 6.h,
+                      children: [
+                        if (account.isFarmer) _HeroPill(label: context.tr('farmer'), icon: ZIcons.tractor),
+                        if (account.isBuyer) _HeroPill(label: context.tr('buyer'), icon: ZIcons.cart),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+          Gap(18.h),
+          ZHeroStats(stats: stats),
         ],
       ),
+    );
+  }
+}
+
+/// The farmer's main tools, one tap from the profile.
+class _Shortcuts extends StatelessWidget {
+  const _Shortcuts();
+
+  @override
+  Widget build(BuildContext context) {
+    void push(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+    return ZTileGrid(
+      columns: 3,
+      tileHeight: 118,
+      spacing: 10,
+      children: [
+        ZFeatureTile(
+          compact: true,
+          icon: ZIcons.market,
+          color: ZaraiColors.harvest,
+          title: context.tr('marketplace'),
+          onTap: () => push(const Marketplacepage()),
+        ),
+        ZFeatureTile(
+          compact: true,
+          icon: ZIcons.crop,
+          color: ZaraiColors.nehar,
+          title: context.tr('pf_my_crops'),
+          onTap: () => push(const CropHubScreen()),
+        ),
+        // Zarai Help left the farmer's nav bar for ZaraiReels; it lives here and on Home.
+        ZFeatureTile(
+          compact: true,
+          icon: ZIcons.bot,
+          color: ZaraiColors.sky,
+          title: context.tr('nav_ai_assistant'),
+          onTap: () => push(const ZaraiHelpScreen()),
+        ),
+      ],
     );
   }
 }

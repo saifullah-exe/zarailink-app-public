@@ -1,0 +1,36 @@
+{"q": "گندم کو پہلا پانی کب لگانا چاہیے؟", "lang": "ur", "expect_ids": ["cal:wheat:irrigation", "wheat#2"], "expect_words": ["22", "پانی"]}
+{"q": "kanak nu pani kado lana chahida", "lang": "ur", "expect_ids": ["cal:wheat:irrigation", "wheat#2"]}
+{"q": "گندم کی بوائی کا بہترین وقت کیا ہے؟", "lang": "ur", "expect_ids": ["cal:wheat:sowing", "wheat#1"], "expect_words": ["نومبر"]}
+{"q": "When should I sow wheat in Sindh?", "lang": "en", "expect_ids": ["cal:wheat:sowing"], "expect_words": ["Nov"]}
+{"q": "گندم پر پیلی دھاریاں ہیں کیا کروں", "lang": "ur", "expect_ids": ["wheat#3", "wheat#4", "rules:wheat:yellow_rust"]}
+{"q": "گندم کو یوریا کتنی ڈالوں", "lang": "ur", "expect_ids": ["cal:wheat:fertilizer"], "expect_words": ["یوریا"]}
+{"q": "کپاس پر گلابی سنڈی کا حملہ ہے", "lang": "ur", "expect_ids": ["cotton#3"]}
+{"q": "kapas ke patte mur gaye hain", "lang": "ur", "expect_ids": ["cotton#4", "tomato_chilli#2"]}
+{"q": "سفید مکھی کا علاج", "lang": "ur", "expect_ids": ["cotton#2", "tomato_chilli#2"]}
+{"q": "مکئی میں لشکری سنڈی آ گئی ہے", "lang": "ur", "expect_ids": ["maize#2"]}
+{"q": "makai ko pani kab", "lang": "ur", "expect_ids": ["cal:maize:irrigation", "maize#4"]}
+{"q": "آلو کو کہر سے کیسے بچائیں", "lang": "ur", "expect_ids": ["potato#4", "weather_risks#2"]}
+{"q": "آلو کے پتے کالے ہو کر گل رہے ہیں دھند میں", "lang": "ur", "expect_ids": ["potato#2", "rules:potato:late_blight"]}
+{"q": "چاول میں زنک کی کمی", "lang": "ur", "expect_ids": ["rice#3", "cal:rice:fertilizer"]}
+{"q": "دھان کی پنیری کب لگائیں", "lang": "ur", "expect_ids": ["rice#1", "cal:rice:sowing"]}
+{"q": "پرالی کو آگ لگانا", "lang": "ur", "expect_ids": ["rice#6"]}
+{"q": "گنے میں رتا روگ", "lang": "ur", "expect_ids": ["sugarcane#4"]}
+{"q": "ganne ki kasht kab karein", "lang": "ur", "expect_ids": ["sugarcane#1", "cal:sugarcane:sowing"]}
+{"q": "ٹماٹر کے پتے مڑ رہے ہیں", "lang": "ur", "expect_ids": ["tomato_chilli#2"]}
+{"q": "مرچ کا پھل گل رہا ہے", "lang": "ur", "expect_ids": ["tomato_chilli#3"]}
+{"q": "پیاز کب لگائیں", "lang": "ur", "expect_ids": ["onion_gram_mustard#1", "cal:onion:sowing"]}
+{"q": "چنے کو کھاد", "lang": "ur", "expect_ids": ["cal:gram:fertilizer", "onion_gram_mustard#2"]}
+{"q": "سرسوں پر تیلا", "lang": "ur", "expect_ids": ["onion_gram_mustard#3", "cal:mustard:stages"]}
+{"q": "سپرے کب کرنا چاہیے", "lang": "ur", "expect_ids": ["rules:spray", "pest_management_safety#2"]}
+{"q": "زہر سپرے کرتے وقت کیا احتیاط کریں", "lang": "ur", "expect_ids": ["pest_management_safety#4"]}
+{"q": "تیز بارش آ رہی ہے فصل کا کیا کروں", "lang": "ur", "expect_ids": ["weather_risks#1"]}
+{"q": "heatwave in cotton what to do", "lang": "en", "expect_ids": ["weather_risks#3", "cotton#5"]}
+{"q": "مٹی کا تجزیہ کیسے کروائیں", "lang": "ur", "expect_ids": ["soil_fertility#1"]}
+{"q": "نائٹروجن کی کمی کی علامات", "lang": "ur", "expect_ids": ["soil_fertility#3"]}
+{"q": "کلر والی زمین", "lang": "ur", "expect_ids": ["soil_fertility#4"]}
+{"q": "ایپ پر اپنی فصل کیسے بیچوں", "lang": "ur", "expect_ids": ["zarailink_app_guide#4", "irrigation_and_marketing#2"]}
+{"q": "زرعی ایجنٹ کیا کرتا ہے", "lang": "ur", "expect_ids": ["zarailink_app_guide#4"]}
+{"q": "بیماری کی تصویر کیسے لوں", "lang": "ur", "expect_ids": ["zarailink_app_guide#2"]}
+{"q": "how do I add my crop to get irrigation schedule", "lang": "en", "expect_ids": ["zarailink_app_guide#3"]}
+{"q": "ایک من کتنے کلو کا ہوتا ہے", "lang": "ur", "expect_ids": ["irrigation_and_marketing#3"]}
+{"q": "مٹی کا تجزیہ ایپ میں کہاں ہے", "lang": "ur", "expect_ids": ["zarailink_app_guide#7", "soil_fertility#1"]}

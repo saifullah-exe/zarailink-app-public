@@ -63,8 +63,10 @@ class MainPage extends ConsumerWidget {
     final heard = understandCommand(text);
     final intent = heard.intent;
     if (intent == null) {
-      // not a screen name: a farming / app question goes to Zarai Madad
-      if (heard.faq != null) {
+      // not a screen name: a farming / app question
+      // (an FAQ match, or any real question of 3+ words) goes to ZaraiDost.
+      final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+      if (heard.faq != null || words >= 3) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => ZaraiHelpScreen(question: text)));
         return;
       }
@@ -129,8 +131,7 @@ class MainPage extends ConsumerWidget {
         ],
         center: VoiceMicButton(
           onTranscript: (t) => _onTranscript(context, ref, t),
-          builder: (context, recording, busy, onTap) =>
-              _DockedMic(recording: recording, busy: busy, onTap: onTap),
+          builder: (context, recording, busy, onTap) => _DockedMic(recording: recording, busy: busy, onTap: onTap),
         ),
       ),
     );
