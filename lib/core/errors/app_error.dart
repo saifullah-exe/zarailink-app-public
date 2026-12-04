@@ -75,7 +75,7 @@ AppError _fromApi(int code, String serverText) {
   };
 }
 
-/// The backend's own messages (api_documentation.md) that have a better
+/// The backend's own messages (docs/backend/01-api-reference-full.md) that have a better
 /// answer than their status code alone.
 AppError? _fromText(String serverText) {
   final s = serverText.toLowerCase();

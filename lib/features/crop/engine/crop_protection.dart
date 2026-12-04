@@ -546,7 +546,8 @@ List<CropTask> soilTasks({
                   : f.kgPerAcre != null
                   ? LText('${_num(f.kgPerAcre!)} kg per acre', '${_num(f.kgPerAcre!)} کلو فی ایکڑ')
                   : null;
-              final parts = [amount, if (f.timing != null) LText(f.timing!, f.timing!)].whereType<LText>().toList();
+              final timing = f.timing?.trim() ?? '';
+              final parts = [amount, if (timing.isNotEmpty) LText(timing, timing)].whereType<LText>().toList();
               return StepSpec(
                 'soil_fix_${i + 1}_$short',
                 0,

@@ -1,6 +1,8 @@
 """zarai_brain: text handling, knowledge, retrieval, guard and the full
 pipeline with a fake model (no model server needed)."""
 
+import json
+
 from brain.guard import check
 from brain.llm import LLMError, extract_json, strip_think
 from brain.prompts import build_messages
@@ -88,11 +90,48 @@ def test_extract_json_tolerates_think_fences_and_prose():
     assert strip_think("<think>unfinished") == ""
 
 
+def test_key_facts_carry_the_plot_soil_test():
+    from brain.prompts import key_facts
+    kf = key_facts({**WHEAT_CTX, "server": {"soil": {"tested_on": "2026-11-10", "overall": "Low",
+                                                    "values": {"p_mgkg": {"value": 6.0, "status": "Low"}},
+                                                    "fertiliser_per_acre": ["2 bags DAP", "1 bag SOP"],
+                                                    "timing": "All DAP and SOP at sowing."}}})
+    assert "Soil test" in kf and "2 bags DAP, 1 bag SOP" in kf and "p_mgkg 6.0 Low" in kf
+    assert "Soil test" not in key_facts(WHEAT_CTX)
+
+
+def test_key_facts_carry_treatments_and_soil_steps():
+    """Module 3 v2 (app engine of 2026-12-04): the crop context's treatments / soil_steps reach KEY FACTS, so the
+    model gives the app's medicine + dose (the dose guard reads KEY FACTS as grounding)."""
+    from brain.guard import _ungrounded_doses
+    from brain.prompts import key_facts
+    rust = {"id": "yellow-rust_20261204", "problem": "Yellow rust", "problem_key": "yellow_rust", "kind": "fungal",
+            "found_on": "2026-12-04", "source": "scan", "round": 1, "status": "active", "medicine": "Propiconazole",
+            "dose": "200 ml per acre in 100 litres of water", "group": "FRAC 3", "wait_before_harvest_days": 30,
+            "last_spray_allowed": "2027-03-20",
+            "steps": [{"id": "spray_yellow-rust_20261204_1", "kind": "spray", "name": "Spray 1: Propiconazole",
+                       "due_date": "2026-12-05", "in_days": 1, "state": "postponed", "postponed_because": "wind"},
+                      {"id": "spray_yellow-rust_20261204_2", "kind": "spray", "name": "Spray 2", "state": "missed",
+                       "due_date": "2026-12-20", "in_days": 16, "closed_because": "phi"}]}
+    focus = {**WHEAT_CTX["focus_crop"], "treatments": [rust],
+             "past_treatments": [{"problem": "Aphids", "found_on": "2026-11-20", "status": "finished"}],
+             "soil_steps": [{"id": "soil_test", "kind": "soil", "name": "Soil test", "due_date": "2026-12-01",
+                             "in_days": -3, "state": "overdue", "missed_deadline_by_days": 1,
+                             "planned_date": "2026-11-24"}]}
+    kf = key_facts({**WHEAT_CTX, "focus_crop": focus})
+    assert "TREATMENT for Yellow rust" in kf and "medicine Propiconazole, dose 200 ml per acre" in kf
+    assert "Spray 1: Propiconazole due 2026-12-05" in kf and "strong wind" in kf
+    assert "CLOSED, do NOT do it: too close to harvest" in kf
+    assert "earlier problems: Aphids (found 2026-11-20, finished)" in kf
+    assert "soil steps: Soil test due 2026-12-01" in kf and "NEW date" in kf
+    assert not _ungrounded_doses("Spray 200 ml Propiconazole per acre.", kf)
+    assert "TREATMENT" not in key_facts(WHEAT_CTX)
+
 def test_prompt_carries_app_map_context_and_history():
     msgs = build_messages(question="سوال", lang="ur", context=WHEAT_CTX, passages=[], history=[
         {"role": "user", "content": "پہلا سوال"}, {"role": "assistant", "content": "پہلا جواب"}])
     system = msgs[0]["content"]
-    assert "ZaraiDost" in system and "Disease Detection" in system and "Soil Analysis: NOT available" in system
+    assert "ZaraiDost" in system and "Disease Detection" in system and "Soil Analysis (per farm plot" in system and "coming soon" not in system
     assert "open_disease_scan" in system and "Urdu" in system
     assert "c-wheat-1" in msgs[1]["content"]
     assert [m["role"] for m in msgs[2:]] == ["user", "assistant", "user"]
@@ -220,3 +259,65 @@ def test_http_api_and_key(monkeypatch, make_brain):
     assert client.post("/api/v1/assistant/chat", json={"message": "hi"}).status_code == 401
     ok = client.post("/api/v1/assistant/chat", json={"message": "hi"}, headers={"X-Brain-Key": "s3cret"})
     assert ok.status_code == 200
+
+
+def test_gemini_gets_the_reply_schema_no_thinking_and_skips_a_dead_key():
+    """2026-12-04: the hosted model is Gemini (free tier). It invents its own JSON keys unless given the schema,
+    and LLM_API_KEY may list several keys: one out of quota / busy / refused is skipped."""
+    import httpx
+    from brain.llm import OpenAICompatible
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        key = req.headers["authorization"].split()[-1]
+        seen.append((key, body))
+        if key == "k1":
+            return httpx.Response(429, json={"error": {"message": "quota"}})
+        return httpx.Response(200, json={"model": body["model"], "choices": [{"message": {"content": '{"answer": "ok"}'}}]})
+
+    m = OpenAICompatible("https://x/v1", "gemini-3.1-flash-lite", "k1, k2", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert m.chat([{"role": "user", "content": "hi"}]).text == '{"answer": "ok"}'
+    assert [k for k, _ in seen] == ["k1", "k2"]
+    body = seen[-1][1]
+    assert body["reasoning_effort"] == "none" and body["response_format"]["type"] == "json_schema"
+    assert "answer" in body["response_format"]["json_schema"]["schema"]["required"]
+    m.chat([{"role": "user", "content": "again"}])
+    assert seen[-1][0] == "k2"                                    # sticks to the key that works
+    seen.clear()
+    q = OpenAICompatible("https://x/v1", "qwen3:8b", "none", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    q.chat([{"role": "user", "content": "hi"}])
+    assert seen[-1][1]["response_format"] == {"type": "json_object"}   # self-hosted path unchanged
+
+
+def test_the_farmers_name_and_phone_never_reach_the_model():
+    from brain.prompts import build_messages
+    ctx = {**WHEAT_CTX, "user": {"name": "Ahmad Ali", "phone": "+923001234567", "province": "Punjab"},
+           "server": {"profile": {"name": "Ahmad Ali", "district": "Multan"}}}
+    text = json.dumps(build_messages(question="hi", lang="en", context=ctx, passages=[], history=[]), ensure_ascii=False)
+    assert "Ahmad" not in text and "+92300" not in text and "Multan" in text and "Punjab" in text
+    assert ctx["user"]["name"] == "Ahmad Ali"                    # the caller's context is not changed
+
+
+def test_gemini_retries_a_stalled_or_busy_request_within_the_budget():
+    import httpx
+    from brain.llm import LLMError, OpenAICompatible
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req.headers["authorization"].split()[-1])
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("stalled")
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "ok"}'}}]})
+
+    m = OpenAICompatible("https://x/v1", "gemini-3.1-flash-lite", "only", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert m.chat([{"role": "user", "content": "hi"}]).text == '{"answer": "ok"}' and calls == ["only", "only"]
+    calls.clear()
+    busy = OpenAICompatible("https://x/v1", "gemini-3.1-flash-lite", "only", client=httpx.Client(
+        transport=httpx.MockTransport(lambda r: calls.append(1) or httpx.Response(503, text="busy"))))
+    try:
+        busy.chat([{"role": "user", "content": "hi"}])
+        raise AssertionError("no error")
+    except LLMError as e:
+        assert "503" in str(e) and len(calls) == 2              # tried twice, then the pipeline falls back
+

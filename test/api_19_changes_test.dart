@@ -164,6 +164,7 @@ void main() {
     expect(f['label_key'], 'leaf_rust');
     expect(f['display_label'], 'Possible Leaf Rust');
     expect(f['confidence'], '0.8765');
+    expect(f['is_unsure'], 'false');
     expect(jsonDecode(f['top3']!), [
       {'label_key': 'leaf_rust', 'p': 0.8765},
       {'label_key': 'healthy', 'p': 0.1},

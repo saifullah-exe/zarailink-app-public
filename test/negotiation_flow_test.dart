@@ -4,7 +4,7 @@ import 'package:zarailink_app/features/marketplace/models/negotiation_models.dar
 import 'package:zarailink_app/features/marketplace/models/order_models.dart';
 import 'package:zarailink_app/features/marketplace/providers/thread_provider.dart';
 
-// Shapes follow docs/api_documentation.md §8–9 (ThreadDetail, Offer, Deal).
+// Shapes follow docs/backend/01-api-reference-full.md §8–9 (ThreadDetail, Offer, Deal).
 const buyer = 'buyer-1', farmer = 'farmer-1';
 
 Map<String, dynamic> offer(String id, String proposer, String status, {double price = 4000}) => {

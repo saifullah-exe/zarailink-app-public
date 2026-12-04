@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:zarailink_app/core/app_startup.dart';
 import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/core/services/storage_service.dart';
 import 'package:zarailink_app/core/theme/app_theme.dart';
@@ -86,8 +87,9 @@ class _SplashScreenState extends State<SplashScreen>
       if (mounted) _intro.forward();
     });
 
-    // Navigate after 3s — skip auth if already logged in
-    Future.delayed(const Duration(milliseconds: 3000), () async {
+    // Leave once the logo has played and start-up (Supabase, push) is done;
+    // skip auth if already logged in.
+    Future.wait([Future<void>.delayed(const Duration(milliseconds: 2200)), appStartup]).then((_) async {
       if (!mounted) return;
       final storage     = StorageService.instance;
       final isLoggedIn  = await storage.isLoggedIn();

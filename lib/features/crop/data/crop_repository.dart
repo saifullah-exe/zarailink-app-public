@@ -23,7 +23,7 @@ class PlotHasActiveCrop implements Exception {
 
 /// Crops, field actions and the alert log: saved on the phone first, then
 /// synced with the backend (`/api/v1/crops`, `/api/v1/alerts`; contract in
-/// lib/frontend/module3_crop_advisory_backend.md).
+/// docs/module3_crop_advisory_backend.md).
 ///
 /// Offline, or before the backend has these routes, everything still works
 /// from the phone; unsynced records are retried on the next load and are

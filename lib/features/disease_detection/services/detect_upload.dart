@@ -24,6 +24,7 @@ Map<String, String> phoneResultFields(String crop, DiseasePrediction p) => {
       'label_key': ?p.labelKey,
       'display_label': p.label,
       'confidence': p.confidence.clamp(0.0, 1.0).toStringAsFixed(4),
+      'is_unsure': p.isUnsure.toString(),
       'top3': jsonEncode([
         for (final e in p.rawTop.take(3)) {'label_key': e.key, 'p': double.parse(e.value.toStringAsFixed(4))},
       ]),

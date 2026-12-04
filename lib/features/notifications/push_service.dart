@@ -27,7 +27,7 @@ final appMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// Push notifications (FCM, Firebase project zarailink-be-1).
 ///
-/// The backend sends a push for every event in docs/api_documentation.md §12;
+/// The backend sends a push for every event in docs/backend/01-api-reference-full.md §12;
 /// each carries `notification.title/body` and `data` = the notification's ids
 /// plus `type`. The app's part (§2.8): hand the device token to the backend
 /// after login and on every refresh (`PATCH /users/me {fcm_token}`), clear it

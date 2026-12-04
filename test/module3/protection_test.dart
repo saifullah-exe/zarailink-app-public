@@ -382,5 +382,18 @@ void main() {
       expect(fix.dueDate, today.subtract(const Duration(days: 2)));
       expect(d.toContext('en', now)['soil_tested_on'], isNotNull);
     });
+
+    test('a soil fix without timing has no trailing separator', () {
+      final d = dash(
+        crop('Wheat', daysAgo: 10),
+        soil: SoilStatus(
+          lastTestAt: today.subtract(const Duration(days: 2)),
+          analysisId: 'abcdef123456',
+          fixes: const [SoilFix(name: 'Gypsum', bagsPerAcre: 8, timing: ''), SoilFix(name: 'DAP', bagsPerAcre: 1)],
+        ),
+      );
+      final fixes = d.soil.where((t) => t.step.id.startsWith('soil_fix_')).toList();
+      expect(fixes.map((t) => t.step.detail!.en), ['8 bags per acre', '1 bags per acre']);
+    });
   });
 }

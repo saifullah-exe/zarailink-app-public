@@ -3,13 +3,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zarailink_app/features/auth/screens/splash_screen.dart';
+import 'core/app_startup.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/z_scale.dart';
-import 'features/disease_detection/context/weather_cache.dart';
-import 'features/notifications/crop_notifications.dart';
 import 'features/notifications/push_listener.dart';
 import 'features/notifications/push_service.dart';
 import 'features/reels/widgets/reel_viewer.dart' show reelsRouteObserver;
@@ -23,19 +21,9 @@ void main() async {
   await dotenv.load(fileName: '.env');
   await loadSavedLanguage();
 
-  await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
-    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
-  );
-
-  // Push notifications (FCM).
-
-  await PushService.instance.init();
-  // Crop alerts worked out on the phone (after PushService: shares its taps).
-  await CropNotifications.instance.init();
-
-  // Disease-scan weather context: refresh the saved 14-day weather in the
-  WeatherCache.instance.warmUp();
+  // Supabase, push and notifications start while the splash logo animates
+  // (the splash waits for them), so the logo appears straight away.
+  startAppServices();
 
   runApp(const ProviderScope(child: MyApp()));
 

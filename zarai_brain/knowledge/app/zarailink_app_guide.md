@@ -40,9 +40,9 @@ Zarai Reels are short farming videos made by farmers and experts. Open "Reels" f
 
 ## Soil analysis / مٹی کا تجزیہ
 
-Soil analysis (reading a lab report and giving fertiliser doses for your field) is coming soon. Until then, fertiliser amounts in the app are general guidance per acre; for exact doses get a soil test from the agriculture department's soil testing laboratory in your district.
+The ZaraiDost chat cannot read a soil report. Open your farm plot and tap Soil Analysis: on that screen take a photo of your lab soil test report (or type its numbers there); the phone reads it and you check the values. The app shows each value as Low, Medium or Optimal and gives a fertiliser plan per acre for the crop on that plot. Without a report it shows what is known about the soils in your area (Punjab) and the nearest government soil testing labs; for exact doses get your field tested there (helpline 0800-17000). The app cannot judge soil from a photo of the ground.
 
-مٹی کا تجزیہ (لیب رپورٹ پڑھ کر کھیت کے لیے کھاد بتانا) جلد آ رہا ہے۔ تب تک ایپ میں کھاد کی مقدار فی ایکڑ عمومی رہنمائی ہے؛ درست مقدار کے لیے اپنے ضلع کی محکمہ زراعت کی مٹی کی لیب سے تجزیہ کروائیں۔
+زرعی دوست چیٹ مٹی کی رپورٹ نہیں پڑھ سکتی۔ اپنا کھیت (پلاٹ) کھولیں اور مٹی کا تجزیہ دبائیں: اسی سکرین پر لیب کی مٹی کی رپورٹ کی تصویر لیں (یا نمبر وہیں لکھیں)؛ فون رپورٹ پڑھتا ہے اور آپ قیمتیں چیک کرتے ہیں۔ ایپ ہر قیمت کو کم، درمیانہ یا مناسب بتاتی ہے اور اس کھیت کی فصل کے لیے فی ایکڑ کھاد کا منصوبہ دیتی ہے۔ رپورٹ کے بغیر ایپ آپ کے علاقے (پنجاب) کی مٹی کے بارے میں معلومات اور قریب ترین سرکاری مٹی کی لیبارٹریاں دکھاتی ہے؛ درست مقدار کے لیے وہاں اپنے کھیت کا تجزیہ کروائیں (ہیلپ لائن 0800-17000)۔ ایپ زمین کی تصویر سے مٹی نہیں جانچ سکتی۔
 
 ## Account, language and voice / اکاؤنٹ، زبان اور آواز
 

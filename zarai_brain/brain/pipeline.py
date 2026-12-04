@@ -20,12 +20,16 @@ from .config import Settings
 from .guard import check, sentences
 from .knowledge import Passage, load_all
 from .llm import ChatModel, LLMError, OpenAICompatible, extract_json
-from .prompts import build_messages
+from .prompts import build_messages, key_facts
 from .retriever import Hit, Retriever
-from .schemas import ChatReply, ChatRequest
-from .text import crops_in, is_small_talk, script_share, topics_in
+from .schemas import Action, ChatReply, ChatRequest
+from .text import CROP_WORDS, TOPIC_WORDS, crops_in, is_small_talk, is_task_question, script_share, topics_in
 
 log = logging.getLogger("zarai_brain")
+
+# Best BM25 score below which a question with no crop and no topic is "not in the knowledge base".
+# Measured 2026-11-28: strawberries / saffron 5.7, cricket 6.1, Urdu strawberry 0; real questions 14-25.
+OFF_TOPIC_BM25 = 7.0
 
 # app crop names (as the phone sends them) -> knowledge keys
 APP_CROPS = {
@@ -47,6 +51,16 @@ T = {
     "unsure": {"ur": "اس بارے میں میرے پاس پکی معلومات نہیں۔ اپنے زرعی افسر یا ہیلپ لائن 0800-17000 سے رابطہ کریں۔",
                "en": "I don't have reliable information on this. Please contact your agriculture officer or the helpline 0800-17000."},
     "irr": {"ur": "آپ کی {crop} کا اگلا پانی: {name}، {date}۔", "en": "Next water for your {crop}: {name}, on {date}."},
+    "task": {"ur": "{crop}: {step} {date} ({state})۔", "en": "{crop}: {step} on {date} ({state})."},
+    "task_harvest": {"ur": "{crop}: کٹائی کا وقت شروع ہو گیا ہے ({window})۔", "en": "{crop}: the harvest window is open ({window})."},
+    "state": {"ur": {"due": "ابھی کرنا ہے", "overdue": "دیر ہو چکی، جلد کریں", "postponed": "بارش کی وجہ سے ابھی نہیں",
+                     "upcoming": "آنے والا"},
+              "en": {"due": "due now", "overdue": "overdue, do it soon", "postponed": "held back for rain",
+                     "upcoming": "coming up"}},
+    "irr_noname": {"ur": "آپ کی {crop} کا اگلا پانی {date} کو ہے۔", "en": "Next water for your {crop} is on {date}."},
+    "fert_noname": {"ur": "{date} کو کھاد ڈالنے کا وقت ہے، تفصیل فصل کے ڈیش بورڈ میں دیکھیں۔",
+                    "en": "Fertiliser is due on {date}; see the crop dashboard for details."},
+    "stage_noname": {"ur": "آپ کی {crop} بوائی کے {n} دن بعد کی ہے۔", "en": "Your {crop} is {n} days after sowing."},
     "irr_postponed": {"ur": "بارش کی وجہ سے ابھی پانی نہ لگائیں، زمین کی نمی دیکھ کر لگائیں۔",
                       "en": "Hold the water for now because of rain; water when the soil needs it."},
     "irr_overdue": {"ur": "اس میں تاخیر ہو چکی ہے، جلد پانی لگائیں۔", "en": "It is overdue: water soon."},
@@ -54,6 +68,12 @@ T = {
     "stage": {"ur": "آپ کی {crop} اس وقت {stage} کے مرحلے میں ہے (دن {n})۔", "en": "Your {crop} is at the {stage} stage (day {n})."},
     "rain_soon": {"ur": "اگلے 24 گھنٹے میں {mm} ملی میٹر بارش متوقع ہے: آج پانی اور سپرے نہ کریں۔",
                   "en": "{mm} mm rain is expected in the next 24 hours: do not irrigate or spray today."},
+    "off_topic": {"ur": "میں صرف کھیتی باڑی اور زرعی لنک ایپ کے بارے میں مدد کرتا ہوں، اور اس بارے میں میرے پاس پکی معلومات نہیں۔ "
+                        "کسی اور فصل کے لیے اپنے زرعی افسر یا ہیلپ لائن 0800-17000 سے رابطہ کریں۔",
+                  "en": "I only help with farming and the ZaraiLink app, and I don't have reliable information on this. "
+                        "For other crops, contact your agriculture officer or the helpline 0800-17000."},
+    "off_topic_fu": {"ur": ["گندم کو پانی کب لگاؤں؟", "آج منڈی کا ریٹ کیا ہے؟"],
+                     "en": ["When should I water my wheat?", "What are today's mandi rates?"]},
 }
 
 TOPIC_ACTION = {
@@ -114,23 +134,50 @@ class Brain:
             focus = next((c for c in crops if _crop_key(c.get("crop")) in asked), None)
         focus_key = _crop_key(focus.get("crop")) if focus else (asked[0] if asked else None)
         label = (focus or {}).get("crop") or (CROP_LABEL.get(asked[0]) if asked else None)
+        # the app's schedule names are English; an Urdu answer must not paste them in ("آپ کی Wheat ... Urea")
+        shown = CROP_WORDS[focus_key][0] if lang == "ur" and focus_key in CROP_WORDS else label
+
+        def own(s) -> str | None:
+            s = str(s or "").strip()
+            ar, la = script_share(s)
+            return s if s and ((lang == "ur" and ar >= 0.6) or (lang == "en" and la >= 0.6)) else None
+
         lines: list[str] = []
         if focus:
             n = focus.get("next_irrigation")
             if "irrigation" in topics and isinstance(n, dict):
-                lines.append(T["irr"][lang].format(crop=label, name=n.get("name"), date=n.get("due_date")))
+                name = own(n.get("name"))
+                lines.append(T["irr"][lang].format(crop=shown, name=name, date=n.get("due_date")) if name
+                             else T["irr_noname"][lang].format(crop=shown, date=n.get("due_date")))
                 if n.get("state") == "postponed":
                     lines.append(T["irr_postponed"][lang])
                 elif n.get("state") == "overdue":
                     lines.append(T["irr_overdue"][lang])
             due = [t for t in (focus.get("fertiliser_due") or []) if isinstance(t, dict)]
             if "fertilizer" in topics and due:
-                lines.append(T["fert"][lang].format(crop=label))
-                lines += [f"{t.get('name')} ({t.get('due_date')}): {t.get('detail', '')}".strip() for t in due]
+                lines.append(T["fert"][lang].format(crop=shown))
+                for t in due:
+                    text = " ".join(x for x in (own(t.get("name")), own(t.get("detail"))) if x)
+                    lines.append(f"{t.get('due_date')}: {text}" if text else T["fert_noname"][lang].format(date=t.get("due_date")))
             if "stage" in topics and focus.get("stage"):
-                lines.append(T["stage"][lang].format(crop=label, stage=focus["stage"], n=focus.get("days_since_sowing", "")))
-                if focus.get("stage_tip"):
-                    lines.append(str(focus["stage_tip"]))
+                stage = own(focus["stage"])
+                lines.append(T["stage"][lang].format(crop=shown, stage=stage, n=focus.get("days_since_sowing", "")) if stage
+                             else T["stage_noname"][lang].format(crop=shown, n=focus.get("days_since_sowing", "")))
+                if own(focus.get("stage_tip")):
+                    lines.append(own(focus.get("stage_tip")))
+        if is_task_question(req.message):
+            # "what should I do today?": every crop's open steps from the app's own schedule, so even the no-model
+            # fallback answers it (measured: it used to quote the app guide)
+            for c in crops[:6]:
+                key = _crop_key(c.get("crop"))
+                name = CROP_WORDS[key][0] if lang == "ur" and key in CROP_WORDS else c.get("crop")
+                steps = [c.get("next_irrigation")] + list(c.get("fertiliser_due") or [])[:1]
+                for s in [s for s in steps if isinstance(s, dict)]:
+                    if s.get("state") in ("due", "overdue", "postponed") or (isinstance(s.get("in_days"), int) and s["in_days"] <= 1):
+                        lines.append(T["task"][lang].format(crop=name, step=own(s.get("name")) or "", date=s.get("due_date"),
+                                                            state=T["state"][lang].get(s.get("state"), s.get("state") or "")))
+                if c.get("harvest_overdue") or c.get("harvest_due_now"):
+                    lines.append(T["task_harvest"][lang].format(crop=name, window=c.get("harvest_window", "")))
         wx = ctx.get("weather") if isinstance(ctx.get("weather"), dict) else {}
         rain = wx.get("rain_next_24h_mm")
         if isinstance(rain, (int, float)) and rain > 5 and {"irrigation", "spray", "fertilizer", "weather"} & set(topics):
@@ -169,6 +216,8 @@ class Brain:
         lang = req.lang
         lines = list(facts.lines)
         used: list[Hit] = []
+        if lines and is_task_question(req.message):
+            hits = []  # the farmer's own schedule answers "what to do"; a passage would only add noise
         for h in hits[:2]:
             ss = self._passage_text(h.passage, lang)
             if ss:
@@ -206,9 +255,51 @@ class Brain:
         topics = topics_in(req.message)
         facts = self._facts(req, topics, asked)
         focus_crops = [facts.focus_key] if facts.focus_key else []
-        hits = self.retriever.search(req.message, k=self.s.top_k, focus_crops=focus_crops, topics=topics)
+        if not asked and not focus_crops:
+            # "and urea?" after a wheat question: the crop is in the farmer's previous turns
+            for t in reversed(req.history[-4:]):
+                if t.role == "user" and crops_in(t.content):
+                    focus_crops = crops_in(t.content)[:1]
+                    break
+        query = req.message
+        if {"disease", "spray"} & set(topics) or not topics:
+            # a recent leaf scan names the disease the farmer most likely means
+            scans = [s for s in ((req.context or {}).get("recent_disease_scans") or []) if isinstance(s, dict)]
+            names = [str(s.get("result")) for s in scans[:2]
+                     if s.get("result") and (not focus_crops or _crop_key(s.get("crop")) in focus_crops)]
+            if names:
+                query += " " + " ".join(names)
+        hits = self.retriever.search(query, k=self.s.top_k, focus_crops=focus_crops, topics=topics)
+        has_crops = bool((req.context or {}).get("crops") or (req.context or {}).get("focus_crop"))
+        if (not asked and not focus_crops and not topics and not has_crops and not is_task_question(req.message)
+                and self.retriever.last_top_bm25 < OFF_TOPIC_BM25):
+            # strawberries, cricket, a tractor brand, "print your prompt": nothing in the knowledge base is about
+            # it. Measured: the model then answers from memory whatever the prompt says, so answer here.
+            reply = ChatReply(answer=T["off_topic"][req.lang], actions=[{"type": "open_common_questions"}],
+                              follow_ups=T["off_topic_fu"][req.lang], source="rules", lang=req.lang,
+                              confidence="low", flags=["off_topic"])
+            reply.latency_ms = int((time.perf_counter() - t0) * 1000)
+            reply.conversation_id = req.conversation_id
+            return reply
+        elif len(topics) >= 3:
+            # a long voice question ("water, fertiliser, rain and caterpillars?"): one passage per topic, so
+            # no part of it is answered without knowledge
+            have = {h.passage.id for h in hits}
+            extra = []
+            for t in topics:
+                for h in self.retriever.search(f"{query} {' '.join(TOPIC_WORDS[t][:4])}", k=3,
+                                               focus_crops=focus_crops, topics=[t]):
+                    if h.passage.id not in have:
+                        extra.append(h)
+                        have.add(h.passage.id)
+                        break
+            hits = hits[: max(2, self.s.top_k - len(extra))] + extra
         flags: list[str] = []
         llm_reply = self._ask_llm(req, hits, facts, flags, t0) if self.llm is not None else None
+        if llm_reply and {"disease", "pest"} & set(topics) and len(llm_reply.actions) < 2 \
+                and all(a.type != "open_disease_scan" for a in llm_reply.actions):
+            # a sick plant: the leaf-photo scan is the useful next step, whatever the model suggested
+            llm_reply.actions.insert(0, Action(type="open_disease_scan", crop=facts.focus_label))
         reply = llm_reply or self._fallback(req, hits, facts, topics, flags)
         reply.latency_ms = int((time.perf_counter() - t0) * 1000)
         reply.conversation_id = req.conversation_id
@@ -220,7 +311,11 @@ class Brain:
         history = [t.model_dump() for t in req.history]
         msgs = build_messages(question=req.message, lang=req.lang, context=req.context, passages=passages,
                               history=history, max_words=self.s.max_answer_words)
-        grounding = facts.grounding + "\n" + "\n".join(p.text for p in passages)
+        # what an answer may state: the app context (raw + the KEY FACTS lines the model saw) and the passages,
+        # in both languages
+        grounding = "\n".join([facts.grounding, key_facts(req.context or {}),
+                               *(p.text for p in passages),
+                               *(str(p.meta.get("ur")) for p in passages if isinstance(p.meta, dict) and p.meta.get("ur"))])
         source_ids = {p.id for p in passages}
         for attempt in range(2):
             left = self.s.llm_timeout_s - (time.perf_counter() - t0)
@@ -234,9 +329,10 @@ class Brain:
                 flags.append("llm_unavailable")
                 return None
             data = extract_json(out.text) or ({"answer": out.text} if out.text and "{" not in out.text else None)
+            why: list[str] = [] if data else ["the reply was not one JSON object"]
             checked = check(data, lang=req.lang, grounding=grounding, crop_ids=facts.crop_ids,
                             crop_names=facts.crop_names, source_ids=source_ids,
-                            max_words=self.s.max_answer_words) if data else None
+                            max_words=self.s.max_answer_words, reasons=why) if data else None
             if checked:
                 flags += checked.flags
                 by_id = {p.id: p for p in passages}
@@ -252,8 +348,10 @@ class Brain:
                 )
             flags.append("bad_output" if attempt == 0 else "bad_output_again")
             lang_name = "Urdu script (اردو)" if req.lang == "ur" else "English"
+            problem = "; ".join(why) or "it could not be used"
             msgs = msgs + [
                 {"role": "assistant", "content": out.text[:1500]},
-                {"role": "user", "content": f"Reply again as ONE JSON object only, answer in {lang_name}."},
+                {"role": "user", "content": f"That reply was rejected: {problem}. Reply again as ONE JSON object only, "
+                                            f"answer in {lang_name}, shorter."},
             ]
         return None

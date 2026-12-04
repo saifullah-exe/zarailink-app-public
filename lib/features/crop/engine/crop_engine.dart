@@ -3,7 +3,7 @@
 ///
 /// Pure Dart (no Flutter, no I/O) so it runs offline on the phone, is unit
 /// tested, and mirrors exactly what the backend jobs do with the same
-/// crop_calendar.json (see lib/frontend/module3_crop_advisory_backend.md).
+/// crop_calendar.json (see docs/module3_crop_advisory_backend.md).
 library;
 
 import 'dart:math' as math;

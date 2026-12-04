@@ -15,7 +15,7 @@ import 'package:zarailink_app/features/market_insights/widgets/demand_map.dart';
 import 'package:zarailink_app/features/market_insights/widgets/insight_common.dart';
 import 'package:zarailink_app/features/marketplace/mandi_rates.dart';
 
-// Responses shaped like api_documentation.md §16.
+// Responses shaped like docs/backend/01-api-reference-full.md §16.
 final trendJson = {
   'crop_type': 'Wheat', 'region': 'Punjab', 'period': '7d', 'unit': 'PKR/maund',
   'data_as_of': '2026-10-17', 'is_stale': true, 'change_pct': 2.5,

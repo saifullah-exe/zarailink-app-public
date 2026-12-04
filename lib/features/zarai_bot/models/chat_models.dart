@@ -1,6 +1,6 @@
 /// ZaraiDost chat data (SDS Module 3 FR3.3, Fig 3.7). The same JSON shape is
 /// used by zarai_brain (/api/v1/assistant/chat) and the backend proxy
-/// (/api/v1/advisory/chat); see lib/frontend/module3_crop_advisory_backend.md.
+/// (/api/v1/advisory/chat); see docs/module3_crop_advisory_backend.md.
 library;
 
 /// Next steps the assistant may suggest. Anything else in a reply is dropped.
