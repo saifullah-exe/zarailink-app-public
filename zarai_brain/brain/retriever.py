@@ -103,6 +103,7 @@ class Dense:
 class Retriever:
     def __init__(self, passages: list[Passage], embed_model: str = "", cache_dir: Path | None = None):
         self.passages = passages
+        self.last_top_bm25 = 0.0
         self.bm25 = BM25([tokens(f"{p.title} {p.title} {p.text}") for p in passages])
         self.dense: Dense | None = None
         if embed_model:
@@ -121,11 +122,13 @@ class Retriever:
     def search(self, question: str, k: int = 6, focus_crops: list[str] | None = None,
                topics: list[str] | None = None) -> list[Hit]:
         if not self.passages:
+            self.last_top_bm25 = 0.0
             return []
         asked = crops_in(question)
         crops = list(dict.fromkeys(asked or (focus_crops or [])))
         q = expand_query(question, extra_crops=crops)
         bm = self.bm25.scores(tokens(q))
+        self.last_top_bm25 = max(bm, default=0.0)  # how well the best passage matches at all (pipeline gate)
         bm_order = [i for i in sorted(range(len(bm)), key=lambda i: -bm[i]) if bm[i] > 0]
         fused: dict[int, float] = {}
         ranks_b = {i: r for r, i in enumerate(bm_order)}
