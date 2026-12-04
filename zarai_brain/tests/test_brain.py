@@ -297,3 +297,27 @@ def test_the_farmers_name_and_phone_never_reach_the_model():
     text = json.dumps(build_messages(question="hi", lang="en", context=ctx, passages=[], history=[]), ensure_ascii=False)
     assert "Ahmad" not in text and "+92300" not in text and "Multan" in text and "Punjab" in text
     assert ctx["user"]["name"] == "Ahmad Ali"                    # the caller's context is not changed
+
+
+def test_gemini_retries_a_stalled_or_busy_request_within_the_budget():
+    import httpx
+    from brain.llm import LLMError, OpenAICompatible
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req.headers["authorization"].split()[-1])
+        if len(calls) == 1:
+            raise httpx.ReadTimeout("stalled")
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "ok"}'}}]})
+
+    m = OpenAICompatible("https://x/v1", "gemini-3.1-flash-lite", "only", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert m.chat([{"role": "user", "content": "hi"}]).text == '{"answer": "ok"}' and calls == ["only", "only"]
+    calls.clear()
+    busy = OpenAICompatible("https://x/v1", "gemini-3.1-flash-lite", "only", client=httpx.Client(
+        transport=httpx.MockTransport(lambda r: calls.append(1) or httpx.Response(503, text="busy"))))
+    try:
+        busy.chat([{"role": "user", "content": "hi"}])
+        raise AssertionError("no error")
+    except LLMError as e:
+        assert "503" in str(e) and len(calls) == 2              # tried twice, then the pipeline falls back
+

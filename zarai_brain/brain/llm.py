@@ -17,6 +17,7 @@ from typing import Protocol
 import httpx
 
 
+ATTEMPT_TIMEOUT_S = 12.0   # Gemini: a try that takes longer is stalled (eval median 5 s, slowest real answer 12 s)
 _STRS = {"type": "array", "items": {"type": "string"}}
 # the reply format of prompts.py, as a JSON schema (sent to Gemini)
 REPLY_SCHEMA = {
@@ -149,24 +150,32 @@ class OpenAICompatible:
             body["response_format"] = {"type": "json_object"}
         t0 = time.perf_counter()
         budget = timeout or self.timeout
-        for _ in range(len(self.keys)):
+        # A hosted free tier now and then stalls a request or says busy / out of quota; a second try (next key, or
+        # the same one) usually answers at once, so one attempt may use only part of the budget. A self-hosted
+        # server gets one attempt with all of it.
+        attempts = max(2, len(self.keys)) if self._gemini else len(self.keys)
+        r = None
+        for i in range(attempts):
             left = budget - (time.perf_counter() - t0)
-            if left < 1:
-                raise LLMError(f"timeout after {budget:.0f}s")
+            if left < 2:
+                break
             try:
                 r = self._client.post(
                     f"{self.base_url}/chat/completions",
                     json=body,
                     headers={"Authorization": f"Bearer {self.api_key}"},
-                    timeout=left,
+                    timeout=min(left, ATTEMPT_TIMEOUT_S) if self._gemini and i < attempts - 1 else left,
                 )
-            except httpx.TimeoutException as e:
-                raise LLMError(f"timeout after {budget:.0f}s") from e
+            except httpx.TimeoutException:
+                r = None
             except httpx.HTTPError as e:
                 raise LLMError(f"cannot reach model server: {e}") from e
-            if r.status_code not in (401, 403, 429, 503) or len(self.keys) == 1:
+            if r is not None and r.status_code not in (401, 403, 429, 503):
                 break
-            self._key = (self._key + 1) % len(self.keys)   # out of quota / busy / refused: next key
+            if len(self.keys) > 1:
+                self._key = (self._key + 1) % len(self.keys)   # stalled / out of quota / busy / refused: next key
+        if r is None:
+            raise LLMError(f"timeout after {budget:.0f}s")
         if r.status_code == 400 and json_mode:
             # some servers / models do not support response_format: try plain
             return self.chat(messages, json_mode=False, timeout=timeout)
