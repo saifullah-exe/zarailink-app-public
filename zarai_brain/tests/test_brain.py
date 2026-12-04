@@ -1,6 +1,8 @@
 """zarai_brain: text handling, knowledge, retrieval, guard and the full
 pipeline with a fake model (no model server needed)."""
 
+import json
+
 from brain.guard import check
 from brain.llm import LLMError, extract_json, strip_think
 from brain.prompts import build_messages
@@ -257,3 +259,41 @@ def test_http_api_and_key(monkeypatch, make_brain):
     assert client.post("/api/v1/assistant/chat", json={"message": "hi"}).status_code == 401
     ok = client.post("/api/v1/assistant/chat", json={"message": "hi"}, headers={"X-Brain-Key": "s3cret"})
     assert ok.status_code == 200
+
+
+def test_gemini_gets_the_reply_schema_no_thinking_and_skips_a_dead_key():
+    """2026-12-04: the hosted model is Gemini (free tier). It invents its own JSON keys unless given the schema,
+    and LLM_API_KEY may list several keys: one out of quota / busy / refused is skipped."""
+    import httpx
+    from brain.llm import OpenAICompatible
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content)
+        key = req.headers["authorization"].split()[-1]
+        seen.append((key, body))
+        if key == "k1":
+            return httpx.Response(429, json={"error": {"message": "quota"}})
+        return httpx.Response(200, json={"model": body["model"], "choices": [{"message": {"content": '{"answer": "ok"}'}}]})
+
+    m = OpenAICompatible("https://x/v1", "gemini-3.1-flash-lite", "k1, k2", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert m.chat([{"role": "user", "content": "hi"}]).text == '{"answer": "ok"}'
+    assert [k for k, _ in seen] == ["k1", "k2"]
+    body = seen[-1][1]
+    assert body["reasoning_effort"] == "none" and body["response_format"]["type"] == "json_schema"
+    assert "answer" in body["response_format"]["json_schema"]["schema"]["required"]
+    m.chat([{"role": "user", "content": "again"}])
+    assert seen[-1][0] == "k2"                                    # sticks to the key that works
+    seen.clear()
+    q = OpenAICompatible("https://x/v1", "qwen3:8b", "none", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    q.chat([{"role": "user", "content": "hi"}])
+    assert seen[-1][1]["response_format"] == {"type": "json_object"}   # self-hosted path unchanged
+
+
+def test_the_farmers_name_and_phone_never_reach_the_model():
+    from brain.prompts import build_messages
+    ctx = {**WHEAT_CTX, "user": {"name": "Ahmad Ali", "phone": "+923001234567", "province": "Punjab"},
+           "server": {"profile": {"name": "Ahmad Ali", "district": "Multan"}}}
+    text = json.dumps(build_messages(question="hi", lang="en", context=ctx, passages=[], history=[]), ensure_ascii=False)
+    assert "Ahmad" not in text and "+92300" not in text and "Multan" in text and "Punjab" in text
+    assert ctx["user"]["name"] == "Ahmad Ali"                    # the caller's context is not changed

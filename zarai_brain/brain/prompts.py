@@ -274,11 +274,28 @@ def key_facts(ctx: dict) -> str:
     return "\n".join(f"- {x}" for x in out)
 
 
+def _without_names(context: dict) -> dict:
+    """The context minus the farmer's name and phone: the model is a hosted service (Gemini free tier, whose
+    prompts Google may review), and no answer needs them."""
+    ctx = dict(context)
+    for path in (("user",), ("server", "profile")):
+        parent, obj = ctx, ctx
+        for k in path:
+            if not isinstance(obj.get(k), dict):
+                break
+            parent, obj = obj, dict(obj[k])
+            parent[k] = obj
+        else:
+            for k in ("name", "full_name", "phone", "phone_number"):
+                obj.pop(k, None)
+    return ctx
+
+
 def build_messages(*, question: str, lang: str, context: dict, passages: list, history: list[dict],
                    max_words: int = 150, today: date | None = None) -> list[dict]:
     today = today or date.today()
     knowledge = "\n\n".join(f"[{p.id}] {p.title}\n{p.text}" for p in passages) or "(none found)"
-    ctx = dict(context or {})
+    ctx = _without_names(context or {})
     ctx.setdefault("today", today.isoformat())
     msgs: list[dict] = [{"role": "system", "content": system_prompt(lang, max_words)}]
     msgs.append({
