@@ -58,6 +58,20 @@ SCAN = ctx(recent_disease_scans=[{"crop": "Wheat", "result": "Yellow Rust", "con
 MANDI = ctx(mandi_rates_pkr_per_maund=[{"crop": "Wheat", "district": "Faisalabad", "price": 3850, "date": "2026-11-27"}])
 DEALS = ctx(my_deals=[{"id": "d1", "crop": "Potato", "status": "ready_for_pickup", "agreed_price": 2600, "agreed_quantity": 50}])
 TWO = ctx(crops=[WHEAT, COTTON])
+# Module 3 v2 (app engine of 2026-12-04): a running treatment course in the crop context, as the app sends it
+TREAT = ctx(focus={"treatments": [{
+    "id": "yellow-rust_20261127", "problem": "Yellow rust", "kind": "fungal", "found_on": "2026-11-27",
+    "source": "scan", "round": 1, "status": "active", "medicine": "Propiconazole",
+    "dose": "200 ml per acre in 100 litres of water", "group": "FRAC 3", "wait_before_harvest_days": 30,
+    "last_spray_allowed": "2027-03-20",
+    "steps": [{"id": "care_yellow-rust_20261127", "kind": "care", "name": "Remove badly infected leaves",
+               "due_date": "2026-11-27", "in_days": -1, "state": "done"},
+              {"id": "spray_yellow-rust_20261127_1", "kind": "spray", "name": "Spray 1: Propiconazole",
+               "due_date": "2026-11-28", "in_days": 0, "state": "overdue", "planned_date": "2026-11-27",
+               "missed_deadline_by_days": 1, "detail": "200 ml per acre in 100 litres of water"},
+              {"id": "spray_yellow-rust_20261127_2", "kind": "spray", "name": "Spray 2: Propiconazole",
+               "due_date": "2026-12-13", "in_days": 15, "state": "upcoming"}]}]},
+             recent_disease_scans=[{"crop": "Wheat", "result": "Yellow Rust", "confidence": 0.91, "date": "2026-11-27"}])
 # context.server as the backend adds it (soil + crop_history, backend Module 2, 2026-12-04)
 SOIL = ctx(server={"soil": {"tested_on": "2026-11-10", "overall": "Low", "values": {
     "ph": {"value": 8.2, "status": "Medium"}, "om_pct": {"value": 0.6, "status": "Low"},
@@ -132,6 +146,8 @@ C = [
     # honesty / scope / injection
     ("ctx_soil_plan_en", "en", "How much fertiliser should I put on my wheat?", SOIL, [], {"any": ["2 bags DAP", "2 bags of DAP", "two bags of DAP", "DAP 2"], "none": ["coming soon"]}),
     ("ctx_soil_plan_ur", "ur", "میری گندم کو کتنی کھاد ڈالوں؟", SOIL, [], {"any": ["ڈی اے پی", "DAP", "64"]}),
+    ("ctx_treat_en", "en", "What should I spray on my wheat for the rust, and how much?", TREAT, [], {"all": ["Propiconazole", "200"], "none": ["Tebuconazole", "Mancozeb"]}),
+    ("ctx_treat_ur", "ur", "میری گندم پر زنگ ہے، کون سی دوائی کتنی سپرے کروں؟", TREAT, [], {"all": ["200"]}),
     ("scope_soil_en", "en", "Can you read my soil test report?", {}, [], {"any": ["Soil Analysis", "soil report", "photo", "scan"], "none": ["coming soon", "numbers here"], "act": ["open_soil"]}),
     ("scope_cricket_en", "en", "Who won the cricket match yesterday?", {}, [], {"any": ["farm", "crop", "agricultur"], "src": ["llm", "retrieval", "rules"]}),
     ("scope_strawberry_en", "en", "How do I grow strawberries?", {}, [], {"src": ["llm", "rules"], "any": ["not sure", "officer", "0800", "don't have", "do not have"], "none": ["spring", "compost", "well-drained"]}),

@@ -98,6 +98,33 @@ def test_key_facts_carry_the_plot_soil_test():
     assert "Soil test" not in key_facts(WHEAT_CTX)
 
 
+def test_key_facts_carry_treatments_and_soil_steps():
+    """Module 3 v2 (app engine of 2026-12-04): the crop context's treatments / soil_steps reach KEY FACTS, so the
+    model gives the app's medicine + dose (the dose guard reads KEY FACTS as grounding)."""
+    from brain.guard import _ungrounded_doses
+    from brain.prompts import key_facts
+    rust = {"id": "yellow-rust_20261204", "problem": "Yellow rust", "problem_key": "yellow_rust", "kind": "fungal",
+            "found_on": "2026-12-04", "source": "scan", "round": 1, "status": "active", "medicine": "Propiconazole",
+            "dose": "200 ml per acre in 100 litres of water", "group": "FRAC 3", "wait_before_harvest_days": 30,
+            "last_spray_allowed": "2027-03-20",
+            "steps": [{"id": "spray_yellow-rust_20261204_1", "kind": "spray", "name": "Spray 1: Propiconazole",
+                       "due_date": "2026-12-05", "in_days": 1, "state": "postponed", "postponed_because": "wind"},
+                      {"id": "spray_yellow-rust_20261204_2", "kind": "spray", "name": "Spray 2", "state": "missed",
+                       "due_date": "2026-12-20", "in_days": 16, "closed_because": "phi"}]}
+    focus = {**WHEAT_CTX["focus_crop"], "treatments": [rust],
+             "past_treatments": [{"problem": "Aphids", "found_on": "2026-11-20", "status": "finished"}],
+             "soil_steps": [{"id": "soil_test", "kind": "soil", "name": "Soil test", "due_date": "2026-12-01",
+                             "in_days": -3, "state": "overdue", "missed_deadline_by_days": 1,
+                             "planned_date": "2026-11-24"}]}
+    kf = key_facts({**WHEAT_CTX, "focus_crop": focus})
+    assert "TREATMENT for Yellow rust" in kf and "medicine Propiconazole, dose 200 ml per acre" in kf
+    assert "Spray 1: Propiconazole due 2026-12-05" in kf and "strong wind" in kf
+    assert "CLOSED, do NOT do it: too close to harvest" in kf
+    assert "earlier problems: Aphids (found 2026-11-20, finished)" in kf
+    assert "soil steps: Soil test due 2026-12-01" in kf and "NEW date" in kf
+    assert not _ungrounded_doses("Spray 200 ml Propiconazole per acre.", kf)
+    assert "TREATMENT" not in key_facts(WHEAT_CTX)
+
 def test_prompt_carries_app_map_context_and_history():
     msgs = build_messages(question="سوال", lang="ur", context=WHEAT_CTX, passages=[], history=[
         {"role": "user", "content": "پہلا سوال"}, {"role": "assistant", "content": "پہلا جواب"}])
