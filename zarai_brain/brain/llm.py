@@ -1,8 +1,9 @@
-"""Client for a self-hosted, OpenAI-compatible chat server (SDS CON-5).
+"""Client for an OpenAI-compatible chat server.
 
-Works with Ollama (http://localhost:11434/v1), vLLM, llama.cpp server and
-LM Studio. Asks for JSON output; reasoning models' <think> blocks are
-stripped, and Qwen3 is told not to think (/no_think) to keep latency low.
+Works with Google Gemini (https://generativelanguage.googleapis.com/v1beta/openai, the hosted model since
+2026-12-04), Ollama (http://localhost:11434/v1), vLLM, llama.cpp server and LM Studio. Asks for JSON output;
+reasoning models' <think> blocks are stripped, and Qwen3 / Gemini are told not to think to keep latency low.
+LLM_API_KEY may hold several keys separated by commas: a key that is out of quota, busy or refused is skipped.
 """
 
 from __future__ import annotations
@@ -14,6 +15,21 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
+
+
+ATTEMPT_TIMEOUT_S = 12.0   # Gemini: a try that takes longer is stalled (eval median 5 s, slowest real answer 12 s)
+_STRS = {"type": "array", "items": {"type": "string"}}
+# the reply format of prompts.py, as a JSON schema (sent to Gemini)
+REPLY_SCHEMA = {
+    "type": "object",
+    "required": ["answer", "key_points", "actions", "follow_ups", "used_sources", "confidence"],
+    "properties": {
+        "answer": {"type": "string"}, "key_points": _STRS, "follow_ups": _STRS, "used_sources": _STRS,
+        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+        "actions": {"type": "array", "items": {"type": "object", "required": ["type"], "properties": {
+            "type": {"type": "string"}, "crop": {"type": "string"}, "crop_id": {"type": "string"}}}},
+    },
+}
 
 
 class LLMError(Exception):
@@ -90,7 +106,8 @@ class OpenAICompatible:
                  max_tokens: int = 700, timeout: float = 25.0, client: httpx.Client | None = None):
         self.base_url = base_url.rstrip("/")
         self.name = model
-        self.api_key = api_key
+        self.keys = [k.strip() for k in (api_key or "none").split(",") if k.strip()] or ["none"]
+        self._key = 0  # the key that worked last
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.timeout = timeout
@@ -99,6 +116,14 @@ class OpenAICompatible:
     @property
     def _qwen3(self) -> bool:
         return "qwen3" in self.name.lower()
+
+    @property
+    def api_key(self) -> str:
+        return self.keys[self._key]
+
+    @property
+    def _gemini(self) -> bool:
+        return self.name.lower().startswith("gemini")
 
     def chat(self, messages: list[dict], *, json_mode: bool = True, timeout: float | None = None) -> LLMReply:
         msgs = [dict(m) for m in messages]
@@ -115,20 +140,42 @@ class OpenAICompatible:
             # Ollama 0.40 ignores /no_think on /v1: it spends max_tokens on a separate `reasoning`
             # field and leaves `content` empty (-> bad_output). This turns thinking off there.
             body["reasoning_effort"] = "none"
-        if json_mode:
+        if self._gemini:
+            body["reasoning_effort"] = "none"
+        if json_mode and self._gemini:
+            # Gemini ignores the format described in the prompt and invents its own keys (2026-12-04: 15/53 evals
+            # rejected); with the schema it keeps to it (48/53)
+            body["response_format"] = {"type": "json_schema", "json_schema": {"name": "reply", "schema": REPLY_SCHEMA}}
+        elif json_mode:
             body["response_format"] = {"type": "json_object"}
         t0 = time.perf_counter()
-        try:
-            r = self._client.post(
-                f"{self.base_url}/chat/completions",
-                json=body,
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                timeout=timeout or self.timeout,
-            )
-        except httpx.TimeoutException as e:
-            raise LLMError(f"timeout after {timeout or self.timeout:.0f}s") from e
-        except httpx.HTTPError as e:
-            raise LLMError(f"cannot reach model server: {e}") from e
+        budget = timeout or self.timeout
+        # A hosted free tier now and then stalls a request or says busy / out of quota; a second try (next key, or
+        # the same one) usually answers at once, so one attempt may use only part of the budget. A self-hosted
+        # server gets one attempt with all of it.
+        attempts = max(2, len(self.keys)) if self._gemini else len(self.keys)
+        r = None
+        for i in range(attempts):
+            left = budget - (time.perf_counter() - t0)
+            if left < 2:
+                break
+            try:
+                r = self._client.post(
+                    f"{self.base_url}/chat/completions",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    timeout=min(left, ATTEMPT_TIMEOUT_S) if self._gemini and i < attempts - 1 else left,
+                )
+            except httpx.TimeoutException:
+                r = None
+            except httpx.HTTPError as e:
+                raise LLMError(f"cannot reach model server: {e}") from e
+            if r is not None and r.status_code not in (401, 403, 429, 503):
+                break
+            if len(self.keys) > 1:
+                self._key = (self._key + 1) % len(self.keys)   # stalled / out of quota / busy / refused: next key
+        if r is None:
+            raise LLMError(f"timeout after {budget:.0f}s")
         if r.status_code == 400 and json_mode:
             # some servers / models do not support response_format: try plain
             return self.chat(messages, json_mode=False, timeout=timeout)
@@ -153,7 +200,7 @@ class OpenAICompatible:
             r = self._client.get(f"{self.base_url}/models", timeout=3,
                                  headers={"Authorization": f"Bearer {self.api_key}"})
             ids = [m.get("id") for m in (r.json().get("data") or [])] if r.status_code == 200 else []
-            return {"reachable": r.status_code == 200, "model": self.name,
-                    "model_loaded": (self.name in ids) if ids else None}
+            return {"reachable": r.status_code == 200, "model": self.name, "keys": len(self.keys),
+                    "model_loaded": (self.name in ids or f"models/{self.name}" in ids) if ids else None}
         except Exception as e:  # noqa: BLE001 - health must never raise
             return {"reachable": False, "model": self.name, "error": str(e)[:120]}
