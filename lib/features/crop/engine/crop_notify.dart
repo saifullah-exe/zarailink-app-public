@@ -157,7 +157,7 @@ CropAlert? _foldedOrClosed(CropDashboard d, CropTask t, DateTime now) {
         'en':
             'Its time has passed and the next one is due, so do it together with ${target.name.en} ${on['en']}. Do not do it twice. If you already did it, mark it done.',
         'ur':
-            'اس کا وقت گزر گیا اور اگلا کام آ گیا ہے، اس لیے اسے ${target.name.ur} کے ساتھ ${on['ur']} کریں۔ دو بار نہ کریں۔ اگر کر چکے ہیں تو درج کر دیں۔',
+            'اس کا وقت گزر گیا اور اگلا کام آ گیا ہے، اس لیے اسے ${target.name.ur} کے ساتھ ${on['ur']} کریں۔ دو بار نہ کریں۔ اگر کر چکے ہیں تو ایپ میں "کام ہو گیا" دبائیں۔',
       },
       createdAt: now,
       validUntil: day(now).add(const Duration(days: 1)),
@@ -357,7 +357,7 @@ List<CropAlert> harvestReminders(CropDashboard d, DateTime now) {
       message: {
         'en':
             'Your crop has reached harvest age. Check that it is ready, avoid cutting before rain, then mark it harvested.',
-        'ur': 'فصل کٹائی کی عمر کو پہنچ گئی ہے۔ دیکھیں کہ تیار ہے، بارش سے پہلے کٹائی سے بچیں، پھر "کٹائی ہو گئی" دبائیں۔',
+        'ur': 'فصل کٹائی کی عمر کو پہنچ گئی ہے۔ دیکھیں کہ فصل تیار ہے۔ بارش آنے والی ہو تو کٹائی بارش گزرنے تک روک لیں۔ کٹائی کے بعد "کٹائی ہو گئی" دبائیں۔',
       },
       createdAt: now,
       validUntil: day(now).add(const Duration(days: 3)),

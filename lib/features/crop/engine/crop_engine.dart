@@ -755,7 +755,7 @@ List<CropAlert> weatherAlerts(
         wx.heavyRainAt,
         {
           'en': 'Heavy rain $mm mm ${_when(wx.heavyRainAt, now, 'en')}',
-          'ur': '${_when(wx.heavyRainAt, now, 'ur')} $mm ملی میٹر تیز بارش',
+          'ur': '${_when(wx.heavyRainAt, now, 'ur')} $mm ملی میٹر تیز بارش متوقع',
         },
         {
           'en':
@@ -766,7 +766,7 @@ List<CropAlert> weatherAlerts(
         harvest
             ? {
                 'en': 'Harvest ready produce before the rain and keep it under cover.',
-                'ur': 'تیار فصل بارش سے پہلے کاٹ کر ڈھانپ کر رکھیں۔',
+                'ur': 'جو فصل تیار ہے اسے بارش سے پہلے کاٹ لیں اور ڈھانپ کر رکھیں۔',
               }
             : {'en': 'Skip the next irrigation.', 'ur': 'اگلا پانی نہ لگائیں۔'},
       ),
@@ -851,14 +851,14 @@ List<CropAlert> weatherAlerts(
         'dry',
         AlertSeverity.amber,
         now,
-        {'en': 'Dry spell: no rain for ${r.drySpellDays} days', 'ur': 'خشک سالی: ${r.drySpellDays} دن سے بارش نہیں'},
+        {'en': 'Dry spell: no rain for ${r.drySpellDays} days', 'ur': 'خشک موسم: ${r.drySpellDays} دن سے بارش نہیں ہوئی'},
         {
           'en': 'Hot days (about ${tMean.round()}°C) and no rain dry the root zone of $cropEn quickly.',
           'ur': 'گرم دن (تقریباً ${tMean.round()}°C) اور بارش نہ ہونے سے $cropUr کی جڑوں کی نمی جلد ختم ہوتی ہے۔',
         },
         {
           'en': 'Check soil moisture and do not delay the next irrigation.',
-          'ur': 'زمین کی نمی دیکھیں اور اگلا پانی لیٹ نہ کریں۔',
+          'ur': 'زمین کی نمی دیکھیں اور اگلا پانی دیر سے نہ لگائیں۔',
         },
       ),
     );
@@ -877,14 +877,14 @@ List<CropAlert> pestRiskAlerts(List<RuleEntry> risks, {String? cropId, required 
         cropId: cropId,
         type: 'pest',
         severity: AlertSeverity.amber,
-        title: {'en': 'Weather favours ${e.nameEn}', 'ur': 'موسم ${e.nameUr} کے لیے سازگار ہے'},
+        title: {'en': 'Weather favours ${e.nameEn}', 'ur': 'خطرہ: موسم ${e.nameUr} پھیلنے کے لیے موافق ہے'},
         message: {
           'en': e.whySupports['en'] ?? 'Last week\'s weather suits ${e.nameEn}.',
-          'ur': e.whySupports['ur'] ?? 'پچھلے ہفتے کا موسم ${e.nameUr} کے لیے موافق ہے۔',
+          'ur': e.whySupports['ur'] ?? 'پچھلے ہفتے کا موسم ${e.nameUr} پھیلنے کے لیے موافق رہا ہے۔',
         },
         action: {
           'en': 'Walk the field and check leaves; scan a suspicious leaf with Disease Detection.',
-          'ur': 'کھیت میں جا کر پتے دیکھیں؛ مشکوک پتے کی تصویر بیماری کی پہچان سے جانچیں۔',
+          'ur': 'کھیت میں جا کر پتے دیکھیں۔ جس پتے پر شک ہو، ایپ میں "بیماری کی پہچان" سے اس کی تصویر جانچیں۔',
         },
         createdAt: now,
         validUntil: now.add(const Duration(hours: 24)),
@@ -911,7 +911,7 @@ CropAlert? stageAlert(Crop crop, CropSpec spec, StageStatus st) {
 
 /// Table 2.3 "Advisory Recommendation Stale": nothing logged for the crop
 /// (no field action, no disease check) for more than [days].
-CropAlert? staleAlert(Crop crop, List<CropAction> actions, int days, DateTime now) {
+CropAlert? staleAlert(Crop crop, List<CropAction> actions, int days, DateTime now, {CropSpec? spec}) {
   final mine = actions.where((a) => a.cropId == crop.id).map((a) => a.completedAt);
   final last = [crop.createdAt, ...mine].reduce((a, b) => a.isAfter(b) ? a : b);
   final idle = now.difference(last).inDays;
@@ -921,14 +921,17 @@ CropAlert? staleAlert(Crop crop, List<CropAction> actions, int days, DateTime no
     cropId: crop.id,
     type: 'stale',
     severity: AlertSeverity.amber,
-    title: {'en': 'Data may be outdated', 'ur': 'معلومات پرانی ہو سکتی ہیں'},
+    title: {
+      'en': '${spec?.name.en ?? crop.cropType}: advice may be out of date',
+      'ur': '${spec?.name.ur ?? 'فصل'}: مشورہ پرانا ہو سکتا ہے',
+    },
     message: {
       'en': 'Nothing has been logged for this crop for $idle days, so advice is based on the calendar only.',
       'ur': 'اس فصل کے لیے $idle دن سے کچھ درج نہیں ہوا، اس لیے مشورہ صرف کیلنڈر پر مبنی ہے۔',
     },
     action: {
       'en': 'Do a quick disease check or log your last irrigation.',
-      'ur': 'بیماری کی جلد جانچ کریں یا آخری پانی درج کریں۔',
+      'ur': 'ایک پتے کی تصویر سے بیماری جانچیں، یا آخری بار لگایا گیا پانی ایپ میں درج کریں۔',
     },
     createdAt: now,
   );
@@ -1303,7 +1306,7 @@ CropDashboard buildDashboard({
           actions: actions,
           today: now,
         );
-  final stale = active ? staleAlert(crop, actions, calendar.staleAfterDays, now) : null;
+  final stale = active ? staleAlert(crop, actions, calendar.staleAfterDays, now, spec: spec) : null;
   final all = <CropAlert>[
     if (active && weather != null) ...weatherAlerts(weather, calendar.alerts, spec: spec, stage: st, cropId: crop.id),
     if (active) ...pestRiskAlerts(pestRisks, cropId: crop.id, now: now, spec: spec),

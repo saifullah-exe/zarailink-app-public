@@ -11,6 +11,7 @@ import '../marketplace/providers/thread_provider.dart';
 import '../reels/providers/reels_providers.dart';
 import '../support/providers/support_providers.dart';
 import 'agent_push.dart';
+import 'bilingual_text.dart';
 import 'push_service.dart';
 import '../crop/providers/crop_providers.dart';
 
@@ -70,8 +71,11 @@ class _PushListenerState extends ConsumerState<PushListener> {
       ref.invalidate(cropsProvider);
     }
 
-    final title = m.notification?.title ?? '';
-    final body = m.notification?.body ?? '';
+    // English, then Urdu: from the push's per-language fields when the backend
+    // sends them, else the notification text as sent (already bilingual).
+    final both = bilingualFromPushData(data);
+    final title = both?.title ?? m.notification?.title ?? '';
+    final body = both?.body ?? m.notification?.body ?? '';
     final text = [title, body].where((s) => s.isNotEmpty).join('\n');
     final messenger = appMessengerKey.currentState;
     if (text.isEmpty || messenger == null) return;

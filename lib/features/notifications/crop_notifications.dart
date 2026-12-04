@@ -9,7 +9,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
-import '../../core/l10n/app_strings.dart' show readSavedLanguage;
 import '../../core/services/storage_service.dart';
 import '../crop/data/crop_repository.dart';
 import '../crop/data/last_scan.dart';
@@ -21,6 +20,7 @@ import '../crop/models/crop_protection.dart';
 import '../disease_detection/context/disease_rules.dart';
 import '../disease_detection/context/weather_cache.dart';
 import '../disease_detection/context/weather_features.dart';
+import 'bilingual_text.dart';
 import 'push_service.dart';
 
 /// Module 3 alerts as phone notifications, worked out on the phone.
@@ -205,28 +205,35 @@ class CropNotifications {
       dismissed: dismissed,
       now: at,
     );
-    final lang = await readSavedLanguage();
     for (final a in pick) {
-      await _show(a, lang);
+      await _show(a);
       ledger[a.id] = Notified(at, a.severity);
     }
     await _writeLedger(prefs, ledger);
     return pick.length;
   }
 
-  Future<void> _show(CropAlert a, String lang) async {
-    final title = a.titleOf(lang);
-    final body = [a.messageOf(lang), ?a.actionOf(lang)].where((s) => s.isNotEmpty).join('\n');
+  /// English first, then Urdu ([bilingualNotification]), the same as FCM pushes.
+  Future<void> _show(CropAlert a) async {
+    String body(String lang) => [a.messageOf(lang), ?a.actionOf(lang)].where((s) => s.isNotEmpty).join('\n');
+    final text = bilingualNotification(
+      titleEn: a.titleOf('en'),
+      titleUr: a.titleOf('ur'),
+      bodyEn: body('en'),
+      bodyUr: body('ur'),
+    );
+    final title = text.title;
     await _plugin.show(
       id: _notificationId,
       title: title,
-      body: body,
+      body: text.body,
       payload: jsonEncode(pushDataFor(a)),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
           'Crop alerts · فصل کی اطلاعات',
-          channelDescription: 'Weather, pest, irrigation and crop stage alerts for your crops',
+          channelDescription:
+              'Weather, pest, irrigation and crop stage alerts for your crops · آپ کی فصلوں کے لیے موسم، کیڑوں، پانی اور فصل کے مرحلے کی اطلاعات',
           importance: Importance.high,
           priority: a.severity == AlertSeverity.red ? Priority.max : Priority.high,
           tag: a.id,
@@ -237,7 +244,7 @@ class CropNotifications {
             AlertSeverity.green => const Color(0xFF2E7D32),
           },
           category: AndroidNotificationCategory.reminder,
-          styleInformation: BigTextStyleInformation(body, contentTitle: title),
+          styleInformation: BigTextStyleInformation(text.body, contentTitle: title),
         ),
         iOS: const DarwinNotificationDetails(),
       ),

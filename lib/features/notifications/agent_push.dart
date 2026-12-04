@@ -12,6 +12,7 @@ import '../../shared/widgets/widgets.dart';
 import '../marketplace/providers/marketplace_providers.dart';
 import '../marketplace/screens/NegotiationThreadScreen.dart';
 import '../marketplace/services/listing_services.dart';
+import 'bilingual_text.dart';
 import 'push_service.dart' show appNavigatorKey;
 
 /// ZaraiAgent pushes (api reference §6, §8; 2026-12-01).
@@ -72,6 +73,10 @@ Future<void> showAgentOfferActions(Map<String, dynamic> data, {String? title, St
   final offerId = data['offer_id'] as String;
   final threadId = data['thread_id'] as String?;
   final actions = pushActions(data);
+  // English, then Urdu, like the notification itself.
+  final both = bilingualFromPushData(data);
+  title = both?.title ?? title;
+  body = both?.body ?? body;
   final choice = await showDialog<String>(
     context: ctx,
     builder: (d) => AlertDialog(

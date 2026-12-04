@@ -35,6 +35,22 @@ void main() {
     expect(urdu.where((u) => RegExp(r'جاری(?! رکھ)').hasMatch(u)), isEmpty);
     // "سودا دیکھیں" sounds like shopping; "سب دیکھیں" doesn't say what opens.
     expect(urdu.where((u) => u.contains('سودا دیکھیں') || u.contains('سب دیکھیں')), isEmpty);
+    // "پوری فہرست" doesn't say which list; "ڈرافٹ" is an English word.
+    expect(urdu.where((u) => u.contains('پوری فہرست') || u.contains('ڈرافٹ')), isEmpty);
+  });
+
+  test('one name per screen: My crops is the field, listings say Mandi', () {
+    currentLang = 'ur';
+    // Every "میری فصلیں" label opens the crop hub...
+    for (final k in ['m3_title', 'pf_my_crops', 'dost_act_open_crop_hub']) {
+      expect(tr(k), 'میری فصلیں', reason: k);
+    }
+    // ...and the farmer's listings are never called just that.
+    for (final k in ['my_crops', 'screen_crop']) {
+      expect(tr(k), contains('منڈی'), reason: k);
+    }
+    // A dialog's Cancel must not read like "cancel the deal" next to "سودا منسوخ کریں".
+    expect(tr('cancel'), isNot(contains('منسوخ')));
   });
 
   test('placeholders are filled', () {
