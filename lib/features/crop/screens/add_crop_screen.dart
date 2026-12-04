@@ -8,6 +8,9 @@ import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/models/farm_plot.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../farm/providers/plots_provider.dart';
+import '../../farm/widgets/plot_sheet.dart';
+import '../data/crop_repository.dart' show PlotHasActiveCrop;
 import '../engine/crop_engine.dart';
 import '../models/crop_calendar.dart';
 import '../models/crop_models.dart';
@@ -16,7 +19,8 @@ import '../widgets/crop_widgets.dart';
 import 'crop_dashboard_screen.dart';
 
 /// Add a crop to the lifecycle calendar: crop, sowing (or transplanting)
-/// date, optional variety, area and plot. The date is checked against the
+/// date, plot (required: one sown crop per plot, api reference §19.3),
+/// optional variety and area. The date is checked against the
 /// recommended window for the farmer's province as it is picked.
 class AddCropScreen extends ConsumerStatefulWidget {
   final String? initialCrop;
@@ -61,12 +65,77 @@ class _AddCropScreenState extends ConsumerState<AddCropScreen> {
     if (picked != null) setState(() => _date = day(picked));
   }
 
+  /// The active crop already on [plot], if any (phone copy first, then
+  /// what the server says about the plot).
+  Crop? _cropOn(FarmPlot plot) {
+    final crops = ref.read(cropsProvider).valueOrNull ?? const <Crop>[];
+    final serverId = plot.activeCrop?.cropId;
+    return crops.where((c) => c.isActive && (c.farmPlotId == plot.id || c.id == serverId)).firstOrNull;
+  }
+
+  /// One sown crop per plot: offer to mark the old one harvested. Returns
+  /// true when the plot is free now.
+  Future<bool> _freePlot(FarmPlot plot) async {
+    final old = _cropOn(plot);
+    final name = old != null
+        ? context.trValue(old.cropType)
+        : (plot.activeCrop == null ? '' : context.trValue(_cap(plot.activeCrop!.cropType)));
+    if (old == null) {
+      await showZAlert(
+        context,
+        title: context.tr('m3_plot_busy_t'),
+        message: context.tr('m3_plot_busy_other', {'plot': plot.plotName, 'crop': name}),
+        tone: ZTone.warn,
+      );
+      return false;
+    }
+    final ok = await showZConfirm(
+      context,
+      title: context.tr('m3_plot_busy_t'),
+      message: context.tr('m3_plot_busy', {'plot': plot.plotName, 'crop': name}),
+      confirmLabel: context.tr('m3_mark_old_harvested'),
+    );
+    if (!ok || !mounted) return false;
+    try {
+      await ref.read(cropsProvider.notifier).markHarvested(old, DateTime.now());
+      refreshPlots(ref.invalidate);
+      return true;
+    } catch (e) {
+      if (mounted) showZErrorDialog(context, e);
+      return false;
+    }
+  }
+
+  /// Something is still sown on [plot]. The server's `active_crop` can be
+  /// a moment old: a crop the phone has just marked harvested does not count.
+  bool _isBusy(FarmPlot plot) {
+    if (_cropOn(plot) != null) return true;
+    final server = plot.activeCrop;
+    if (server == null) return false;
+    final crops = ref.read(cropsProvider).valueOrNull ?? const <Crop>[];
+    return !crops.any((c) => c.id == server.cropId && !c.isActive);
+  }
+
+  static String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  Future<void> _addPlot() async {
+    final p = await showPlotSheet(context);
+    if (p != null && mounted) setState(() => _plot = p);
+  }
+
   Future<void> _save() async {
     final crop = _crop;
     if (crop == null) {
       showZSnack(context, context.tr('m3_pick_crop'), tone: ZTone.bad);
       return;
     }
+    final plot = _plot;
+    if (plot == null) {
+      showZSnack(context, context.tr('m3_pick_plot'), tone: ZTone.bad);
+      return;
+    }
+    if (_isBusy(plot) && !await _freePlot(plot)) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     try {
       final saved = await ref
@@ -75,12 +144,21 @@ class _AddCropScreenState extends ConsumerState<AddCropScreen> {
             cropType: crop,
             sowingDate: _date,
             variety: _variety.text,
-            plot: _plot,
+            plot: plot,
             areaAcres: double.tryParse(_area.text.trim()),
           );
+      refreshPlots(ref.invalidate);
       if (!mounted) return;
       showZSnack(context, context.tr('m3_crop_added'));
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => CropDashboardScreen(cropId: saved.id)));
+    } on PlotHasActiveCrop {
+      // The server knows of an active crop the phone did not: reload and ask.
+      refreshPlots(ref.invalidate);
+      ref.read(cropsProvider.notifier).refresh().ignore();
+      if (mounted) {
+        setState(() => _saving = false);
+        await _freePlot(plot);
+      }
     } catch (e) {
       if (mounted) showZErrorDialog(context, e);
     } finally {
@@ -93,6 +171,11 @@ class _AddCropScreenState extends ConsumerState<AddCropScreen> {
     final cal = ref.watch(cropCalendarProvider);
     final area = ref.watch(farmerAreaProvider).valueOrNull;
     final plots = ref.watch(farmPlotsProvider).valueOrNull ?? const <FarmPlot>[];
+    ref.watch(cropsProvider); // the busy-plot note follows harvests
+    // Keep the chosen plot's latest copy (active crop) after a reload.
+    final i = _plot == null ? -1 : plots.indexOf(_plot!);
+    if (i >= 0) _plot = plots[i];
+    if (_plot == null && plots.length == 1) _plot = plots.first;
     final lang = langOf(context);
 
     return ZScaffold(
@@ -146,6 +229,48 @@ class _AddCropScreenState extends ConsumerState<AddCropScreen> {
                 ZBanner(tone: ZTone.info, icon: ZIcons.info, message: context.tr('m3_planned_note')),
               ],
               Gap(16.h),
+              if (plots.isEmpty)
+                ZBanner(
+                  tone: ZTone.warn,
+                  icon: ZIcons.field,
+                  message: context.tr('m3_plot_needed'),
+                  action: TextButton(onPressed: _addPlot, child: Text(context.tr('plot_add'))),
+                )
+              else ...[
+                ZDropdown<FarmPlot>(
+                  label: context.tr('m3_plot_required'),
+                  value: plots.contains(_plot) ? _plot : null,
+                  items: plots,
+                  itemLabel: (p) => p.activeCrop == null
+                      ? p.plotName
+                      : '${p.plotName} (${context.trValue(_cap(p.activeCrop!.cropType))})',
+                  hint: context.tr('m3_plot_pick_hint'),
+                  onChanged: (p) => setState(() => _plot = p),
+                ),
+                if (_plot != null && _isBusy(_plot!)) ...[
+                  Gap(8.h),
+                  ZBanner(
+                    tone: ZTone.warn,
+                    icon: ZIcons.warning,
+                    message: context.tr('m3_plot_busy_note'),
+                    action: TextButton(
+                      onPressed: () async {
+                        if (await _freePlot(_plot!) && mounted) setState(() {});
+                      },
+                      child: Text(context.tr('m3_mark_old_harvested')),
+                    ),
+                  ),
+                ],
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _addPlot,
+                    icon: Icon(ZIcons.add, size: 18.sp),
+                    label: Text(context.tr('plot_add')),
+                  ),
+                ),
+              ],
+              Gap(12.h),
               ZField(label: context.tr('m3_variety'), hint: context.tr('m3_variety_hint'), controller: _variety),
               Gap(12.h),
               ZField(
@@ -154,17 +279,6 @@ class _AddCropScreenState extends ConsumerState<AddCropScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
               ),
-              if (plots.isNotEmpty) ...[
-                Gap(12.h),
-                ZDropdown<FarmPlot>(
-                  label: context.tr('m3_plot'),
-                  value: _plot,
-                  items: plots,
-                  itemLabel: (p) => p.plotName,
-                  hint: context.tr('m3_plot_none'),
-                  onChanged: (p) => setState(() => _plot = p),
-                ),
-              ],
             ],
           );
         },

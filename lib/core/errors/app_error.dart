@@ -85,6 +85,13 @@ AppError? _fromText(String serverText) {
     return e('err_t_not_allowed', 'err_cannot_buy_own');
   }
   if (s.contains('no accepted offer')) return e('err_t_cannot', 'err_no_accepted_offer');
+  // ZaraiAgent listings (409 on accept): checked before the "quantity" rule.
+  if (s.contains('another buyer')) return e('err_t_changed', 'err_agent_sold');
+  if (s.contains('no longer for sale')) return e('err_t_changed', 'err_agent_closed');
+  // One sown crop per plot (POST /crops, DELETE plot) and soil needs GPS.
+  if (s.contains('plot_has_active_crop') || s.contains('plothasactivecrop')) return e('err_t_cannot', 'err_plot_busy');
+  if (s.contains('plot_has_no_location')) return e('err_t_check', 'err_plot_no_location');
+  if (s.contains('second contact') || s.contains('secondary_contact')) return e('err_t_check', 'err_second_contact');
   if (s.contains('deal already') || s.contains('already confirmed')) return e('err_t_changed', 'err_deal_exists');
   if (s.contains('no longer available') || s.contains('quantity')) return e('err_t_changed', 'err_quantity');
   if (s.contains('no longer pending') || s.contains('not pending')) return e('err_t_changed', 'err_offer_gone');

@@ -13,6 +13,7 @@ import 'features/notifications/crop_notifications.dart';
 import 'features/notifications/push_listener.dart';
 import 'features/notifications/push_service.dart';
 import 'features/reels/widgets/reel_viewer.dart' show reelsRouteObserver;
+import 'features/support/support_sync.dart';
 
 
 
@@ -63,7 +64,7 @@ class MyApp extends ConsumerWidget {
           // Push taps open screens and show banners through these.
           navigatorKey: appNavigatorKey,
           scaffoldMessengerKey: appMessengerKey,
-          builder: (context, app) => PushListener(child: app ?? const SizedBox()),
+          builder: (context, app) => PushListener(child: SupportOutboxSync(child: app ?? const SizedBox())),
           // Reels pause when another page opens over them.
           navigatorObservers: [reelsRouteObserver],
           home: child,

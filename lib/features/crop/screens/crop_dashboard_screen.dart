@@ -10,12 +10,19 @@ import '../../../shared/widgets/widgets.dart';
 import '../../zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 import '../data/last_scan.dart';
 import '../engine/crop_engine.dart';
+import '../engine/crop_protection.dart';
 import '../models/crop_models.dart';
+import '../models/crop_protection.dart';
 import '../providers/crop_providers.dart';
 import '../widgets/crop_widgets.dart';
 import '../widgets/progress_check_in.dart';
+import '../widgets/season_plan.dart';
+import 'crop_plan_screen.dart';
 
-final lastScanProvider = FutureProvider.autoDispose.family<LastScan?, String>((_, crop) => LastScanStore.forCrop(crop));
+final lastScanProvider = FutureProvider.autoDispose.family<LastScan?, String>((ref, crop) {
+  ref.watch(scanRevisionProvider);
+  return LastScanStore.forCrop(crop);
+});
 
 /// SDS FR3.4 Crop Lifecycle Dashboard: stage and milestones, next
 /// irrigation, fertiliser plan, colour-coded risk alerts, harvest window.
@@ -45,14 +52,6 @@ class _Body extends ConsumerWidget {
   final CropDashboard dash;
   const _Body({required this.dash});
 
-  Future<void> _done(WidgetRef ref, CropTask t) => ref
-      .read(cropActionsProvider.notifier)
-      .log(
-        cropId: dash.crop.id,
-        type: t.kind == TaskKind.irrigation ? 'irrigation' : 'fertilizer',
-        stepId: t.step.id,
-        scheduledFor: t.dueDate,
-      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,6 +59,11 @@ class _Body extends ConsumerWidget {
     final c = dash.crop;
     final spec = dash.spec;
     final st = dash.stage;
+    Future<void> done(CropTask t) => markStepDone(context, ref, dash, t);
+    Future<void> move(CropTask t) => moveStepDate(context, ref, dash, t);
+    final plan = SeasonPlan.of(dash, province: ref.watch(farmerAreaProvider).valueOrNull?.province);
+    void open(int tab) => Navigator.push(context, MaterialPageRoute(builder: (_) => CropPlanScreen(cropId: c.id, initialTab: tab)));
+    final moved = dash.allTasks.where((t) => t.state == TaskState.overdue).toList();
     final next = dash.nextIrrigation;
     final wx = dash.weather;
     void dismiss(CropAlert a) => ref.read(dismissedAlertsProvider.notifier).dismiss(a, lang);
@@ -75,6 +79,86 @@ class _Body extends ConsumerWidget {
       children: [
         _Header(dash: dash),
         Gap(12.h),
+        if (moved.isNotEmpty && c.isActive)
+          Padding(
+            padding: EdgeInsets.only(bottom: 10.h),
+            child: ZBanner(
+              tone: ZTone.bad,
+              icon: ZIcons.warning,
+              message: context.tr('m3_sp_moved_banner', {
+                'n': '${moved.length}',
+                'list': moved
+                    .map((t) => '${t.step.name.of(lang)}: ${fmtDate(context, t.dueDate)}')
+                    .join(' · '),
+              }),
+              action: TextButton(onPressed: () => open(1), child: Text(context.tr('m3_sp_see_plan'))),
+            ),
+          ),
+        if (plan != null && st != null) ...[
+          Gap(6.h),
+          ZSectionHeader(
+            title: context.tr('m3_sp_chart'),
+            subtitle: context.tr('m3_sp_chart_sub'),
+            action: context.tr('m3_sp_tab_calendar'),
+            onAction: () => open(0),
+          ),
+          ZPanel(
+            padding: EdgeInsets.fromLTRB(10.w, 12.h, 10.w, 12.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SeasonChart(plan: plan, onTapEvent: (e) => showSeasonEventSheet(context, ref, plan, e)),
+                Gap(10.h),
+                const SeasonLegend(),
+                Gap(12.h),
+                ZBanner(
+                  tone: sowFitTone(plan.sowing.fit),
+                  icon: ZIcons.calendar,
+                  message: sowFitText(context, plan),
+                ),
+              ],
+            ),
+          ),
+          Gap(10.h),
+          ZTileGrid(
+            columns: 3,
+            tileHeight: 128,
+            spacing: 10,
+            children: [
+              ZFeatureTile(
+                compact: true,
+                icon: ZIcons.calendar,
+                color: ZaraiColors.nehar,
+                title: context.tr('m3_sp_tab_calendar'),
+                onTap: () => open(0),
+              ),
+              ZFeatureTile(
+                compact: true,
+                icon: ZIcons.list,
+                color: ZaraiColors.rain,
+                title: context.tr('m3_sp_tab_plan'),
+                onTap: () => open(1),
+              ),
+              ZFeatureTile(
+                compact: true,
+                icon: ZIcons.book,
+                color: ZaraiColors.harvest,
+                title: context.tr('m3_sp_tab_guide'),
+                onTap: () => open(2),
+              ),
+            ],
+          ),
+          if (st.stage != null && c.isActive) ...[Gap(12.h), _NowCard(dash: dash)],
+        ] else if (spec != null && st != null) ...[
+          Gap(6.h),
+          ZSectionHeader(title: context.tr('m3_timeline')),
+          ZPanel(
+            padding: EdgeInsets.symmetric(vertical: 8.h),
+            child: StageTimeline(spec: spec, day0: c.sowingDate, status: st),
+          ),
+          if (st.stage != null && c.isActive) ...[Gap(12.h), _NowCard(dash: dash)],
+        ],
+        Gap(16.h),
         if (spec == null) ZBanner(tone: ZTone.info, icon: ZIcons.info, message: context.tr('m3_no_calendar')),
         if (wx == null && c.isActive)
           Padding(
@@ -109,15 +193,6 @@ class _Body extends ConsumerWidget {
             actionLabel: a.type == 'pest' ? context.tr('m3_scan_leaf') : null,
             onAction: a.type == 'pest' ? () => ZaraiRoutes.toDiseaseScan(context, ref) : null,
           ),
-        if (spec != null && st != null) ...[
-          Gap(6.h),
-          ZSectionHeader(title: context.tr('m3_timeline')),
-          ZPanel(
-            padding: EdgeInsets.symmetric(vertical: 8.h),
-            child: StageTimeline(spec: spec, day0: c.sowingDate, status: st),
-          ),
-          if (st.stage != null && c.isActive) ...[Gap(12.h), _NowCard(dash: dash)],
-        ],
         if (c.isActive && dash.irrigations.isNotEmpty) ...[
           Gap(20.h),
           ZSectionHeader(title: context.tr('m3_next_irrigation')),
@@ -125,7 +200,7 @@ class _Body extends ConsumerWidget {
             child: Column(
               children: [
                 if (next != null)
-                  TaskRow(task: next, onDone: () => _done(ref, next))
+                  TaskRow(task: next, onDone: () => done(next), onMove: () => move(next))
                 else
                   Padding(
                     padding: EdgeInsets.all(14.w),
@@ -135,7 +210,8 @@ class _Body extends ConsumerWidget {
                 _AllTasks(
                   tasks: dash.irrigations,
                   title: context.tr('m3_all_irrigations'),
-                  onDone: (t) => _done(ref, t),
+                  onDone: done,
+                  onMove: move,
                 ),
               ],
             ),
@@ -160,10 +236,73 @@ class _Body extends ConsumerWidget {
                     child: Text(context.tr('m3_fertiliser_done'), style: ZType.bodySm),
                   ),
                 for (final t in dash.pendingNutrients) ...[
-                  TaskRow(task: t, onDone: () => _done(ref, t)),
+                  TaskRow(task: t, onDone: () => done(t), onMove: () => move(t)),
                   const Divider(height: 1),
                 ],
-                _AllTasks(tasks: dash.nutrients, title: context.tr('m3_all_fertiliser'), onDone: (t) => _done(ref, t)),
+                _AllTasks(tasks: dash.nutrients, title: context.tr('m3_all_fertiliser'), onDone: done, onMove: move),
+              ],
+            ),
+          ),
+        ],
+        if (c.isActive && spec != null) ...[
+          Gap(20.h),
+          ZSectionHeader(
+            title: context.tr('m3_pp_title'),
+            subtitle: context.tr('m3_pp_sub'),
+            action: context.tr('m3_pp_report'),
+            onAction: () => showReportProblemSheet(context, ref, dash),
+          ),
+          if (dash.activeCourses.isEmpty)
+            ZPanel(
+              padding: EdgeInsets.all(14.w),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.tr('m3_pp_none'), style: ZType.bodySm),
+                  Gap(10.h),
+                  Wrap(
+                    spacing: 8.w,
+                    runSpacing: 8.h,
+                    children: [
+                      ZButton.tonal(
+                        label: context.tr('m3_scan_leaf'),
+                        icon: ZIcons.camera,
+                        expand: false,
+                        height: 38,
+                        onPressed: () => ZaraiRoutes.toDiseaseScan(context, ref),
+                      ),
+                      ZButton.secondary(
+                        label: context.tr('m3_pp_report'),
+                        icon: ZIcons.bug,
+                        expand: false,
+                        height: 38,
+                        onPressed: () => showReportProblemSheet(context, ref, dash),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          for (final course in dash.activeCourses)
+            Padding(
+              padding: EdgeInsets.only(bottom: 12.h),
+              child: CourseCard(dash: dash, course: course, onDone: done, onMove: move),
+            ),
+        ],
+        if (c.isActive && dash.soil.isNotEmpty) ...[
+          Gap(20.h),
+          ZSectionHeader(title: context.tr('m3_soil_title'), subtitle: _soilSubtitle(context, dash)),
+          ZPanel(
+            child: Column(
+              children: [
+                for (var i = 0; i < dash.soil.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  TaskRow(
+                    task: dash.soil[i],
+                    onDone: () => done(dash.soil[i]),
+                    onMove: () => move(dash.soil[i]),
+                  ),
+                ],
               ],
             ),
           ),
@@ -346,7 +485,8 @@ class _AllTasks extends ConsumerWidget {
   final List<CropTask> tasks;
   final String title;
   final ValueChanged<CropTask> onDone;
-  const _AllTasks({required this.tasks, required this.title, required this.onDone});
+  final ValueChanged<CropTask> onMove;
+  const _AllTasks({required this.tasks, required this.title, required this.onDone, required this.onMove});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -363,6 +503,7 @@ class _AllTasks extends ConsumerWidget {
             TaskRow(
               task: t,
               onDone: () => onDone(t),
+              onMove: () => onMove(t),
               onUndo: t.doneBy == null ? null : () => ref.read(cropActionsProvider.notifier).undo(t.doneBy!.id),
             ),
         ],
@@ -644,5 +785,194 @@ Future<void> showTreatmentSheet(BuildContext context, WidgetRef ref, Crop crop) 
   } finally {
     disease.dispose();
     notes.dispose();
+  }
+}
+
+String _soilSubtitle(BuildContext context, CropDashboard dash) {
+  final s = dash.soilStatus;
+  if (s?.lastTestAt == null) return context.tr('m3_soil_none');
+  return context.tr('m3_soil_tested', {
+    'date': fmtDate(context, s!.lastTestAt!, year: true),
+    'overall': s.overall == null ? '' : ' · ${context.trValue(s.overall!)}',
+  });
+}
+
+/// One running treatment: the problem, the medicine and its dose, every
+/// dated step (field work, sprays, the check) with Mark done / Move date,
+/// the other allowed medicines, and next season's prevention.
+class CourseCard extends ConsumerWidget {
+  final CropDashboard dash;
+  final ProtectionCourse course;
+  final ValueChanged<CropTask> onDone, onMove;
+  const CourseCard({super.key, required this.dash, required this.course, required this.onDone, required this.onMove});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = langOf(context);
+    final p = course.problem;
+    final book = ref.watch(protectionBookProvider).valueOrNull;
+    return ZPanel(
+      padding: EdgeInsets.all(14.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ZIconDisc(icon: p == null ? ZIcons.camera : ZIcons.bug, color: ZaraiColors.berry, size: 42),
+              Gap(10.w),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p?.name.of(lang) ?? context.tr('m3_pp_unclear'), style: ZType.h3),
+                    Text(
+                      context.tr(course.source == 'report' ? 'm3_pp_found_report' : 'm3_pp_found_scan', {
+                        'date': fmtDate(context, course.start),
+                      }),
+                      style: ZType.caption,
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (p != null) ZStatusPill(label: context.tr('m3_pp_kind_${p.kind}'), tone: ZTone.warn),
+                  if (course.round > 1) ...[
+                    Gap(4.h),
+                    ZStatusPill(label: context.tr('m3_pp_round', {'n': '${course.round}'}), tone: ZTone.bad),
+                  ],
+                ],
+              ),
+            ],
+          ),
+          if (course.tooCloseToHarvest) ...[
+            Gap(10.h),
+            ZBanner(tone: ZTone.bad, icon: ZIcons.warning, message: context.tr('m3_pp_too_close')),
+          ],
+          if (course.product != null) ...[
+            Gap(12.h),
+            Text(context.tr('m3_pp_medicine'), style: ZType.caption.copyWith(fontWeight: FontWeight.w700)),
+            Gap(6.h),
+            MedicineCard(product: course.product!, chosen: true, sprayUntil: course.sprayUntil),
+            if (course.round > 1) ...[
+              Gap(6.h),
+              Text(context.tr('m3_pp_rotated'), style: ZType.caption),
+            ],
+          ],
+          Gap(8.h),
+          for (final t in course.tasks) ...[
+            TaskRow(task: t, onDone: () => onDone(t), onMove: t.kind == TaskKind.check ? null : () => onMove(t)),
+            const Divider(height: 1),
+          ],
+          if (p != null && book != null) ...[
+            Gap(8.h),
+            Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  context.tr('m3_pp_more'),
+                  style: ZType.bodySm.copyWith(color: ZaraiColors.nehar, fontWeight: FontWeight.w600),
+                ),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ProtectionPlanBody(
+                    problem: p,
+                    products: course.others,
+                    chosen: course.product,
+                    plan: null,
+                  ),
+                  Gap(6.h),
+                  Text(context.tr('m3_pp_safety_title'), style: ZType.caption.copyWith(fontWeight: FontWeight.w700)),
+                  Gap(4.h),
+                  for (final s in book.safety)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: 4.h),
+                      child: Text('• ${s.of(lang)}', style: ZType.bodySm),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Report a problem": for a crop without a leaf scanner (rice, onion, gram,
+/// mustard), a pest the scanner does not see, or an unclear scan. The farmer
+/// picks what they see; the same treatment course starts. Logged as a
+/// `disease_check` action with the problem key and notes `reported`.
+Future<void> showReportProblemSheet(BuildContext context, WidgetRef ref, CropDashboard dash) async {
+  final book = await ref.read(protectionBookProvider.future);
+  final spec = dash.spec;
+  if (spec == null || !context.mounted) return;
+  final problems = book.problemsOf(spec.key).where((p) => p.canReport).toList();
+  final picked = await showZSheet<ProtectProblem>(
+    context,
+    builder: (ctx) {
+      final lang = langOf(ctx);
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 8.h),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(ctx.tr('m3_pp_report_title', {'crop': spec.name.of(lang)}), style: ZType.h3),
+                  Gap(4.h),
+                  Text(ctx.tr('m3_pp_report_body'), style: ZType.bodySm),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.symmetric(horizontal: 8.w),
+                children: [
+                  for (final p in problems)
+                    ListTile(
+                      leading: Icon(p.kind == 'pest' ? ZIcons.bug : ZIcons.disease, color: ZaraiColors.berry),
+                      title: Text(p.name.of(lang), style: ZType.label),
+                      subtitle: Text(ctx.tr('m3_pp_kind_${p.kind}'), style: ZType.caption),
+                      trailing: Icon(ZIcons.chevronForward, size: 18.sp),
+                      onTap: () => Navigator.pop(ctx, p),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 16.h),
+              child: ZButton.secondary(
+                label: ctx.tr('m3_pp_not_listed'),
+                icon: ZIcons.camera,
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  ZaraiRoutes.toDiseaseScan(context, ref);
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+  if (picked == null || !context.mounted) return;
+  try {
+    await ref
+        .read(cropActionsProvider.notifier)
+        .log(cropId: dash.crop.id, type: 'disease_check', disease: picked.key, notes: 'reported');
+    if (context.mounted) {
+      showZSnack(context, context.tr('m3_pp_report_saved', {'problem': picked.name.of(langOf(context))}), tone: ZTone.good);
+    }
+  } catch (e) {
+    if (context.mounted) showZErrorDialog(context, e);
   }
 }

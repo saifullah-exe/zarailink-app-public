@@ -4,7 +4,8 @@ import 'json_num.dart';
 ///
 /// Status: confirmed → ready_for_pickup (farmer) → picked_up (buyer) →
 /// completed_by_farmer | completed_by_buyer → completed. cancelled is allowed
-/// from confirmed or ready_for_pickup.
+/// from confirmed or ready_for_pickup. disputed: a party flagged a problem
+/// (POST /deals/{id}/dispute); the deal is frozen until an admin decides.
 class Deal {
   final String id;
   final String listingId;
@@ -65,12 +66,21 @@ class Deal {
 
   bool get isFinished => status == 'completed' || status == 'cancelled';
   bool get isCancelled => status == 'cancelled';
+  bool get isDisputed => status == 'disputed';
+
+  /// A problem can be reported up to 30 days after confirmation, while the
+  /// deal is not completed, cancelled or already disputed.
+  bool canDispute(DateTime now) {
+    if (isFinished || isDisputed) return false;
+    final at = DateTime.tryParse(confirmedAt.endsWith('Z') ? confirmedAt : '${confirmedAt}Z');
+    return at == null || now.toUtc().difference(at).inDays <= 30;
+  }
 
   int get stepsDone => stepsFor(status);
 
   /// Stages reached on the confirmed → ready → picked up → completed track.
   static int stepsFor(String status) => switch (status) {
-        'confirmed' || 'cancelled' => 1,
+        'confirmed' || 'cancelled' || 'disputed' => 1,
         'ready_for_pickup' => 2,
         'picked_up' || 'completed_by_farmer' || 'completed_by_buyer' => 3,
         'completed' => 4,
@@ -102,4 +112,46 @@ class Deal {
     ];
     return parts.isEmpty ? null : parts.join('\n');
   }
+}
+
+/// Reasons a deal party can give (POST /deals/{id}/dispute).
+const disputeReasons = ['not_delivered', 'not_picked_up', 'not_paid', 'quality', 'other'];
+
+/// A reported problem with a deal (GET /deals/{id}/dispute).
+class Dispute {
+  final String id;
+  final String dealId;
+  final String raisedById;
+  final String reason;
+  final String? description;
+  final String status; // open | upheld | dismissed
+  final String? resolutionNote;
+  final String createdAt;
+  final String? resolvedAt;
+
+  const Dispute({
+    required this.id,
+    required this.dealId,
+    required this.raisedById,
+    required this.reason,
+    this.description,
+    required this.status,
+    this.resolutionNote,
+    this.createdAt = '',
+    this.resolvedAt,
+  });
+
+  factory Dispute.fromJson(Map<String, dynamic> j) => Dispute(
+        id: '${j['id'] ?? ''}',
+        dealId: '${j['deal_id'] ?? ''}',
+        raisedById: '${j['raised_by_id'] ?? ''}',
+        reason: '${j['reason'] ?? 'other'}',
+        description: j['description'] as String?,
+        status: '${j['status'] ?? 'open'}',
+        resolutionNote: j['resolution_note'] as String?,
+        createdAt: '${j['created_at'] ?? ''}',
+        resolvedAt: j['resolved_at'] as String?,
+      );
+
+  bool get isOpen => status == 'open' || status == 'in_review';
 }

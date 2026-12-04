@@ -11,10 +11,14 @@ import 'package:flutter/material.dart';
 import '../../core/services/api_service.dart';
 import '../../firebase_options.dart';
 import '../marketplace/screens/DealScreen.dart';
+import '../marketplace/screens/MarketPlacePage.dart';
 import '../marketplace/screens/NegotiationThreadScreen.dart';
+import '../marketplace/screens/agent_log_screen.dart';
 import '../reels/screens/my_reels_screen.dart';
+import '../support/screens/support_screen.dart';
 import '../crop/screens/crop_dashboard_screen.dart';
 import '../crop/screens/crop_hub_screen.dart';
+import 'agent_push.dart';
 import 'crop_notifications.dart';
 
 /// Lets push taps open screens and show banners from outside the widget tree.
@@ -39,6 +43,8 @@ const cropAdvisoryPushTypes = {
   'irrigation_reminder',
   'fertilizer_reminder',
   'harvest_reminder',
+  'protection_reminder',
+  'soil_reminder',
 };
 
 /// A push that arrives while the app is in the background or closed (Android
@@ -79,7 +85,7 @@ class PushService {
     });
     FirebaseMessaging.onMessageOpenedApp.listen((m) {
       CropNotifications.markPushed(m.data).ignore();
-      open(m.data);
+      open(m.data, title: m.notification?.title, body: m.notification?.body);
     });
     FirebaseMessaging.onBackgroundMessage(_onBackgroundPush);
     try {
@@ -145,11 +151,23 @@ class PushService {
     final type = data['type'] as String? ?? '';
     final dealId = data['deal_id'] as String?;
     final threadId = data['thread_id'] as String?;
-    if ((type == 'deal_confirmed' || type == 'deal_status') && dealId != null && dealId.isNotEmpty) {
+    final listingId = data['listing_id'] as String?;
+    // deal_confirmed, deal_status, deal_disputed, deal_dispute_resolved.
+    if (type.startsWith('deal_') && dealId != null && dealId.isNotEmpty) {
       return DealScreen(dealId: dealId);
     }
-    if (threadId != null && threadId.isNotEmpty) return NegotiationThreadScreen(threadId: threadId);
+    if (threadId != null && threadId.isNotEmpty) {
+      return NegotiationThreadScreen(threadId: threadId, role: type.startsWith('agent_') ? 'farmer' : null);
+    }
     if (type == 'reel_approved' || type == 'reel_rejected') return const MyReelsScreen();
+    // Module 13: the support team resolved the user's feedback / callback request.
+    if (type == 'feedback_resolved') return const SupportScreen();
+    // ZaraiAgent notices without a chat (expired, forwarded): its log.
+    if (agentPushTypes.contains(type) && listingId != null && listingId.isNotEmpty) {
+      return AgentLogScreen(listingId: listingId, crop: data['crop_type'] as String? ?? '');
+    }
+    // listing_sold_out / listing_quantity_changed / listing_expired: the farmer's listings.
+    if (type.startsWith('listing_') || agentPushTypes.contains(type)) return const Marketplacepage();
     // Module 3 advisory pushes (module3_crop_advisory_backend.md §6).
     if (cropAdvisoryPushTypes.contains(type)) {
       final cropId = data['crop_id'] as String?;
@@ -158,7 +176,9 @@ class PushService {
     return null;
   }
 
-  void open(Map<String, dynamic> data) {
+  /// Opens the push's screen. ZaraiAgent pushes are also read aloud
+  /// (`voice_text`) and an escalated offer gets its one-tap answers.
+  void open(Map<String, dynamic> data, {String? title, String? body}) {
     final screen = screenFor(data);
     final nav = appNavigatorKey.currentState;
     if (screen == null) return;
@@ -167,5 +187,9 @@ class PushService {
       return;
     }
     nav.push(MaterialPageRoute(builder: (_) => screen));
+    speakPushText(data);
+    if (hasOfferActions(data)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => showAgentOfferActions(data, title: title, body: body));
+    }
   }
 }

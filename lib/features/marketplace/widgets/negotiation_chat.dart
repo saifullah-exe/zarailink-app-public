@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../core/errors/app_error.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/services/api_service.dart' show ApiException;
 import '../../../core/voice/intent_router.dart';
 import '../../../core/voice/mandate_parser.dart';
 import '../../../core/voice/voice_confirm.dart';
@@ -79,6 +81,15 @@ class _NegotiationChatState extends ConsumerState<NegotiationChat> {
   /// (pickup, payment, phone); the buyer waits for that.
   Future<void> _accept(OfferDetail offer) async {
     final err = await _ctl.accept(offer.id);
+    if (err is ApiException && err.statusCode == 409) {
+      // ZaraiAgent listing: another buyer just bought it, or it is no longer
+      // for sale. Nothing was saved; show the server's sentence and reload.
+      await _ctl.reload();
+      if (!mounted) return;
+      final e = describeError(err);
+      await showZAlert(context, title: e.title, message: e.message, detail: e.detail, tone: ZTone.warn);
+      return;
+    }
     _report(err);
     if (err != null || !mounted) return;
     if (_role == 'farmer') {
@@ -445,6 +456,7 @@ class _Message extends StatelessWidget {
       child: Column(
         crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
+          if (msg.byAgent) const _AgentBadge(),
           ConstrainedBox(
             // Bubbles take at most ~80% of the row.
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
@@ -455,6 +467,30 @@ class _Message extends StatelessWidget {
             child: Text(_time(context), style: ZType.caption.copyWith(fontSize: 10.sp)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Small robot tag on messages ZaraiAgent wrote for the farmer.
+class _AgentBadge extends StatelessWidget {
+  const _AgentBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 3.h, left: 4.w, right: 4.w),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 2.h),
+        decoration: BoxDecoration(color: ZaraiColors.neharSoft, borderRadius: BorderRadius.circular(ZaraiRadius.chip)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(ZIcons.bot, size: 12.sp, color: ZaraiColors.neharDeep),
+            Gap(4.w),
+            Text(context.tr('by_agent'), style: ZType.caption.copyWith(fontSize: 10.sp, color: ZaraiColors.neharDeep)),
+          ],
+        ),
       ),
     );
   }

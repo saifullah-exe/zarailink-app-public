@@ -20,7 +20,9 @@ import '../../market_insights/screens/market_insights_screen.dart';
 import '../../marketplace/screens/FarmerOrdersScreen.dart';
 import '../../marketplace/screens/MarketPlacePage.dart';
 import '../../soil_analysis/screens/soilanalysis.dart';
-import '../faq.dart';
+import '../../support/providers/support_providers.dart';
+import '../../support/screens/faq_screen.dart';
+import '../../support/screens/support_screen.dart';
 import '../models/chat_models.dart';
 import '../providers/chat_provider.dart';
 import '../providers/zarai_help_provider.dart';
@@ -154,6 +156,19 @@ class AIState extends ConsumerState<Askaiscreen> {
         push(const FarmerOrdersScreen());
       case DostActionType.openCommonQuestions:
         await showCommonQuestions(context, ref);
+      case DostActionType.openSupport:
+        push(const SupportScreen());
+    }
+  }
+
+  /// "Connect with a support agent?" → yes (SDS Module 13 FR13.4).
+  Future<void> _escalate() async {
+    try {
+      await ref.read(chatProvider.notifier).escalate();
+      refreshSupportLists(ref.invalidate);
+      _toBottom();
+    } catch (e) {
+      if (mounted) await showZErrorDialog(context, e, onRetry: _escalate);
     }
   }
 
@@ -206,11 +221,25 @@ class AIState extends ConsumerState<Askaiscreen> {
                         padding: EdgeInsets.fromLTRB(side, 12.h, side, 12.h),
                         children: [
                           for (final m in chat.messages)
-                            m.fromUser
-                                ? _UserBubble(message: m)
-                                : _DostBubble(message: m, onAction: _run, onListen: () => _speak(m.spoken)),
+                            if (m.fromUser)
+                              _UserBubble(message: m)
+                            else if (m.escalation)
+                              _TicketNote(message: m)
+                            else
+                              _DostBubble(
+                                message: m,
+                                onAction: _run,
+                                onListen: () => _speak(m.spoken),
+                                onUnhelpful: () => ref.read(chatProvider.notifier).toggleUnhelpful(m.id),
+                              ),
                           if (chat.sending) const _Typing(),
-                          if (!chat.sending && lastReply != null && lastReply.followUps.isNotEmpty)
+                          if (chat.offerEscalation || chat.escalating)
+                            _EscalationCard(
+                              busy: chat.escalating,
+                              onYes: _escalate,
+                              onNo: () => ref.read(chatProvider.notifier).dismissEscalation(),
+                            )
+                          else if (!chat.sending && lastReply != null && lastReply.followUps.isNotEmpty)
                             _FollowUps(items: lastReply.followUps, onAsk: _ask),
                         ],
                       );
@@ -349,7 +378,13 @@ class _DostBubble extends StatelessWidget {
   final ChatMessage message;
   final void Function(DostAction) onAction;
   final VoidCallback onListen;
-  const _DostBubble({required this.message, required this.onAction, required this.onListen});
+  final VoidCallback onUnhelpful;
+  const _DostBubble({
+    required this.message,
+    required this.onAction,
+    required this.onListen,
+    required this.onUnhelpful,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -431,13 +466,25 @@ class _DostBubble extends StatelessWidget {
               Gap(8.h),
               Text('${context.tr('dost_sources')}: ${m.sources.map((s) => s.title).join(' · ')}', style: ZType.caption),
             ],
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                onPressed: onListen,
-                icon: Icon(ZIcons.speaker, size: 18.sp),
-                label: Text(context.tr('listen')),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                // "Didn't help": two in a row offer a person (SDS FR13.4).
+                if (!m.fallback)
+                  TextButton.icon(
+                    onPressed: onUnhelpful,
+                    style: TextButton.styleFrom(
+                      foregroundColor: m.unhelpful ? ZaraiColors.blight : ZaraiColors.matti,
+                    ),
+                    icon: Icon(m.unhelpful ? ZIcons.notOk : ZIcons.close, size: 16.sp),
+                    label: Text(context.tr(m.unhelpful ? 'sup_not_helpful_marked' : 'sup_not_helpful')),
+                  ),
+                TextButton.icon(
+                  onPressed: onListen,
+                  icon: Icon(ZIcons.speaker, size: 18.sp),
+                  label: Text(context.tr('listen')),
+                ),
+              ],
             ),
           ],
         ),
@@ -456,6 +503,7 @@ class _DostBubble extends StatelessWidget {
     DostActionType.openMarketRates => ZIcons.chart,
     DostActionType.openOrders => ZIcons.orders,
     DostActionType.openCommonQuestions => ZIcons.book,
+    DostActionType.openSupport => ZIcons.call,
   };
 
   /// Button text; actions without a crop use the `_any` label so the
@@ -590,47 +638,66 @@ class _Composer extends StatelessWidget {
   }
 }
 
-/// The offline FAQ (SDS Module 13 FE-2), now a sheet inside ZaraiDost.
-Future<void> showCommonQuestions(BuildContext context, WidgetRef ref) {
-  final urdu = Localizations.localeOf(context).languageCode == 'ur';
-  return showZSheet(
-    context,
-    builder: (ctx) => ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
-      child: ListView(
-        shrinkWrap: true,
-        padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 24.h),
+/// The offline FAQ and help articles (SDS Module 13 FR13.2).
+Future<void> showCommonQuestions(BuildContext context, WidgetRef ref) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpCenterScreen()));
+
+/// "Connect with a support agent?" after two unresolved answers.
+class _EscalationCard extends StatelessWidget {
+  final bool busy;
+  final VoidCallback onYes, onNo;
+  const _EscalationCard({required this.busy, required this.onYes, required this.onNo});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: 10.h),
+    child: ZPanel(
+      color: ZaraiColors.neharSoft,
+      borderColor: ZaraiColors.nehar.withValues(alpha: 0.3),
+      elevated: false,
+      padding: EdgeInsets.all(14.w),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
-            child: Text(ctx.tr('common_questions'), style: ZType.h3),
+          Row(
+            children: [
+              Icon(ZIcons.call, size: 20.sp, color: ZaraiColors.neharDeep),
+              Gap(8.w),
+              Expanded(child: Text(context.tr('sup_escalate_q'), style: ZType.h3)),
+            ],
           ),
-          for (final e in faqEntries)
-            Theme(
-              data: Theme.of(ctx).copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                tilePadding: EdgeInsets.symmetric(horizontal: 4.w),
-                childrenPadding: EdgeInsets.fromLTRB(4.w, 0, 4.w, 10.h),
-                expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                title: Text(urdu ? e.questionUr : e.questionEn, style: ZType.label),
-                children: [
-                  Text(urdu ? e.answerUr : e.answerEn, style: ZType.bodySm),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: () =>
-                          unawaited(speakAloud(ref.read(voiceServiceProvider), urdu ? e.answerUr : e.answerEn)),
-                      icon: Icon(ZIcons.speaker, size: 18.sp),
-                      label: Text(ctx.tr('listen')),
-                    ),
-                  ),
-                ],
+          Gap(4.h),
+          Text(context.tr('sup_escalate_body'), style: ZType.bodySm),
+          Gap(12.h),
+          Row(
+            children: [
+              Expanded(
+                child: ZButton.secondary(label: context.tr('sup_escalate_no'), onPressed: busy ? null : onNo, height: 44.h),
               ),
-            ),
-          Gap(8.h),
-          Text(ctx.tr('faq_disclaimer'), style: ZType.caption),
+              Gap(10.w),
+              Expanded(
+                child: ZButton(label: context.tr('sup_escalate_yes'), loading: busy, onPressed: onYes, height: 44.h),
+              ),
+            ],
+          ),
         ],
       ),
+    ),
+  );
+}
+
+/// The ticket made from this chat (or the note that it waits for internet).
+class _TicketNote extends StatelessWidget {
+  final ChatMessage message;
+  const _TicketNote({required this.message});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: 10.h),
+    child: ZBanner(
+      tone: message.ticket == null ? ZTone.warn : ZTone.good,
+      icon: message.ticket == null ? ZIcons.offline : ZIcons.verified,
+      message: message.text,
     ),
   );
 }

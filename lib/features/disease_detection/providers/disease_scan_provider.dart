@@ -21,6 +21,7 @@ import '../classifiers/wheat_disease_classifier.dart' show DiseasePrediction;
 import '../context/disease_rules.dart';
 import '../context/weather_cache.dart';
 import '../crop_type.dart';
+import '../services/detect_upload.dart';
 
 /// One crop's on-device model, whatever classifier class backs it.
 class CropModel {
@@ -146,6 +147,7 @@ class ScanState {
 class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
   late Map<CropType, CropModel Function()> _factories;
   late LeafGateModel Function() _gateFactory;
+  late DetectUploader _upload;
   final _picker = ImagePicker();
   bool _alive = true;
   ImageSource _lastSource = ImageSource.camera; // for "Retake photo"
@@ -162,6 +164,7 @@ class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
   ScanState build() {
     _factories = ref.watch(cropModelsProvider);
     _gateFactory = ref.watch(leafGateProvider);
+    _upload = ref.watch(detectUploaderProvider);
     _alive = true;
     ref.onDispose(() {
       _alive = false;
@@ -341,6 +344,8 @@ class DiseaseScanNotifier extends AutoDisposeNotifier<ScanState> {
         healthy: (p.labelKey ?? '').toLowerCase().contains('healthy'),
         at: DateTime.now(),
       )));
+      // §19.3: the server keeps the phone's real result (not its mock).
+      unawaited(_upload(image, crop.name, p));
     } catch (e) {
       debugPrint('Disease scan: ${crop.name} classify failed: $e');
       if (_alive) state = state.copyWith(error: ScanError(ScanErrorKind.classifyFailed, crop, '$e'));

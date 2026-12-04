@@ -4,7 +4,11 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/l10n/app_strings.dart';
 import '../../crop/models/crop_models.dart' show newUuid;
+import '../../support/escalation.dart';
+import '../../support/models/support_models.dart';
+import '../../support/providers/support_providers.dart';
 import '../models/chat_models.dart';
 import '../services/assistant_context.dart';
 import '../services/assistant_service.dart';
@@ -18,15 +22,39 @@ class ChatState {
   /// for context"); null = general.
   final String? focusCropId;
 
-  const ChatState({required this.conversationId, this.messages = const [], this.sending = false, this.focusCropId});
+  /// The reply the user answered "no" to "Connect with a support agent?" for.
+  final String? dismissedFor;
 
-  ChatState copyWith({List<ChatMessage>? messages, bool? sending, String? focusCropId, bool clearFocus = false}) =>
-      ChatState(
-        conversationId: conversationId,
-        messages: messages ?? this.messages,
-        sending: sending ?? this.sending,
-        focusCropId: clearFocus ? null : (focusCropId ?? this.focusCropId),
-      );
+  /// A support ticket is being created from this chat.
+  final bool escalating;
+
+  const ChatState({
+    required this.conversationId,
+    this.messages = const [],
+    this.sending = false,
+    this.focusCropId,
+    this.dismissedFor,
+    this.escalating = false,
+  });
+
+  /// SDS Module 13 FR13.4: two unresolved answers in a row → offer a person.
+  bool get offerEscalation => !sending && !escalating && shouldOfferEscalation(messages, dismissedFor: dismissedFor);
+
+  ChatState copyWith({
+    List<ChatMessage>? messages,
+    bool? sending,
+    String? focusCropId,
+    bool clearFocus = false,
+    String? dismissedFor,
+    bool? escalating,
+  }) => ChatState(
+    conversationId: conversationId,
+    messages: messages ?? this.messages,
+    sending: sending ?? this.sending,
+    focusCropId: clearFocus ? null : (focusCropId ?? this.focusCropId),
+    dismissedFor: dismissedFor ?? this.dismissedFor,
+    escalating: escalating ?? this.escalating,
+  );
 }
 
 class ChatNotifier extends Notifier<ChatState> {
@@ -48,7 +76,12 @@ class ChatNotifier extends Notifier<ChatState> {
       final msgs = [for (final m in j['messages'] as List) ChatMessage.fromJson(Map<String, dynamic>.from(m as Map))];
       // Only restore if nothing was asked meanwhile.
       if (state.messages.isEmpty) {
-        state = ChatState(conversationId: '${j['conversation_id']}', messages: msgs, focusCropId: state.focusCropId);
+        state = ChatState(
+          conversationId: '${j['conversation_id']}',
+          messages: msgs,
+          focusCropId: state.focusCropId,
+          dismissedFor: j['dismissed_for'] as String?,
+        );
       }
     } catch (_) {
       // nothing saved / storage unavailable
@@ -65,6 +98,7 @@ class ChatNotifier extends Notifier<ChatState> {
         jsonEncode({
           'conversation_id': state.conversationId,
           'messages': [for (final m in msgs) m.toJson()],
+          'dismissed_for': state.dismissedFor,
         }),
       );
     } catch (_) {}
@@ -118,6 +152,55 @@ class ChatNotifier extends Notifier<ChatState> {
     state = state.copyWith(messages: [...state.messages, reply], sending: false);
     unawaited(_persist());
     return reply;
+  }
+
+  /// "Didn't help" on an answer (tap again to undo).
+  void toggleUnhelpful(String messageId) {
+    state = state.copyWith(
+      messages: [for (final m in state.messages) m.id == messageId ? m.copyWith(unhelpful: !m.unhelpful) : m],
+    );
+    unawaited(_persist());
+  }
+
+  /// "No thanks" to the support offer: not asked again until two more
+  /// answers fail.
+  void dismissEscalation() {
+    final last = state.messages.lastWhere((m) => !m.fromUser);
+    state = state.copyWith(dismissedFor: last.id);
+    unawaited(_persist());
+  }
+
+  /// Creates a support ticket with the whole conversation. Without a
+  /// connection it is saved and sent later; the chat says which.
+  /// Throws only when the server refuses it for good.
+  Future<SubmitOutcome?> escalate() async {
+    if (state.escalating) return null;
+    state = state.copyWith(escalating: true);
+    try {
+      final draft = FeedbackDraft.build(
+        localId: newUuid(),
+        category: FeedbackCategory.support,
+        title: escalationTitle(state.messages),
+        description: supportLog(state.messages),
+      )!;
+      final outcome = await ref.read(supportRepositoryProvider).submit(draft, queueOn429: true);
+      final ticket = outcome is Sent ? outcome.item.ticketNo : null;
+      final note = ChatMessage(
+        id: newUuid(),
+        fromUser: false,
+        text: ticket == null ? tr('sup_escalate_queued') : tr('sup_escalate_done', {'ticket': ticket}),
+        source: AnswerSource.rules,
+        at: DateTime.now(),
+        escalation: true,
+        ticket: ticket,
+      );
+      state = state.copyWith(messages: [...state.messages, note], escalating: false);
+      unawaited(_persist());
+      return outcome;
+    } catch (_) {
+      state = state.copyWith(escalating: false);
+      rethrow;
+    }
   }
 }
 

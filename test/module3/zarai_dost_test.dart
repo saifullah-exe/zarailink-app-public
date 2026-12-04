@@ -182,7 +182,8 @@ void main() {
 
     test('unknown: honest "unavailable" with the FAQ link (SDS)', () {
       final m = OfflineDost.answer('xyz qwerty', const {}, 'en');
-      expect(m.actions.single.type, DostActionType.openCommonQuestions);
+      // FAQ link first (SDS), then a way to a person (Module 13 FR13.4).
+      expect(m.actions.map((a) => a.type), [DostActionType.openCommonQuestions, DostActionType.openSupport]);
     });
   });
 }

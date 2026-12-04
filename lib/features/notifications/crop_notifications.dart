@@ -17,6 +17,7 @@ import '../crop/engine/crop_engine.dart';
 import '../crop/engine/crop_notify.dart';
 import '../crop/models/crop_calendar.dart';
 import '../crop/models/crop_models.dart';
+import '../crop/models/crop_protection.dart';
 import '../disease_detection/context/disease_rules.dart';
 import '../disease_detection/context/weather_cache.dart';
 import '../disease_detection/context/weather_features.dart';
@@ -163,6 +164,12 @@ class CropNotifications {
     } catch (_) {}
     final features = data == null ? null : WeatherFeatures.compute(data);
     final scans = await LastScanStore.all();
+    final history = await ScanHistory.all();
+    ProtectionBook? book;
+    try {
+      book = await ProtectionBook.load();
+    } catch (_) {}
+    final soils = await SoilStatusStore.all();
 
     final dashboards = <CropDashboard>[
       for (final c in crops.where((c) => c.isActive))
@@ -180,6 +187,9 @@ class CropNotifications {
               : rules.riskWatch(cal.specFor(c.cropType)!.key, features),
           serverAlerts: server,
           dismissed: dismissed,
+          protection: book,
+          problems: problemEventsFromScans(c, history),
+          soil: c.farmPlotId == null ? null : soils[c.farmPlotId],
         ),
     ];
     final area = [

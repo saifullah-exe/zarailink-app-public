@@ -10,6 +10,7 @@ import '../engine/crop_engine.dart';
 import '../providers/crop_providers.dart';
 import '../widgets/crop_widgets.dart';
 import 'add_crop_screen.dart';
+import 'crop_plan_screen.dart' show CropGuideView;
 
 /// SDS FR3.1: best planting dates for a crop in the farmer's province,
 /// checked against the 3-day forecast, with the expected harvest window.
@@ -138,6 +139,9 @@ class _PlantingAdvisorScreenState extends ConsumerState<PlantingAdvisorScreen> {
                   ),
                 ),
               ),
+              Gap(24.h),
+              ZSectionHeader(title: context.tr('m3_sp_guide_for', {'crop': spec.name.of(lang)})),
+              CropGuideView(spec: spec, province: province, rules: cal.irrigation),
             ],
           );
         },

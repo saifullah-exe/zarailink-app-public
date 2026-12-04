@@ -12,8 +12,10 @@ import '../models/crop_models.dart';
 import '../providers/crop_providers.dart';
 import '../widgets/crop_widgets.dart';
 import '../widgets/progress_check_in.dart';
+import '../widgets/season_plan.dart';
 import 'add_crop_screen.dart';
 import 'crop_dashboard_screen.dart';
+import 'crop_plan_screen.dart';
 import 'planting_advisor_screen.dart';
 
 /// Module 3 entry: the farmer's crops with stage, next irrigation and alerts,
@@ -46,18 +48,10 @@ class CropHubScreen extends ConsumerWidget {
             icon: Icon(ZIcons.history, color: ZaraiColors.nehar, size: 22.sp),
           ),
         ],
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'm3_add',
-          backgroundColor: ZaraiColors.nehar,
-          foregroundColor: Colors.white,
-          onPressed: () => push(const AddCropScreen()),
-          icon: Icon(ZIcons.add, size: 22.sp),
-          label: Text(context.tr('m3_add_crop')),
-        ),
         body: ZScrollBody(
           onRefresh: () => _refresh(ref),
           maxWidth: 1100,
-          padding: EdgeInsets.only(top: 8.h, bottom: 110.h),
+          padding: EdgeInsets.only(top: 8.h, bottom: 32.h),
           children: [
             if (weather != null && weather.ageHours > 6)
               Padding(
@@ -112,7 +106,11 @@ class CropHubScreen extends ConsumerWidget {
               ],
             ),
             Gap(24.h),
-            ZSectionHeader(title: context.tr('m3_active_crops')),
+            ZSectionHeader(
+              title: context.tr('m3_active_crops'),
+              action: (crops.valueOrNull ?? const <Crop>[]).any((c) => c.isActive) ? '+ ${context.tr('m3_add_crop')}' : null,
+              onAction: () => push(const AddCropScreen()),
+            ),
             crops.when(
               loading: () => const ZSkeletonList(count: 2, withImage: false),
               error: (e, _) =>
@@ -147,6 +145,10 @@ class CropHubScreen extends ConsumerWidget {
                 );
               },
             ),
+            if ((dashboards.valueOrNull ?? const <CropDashboard>[]).any((d) => d.spec != null)) ...[
+              Gap(24.h),
+              _SeasonPreview(dashboards: dashboards.valueOrNull!.where((d) => d.spec != null).toList()),
+            ],
             _PastCrops(crops: crops.valueOrNull ?? const []),
           ],
         ),
@@ -171,10 +173,7 @@ class _Stats extends StatelessWidget {
       0,
       (n, d) =>
           n +
-          [
-            ...d.irrigations,
-            ...d.nutrients,
-          ].where((t) => t.state == TaskState.due || t.state == TaskState.overdue).length,
+          d.allTasks.where((t) => t.state == TaskState.due || t.state == TaskState.overdue).length,
     );
     return ZTileGrid(
       columns: 3,
@@ -243,38 +242,203 @@ class _PastCrops extends StatelessWidget {
 }
 
 /// FR3.5: the notification log of dismissed alerts.
+/// The season chart of one crop right on My Crops (pick the crop with the
+/// chips), with Calendar / Plan / Guide buttons, so the plan is one tap away.
+class _SeasonPreview extends ConsumerStatefulWidget {
+  final List<CropDashboard> dashboards;
+  const _SeasonPreview({required this.dashboards});
+
+  @override
+  ConsumerState<_SeasonPreview> createState() => _SeasonPreviewState();
+}
+
+class _SeasonPreviewState extends ConsumerState<_SeasonPreview> {
+  String? _cropId;
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = langOf(context);
+    final list = widget.dashboards;
+    final dash = list.where((d) => d.crop.id == _cropId).firstOrNull ?? list.first;
+    final plan = SeasonPlan.of(dash, province: ref.watch(farmerAreaProvider).valueOrNull?.province);
+    if (plan == null) return const SizedBox.shrink();
+    void open(int tab) => Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => CropPlanScreen(cropId: dash.crop.id, initialTab: tab)),
+    );
+    String name(CropDashboard d) => d.spec?.name.of(lang) ?? context.trValue(d.crop.cropType);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ZSectionHeader(
+          title: context.tr('m3_sp_chart'),
+          subtitle: context.tr('m3_sp_chart_sub'),
+          action: context.tr('m3_sp_tab_calendar'),
+          onAction: () => open(0),
+        ),
+        if (list.length > 1) ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final d in list)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: 8.w),
+                    child: ChoiceChip(
+                      selected: d.crop.id == dash.crop.id,
+                      showCheckmark: false,
+                      avatar: cropInfo(d.crop.cropType).glyph(16.sp),
+                      label: Text(
+                        [name(d), if (d.crop.plotName != null) d.crop.plotName!].join(' · '),
+                      ),
+                      onSelected: (_) => setState(() => _cropId = d.crop.id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Gap(10.h),
+        ],
+        ZPanel(
+          padding: EdgeInsets.fromLTRB(10.w, 12.h, 10.w, 12.h),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (list.length == 1) ...[
+                Text(name(dash), style: ZType.label),
+                Gap(8.h),
+              ],
+              SeasonChart(
+                key: ValueKey(dash.crop.id),
+                plan: plan,
+                onTapEvent: (e) => showSeasonEventSheet(context, ref, plan, e),
+              ),
+              Gap(10.h),
+              const SeasonLegend(),
+            ],
+          ),
+        ),
+        Gap(10.h),
+        ZTileGrid(
+          columns: 3,
+          tileHeight: 128,
+          spacing: 10,
+          children: [
+            ZFeatureTile(
+              compact: true,
+              icon: ZIcons.calendar,
+              color: ZaraiColors.nehar,
+              title: context.tr('m3_sp_tab_calendar'),
+              onTap: () => open(0),
+            ),
+            ZFeatureTile(
+              compact: true,
+              icon: ZIcons.list,
+              color: ZaraiColors.rain,
+              title: context.tr('m3_sp_tab_plan'),
+              onTap: () => open(1),
+            ),
+            ZFeatureTile(
+              compact: true,
+              icon: ZIcons.book,
+              color: ZaraiColors.harvest,
+              title: context.tr('m3_sp_tab_guide'),
+              onTap: () => open(2),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Alert log: every alert the farmer dismissed, newest first, as a full
+/// sheet (an empty log shows an explained empty state, not one tiny line).
 Future<void> showAlertLog(BuildContext context, WidgetRef ref) => showZSheet(
   context,
   builder: (context) => Consumer(
     builder: (context, ref, _) {
       final log = ref.watch(dismissedAlertsProvider).valueOrNull ?? const <DismissedAlert>[];
       final items = [...log]..sort((a, b) => b.dismissedAt.compareTo(a.dismissedAt));
-      return Padding(
-        padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 24.h),
+      final h = MediaQuery.sizeOf(context).height;
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: h * 0.45, maxHeight: h * 0.85),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(context.tr('m3_alert_log'), style: ZType.h3),
-            Gap(8.h),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16.w, 0, 16.w, 12.h),
+              child: Row(
+                children: [
+                  const ZIconDisc(icon: ZIcons.history, color: ZaraiColors.berry, size: 44),
+                  Gap(12.w),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.tr('m3_alert_log'), style: ZType.h3),
+                        Text(context.tr('m3_alert_log_intro'), style: ZType.caption),
+                      ],
+                    ),
+                  ),
+                  if (items.isNotEmpty) ZStatusPill(label: '${items.length}', tone: ZTone.neutral),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
             if (items.isEmpty)
-              Text(context.tr('m3_alert_log_empty'), style: ZType.bodySm)
-            else
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: 420.h),
-                child: ListView(
-                  shrinkWrap: true,
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 32.h),
+                child: Column(
                   children: [
-                    for (final d in items)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(ZIcons.notOk, color: severityColor(severityFrom(d.severity))),
-                        title: Text(d.title, style: ZType.bodySm),
-                        subtitle: Text(
-                          context.tr('m3_dismissed_on', {'date': fmtDate(context, d.dismissedAt, year: true)}),
-                        ),
-                      ),
+                    const ZIconDisc(icon: ZIcons.ok, color: ZaraiColors.healthy, size: 64),
+                    Gap(14.h),
+                    Text(context.tr('m3_alert_log_empty'), style: ZType.label, textAlign: TextAlign.center),
+                    Gap(6.h),
+                    Text(context.tr('m3_alert_log_empty_body'), style: ZType.bodySm, textAlign: TextAlign.center),
                   ],
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 20.h),
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => Gap(8.h),
+                  itemBuilder: (context, i) {
+                    final d = items[i];
+                    final color = severityColor(severityFrom(d.severity));
+                    return Container(
+                      padding: EdgeInsets.all(12.w),
+                      decoration: BoxDecoration(
+                        color: ZaraiColors.chuna,
+                        borderRadius: BorderRadius.circular(12),
+                        border: BorderDirectional(start: BorderSide(color: color, width: 4)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(ZIcons.notOk, color: color, size: 20.sp),
+                          Gap(10.w),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(d.title, style: ZType.label),
+                                Gap(2.h),
+                                Text(
+                                  context.tr('m3_dismissed_on', {'date': fmtDate(context, d.dismissedAt, year: true)}),
+                                  style: ZType.caption,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
           ],
