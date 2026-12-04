@@ -111,6 +111,10 @@ class OpenAICompatible:
             "max_tokens": self.max_tokens,
             "stream": False,
         }
+        if self._qwen3:
+            # Ollama 0.40 ignores /no_think on /v1: it spends max_tokens on a separate `reasoning`
+            # field and leaves `content` empty (-> bad_output). This turns thinking off there.
+            body["reasoning_effort"] = "none"
         if json_mode:
             body["response_format"] = {"type": "json_object"}
         t0 = time.perf_counter()

@@ -88,11 +88,21 @@ def test_extract_json_tolerates_think_fences_and_prose():
     assert strip_think("<think>unfinished") == ""
 
 
+def test_key_facts_carry_the_plot_soil_test():
+    from brain.prompts import key_facts
+    kf = key_facts({**WHEAT_CTX, "server": {"soil": {"tested_on": "2026-11-10", "overall": "Low",
+                                                    "values": {"p_mgkg": {"value": 6.0, "status": "Low"}},
+                                                    "fertiliser_per_acre": ["2 bags DAP", "1 bag SOP"],
+                                                    "timing": "All DAP and SOP at sowing."}}})
+    assert "Soil test" in kf and "2 bags DAP, 1 bag SOP" in kf and "p_mgkg 6.0 Low" in kf
+    assert "Soil test" not in key_facts(WHEAT_CTX)
+
+
 def test_prompt_carries_app_map_context_and_history():
     msgs = build_messages(question="سوال", lang="ur", context=WHEAT_CTX, passages=[], history=[
         {"role": "user", "content": "پہلا سوال"}, {"role": "assistant", "content": "پہلا جواب"}])
     system = msgs[0]["content"]
-    assert "ZaraiDost" in system and "Disease Detection" in system and "Soil Analysis: NOT available" in system
+    assert "ZaraiDost" in system and "Disease Detection" in system and "Soil Analysis (per farm plot" in system and "coming soon" not in system
     assert "open_disease_scan" in system and "Urdu" in system
     assert "c-wheat-1" in msgs[1]["content"]
     assert [m["role"] for m in msgs[2:]] == ["user", "assistant", "user"]
