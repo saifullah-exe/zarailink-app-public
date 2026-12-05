@@ -9,7 +9,9 @@ ZaraiDost chat and voice control (Urdu, English, Punjabi, Saraiki).
 1. `flutter pub get`
 2. Copy `.env.example` to `.env` and fill in the four values. `.env` ships inside the APK, so it holds
    public values only (no backend keys).
-3. `flutter run` / `flutter test`
+3. Firebase config is not in this repo. Run `flutterfire configure` with your own Firebase project to
+   generate `lib/firebase_options.dart`, `android/app/google-services.json` and `firebase.json`.
+4. `flutter run` / `flutter test`
 
 ## Where things are
 
@@ -18,8 +20,6 @@ ZaraiDost chat and voice control (Urdu, English, Punjabi, Saraiki).
 | `lib/` | App code: `core/` (API client, theme, voice, startup), `features/<feature>/` (screens, engine, data) |
 | `assets/` | Images, fonts, TFLite disease models, `crop_advisory/` (crop calendar, protection rules, shared with the backend), `disease_context/` |
 | `test/` | Flutter tests; `test/module3/` holds the test vectors the backend reuses |
-| `docs/` | App and contract docs: Module 3 app/backend guides, FCM, negotiation flow |
-| `docs/backend/` | Messages with the backend team and the API reference (`01-api-reference-full.md`) |
 | `zarai_brain/` | ZaraiDost brain (Python). Master copy: the backend copies it, so tell them when it changes |
 | `voice_server/`, `voice_eval/` | Voice Studio (speech data collection) and voice model evaluation |
 | `tool/` | Dev scripts (crop region data, model input dump) |

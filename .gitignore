@@ -112,3 +112,8 @@ zarai_brain/**/__pycache__/
 zarai_brain/.pytest_cache/
 voice_eval/intent_net/out/
 voice_eval/results/server_test_audio/
+
+# Firebase config — generate your own with `flutterfire configure`
+lib/firebase_options.dart
+android/app/google-services.json
+firebase.json
