@@ -241,10 +241,55 @@ class IrrigationRules {
         );
 }
 
+/// When top-dressed fertiliser is held back for rain: heavy rain within a
+/// day washes it away, and a waterlogged field cannot take it.
+class FertilizerRules {
+  final double skipIfRainNext24Mm, skipIfRainLast48Mm;
+  final int dueWindowDays;
+
+  /// How long after its date the last dose of the season is still worth
+  /// giving (steps before it fold into the next dose instead).
+  final int lastDoseUsefulDays;
+  const FertilizerRules({
+    this.skipIfRainNext24Mm = 15,
+    this.skipIfRainLast48Mm = 30,
+    this.dueWindowDays = 3,
+    this.lastDoseUsefulDays = 20,
+  });
+
+  factory FertilizerRules.fromJson(Map<String, dynamic>? j) => j == null
+      ? const FertilizerRules()
+      : FertilizerRules(
+          skipIfRainNext24Mm: (j['skip_if_rain_next24_mm'] as num?)?.toDouble() ?? 15,
+          skipIfRainLast48Mm: (j['skip_if_rain_last48_mm'] as num?)?.toDouble() ?? 30,
+          dueWindowDays: (j['due_window_days'] as num?)?.toInt() ?? 3,
+          lastDoseUsefulDays: (j['last_dose_useful_days'] as num?)?.toInt() ?? 20,
+        );
+}
+
+/// The farmer moving a step to a new date ("can't do it now").
+class RescheduleRules {
+  final int maxDaysAhead;
+  final List<String> reasons;
+  const RescheduleRules({
+    this.maxDaysAhead = 14,
+    this.reasons = const ['rain', 'flood', 'no_canal_water', 'not_available', 'no_money', 'away', 'other'],
+  });
+
+  factory RescheduleRules.fromJson(Map<String, dynamic>? j) => j == null
+      ? const RescheduleRules()
+      : RescheduleRules(
+          maxDaysAhead: (j['max_days_ahead'] as num?)?.toInt() ?? 14,
+          reasons: [for (final r in (j['reasons'] as List? ?? const [])) '$r'],
+        );
+}
+
 class CropCalendar {
   final String version;
   final WeatherAlertRules alerts;
   final IrrigationRules irrigation;
+  final FertilizerRules fertilizer;
+  final RescheduleRules reschedule;
   final int staleAfterDays;
   final Map<String, CropSpec> crops;
 
@@ -252,6 +297,8 @@ class CropCalendar {
     required this.version,
     required this.alerts,
     required this.irrigation,
+    this.fertilizer = const FertilizerRules(),
+    this.reschedule = const RescheduleRules(),
     required this.staleAfterDays,
     required this.crops,
   });
@@ -260,6 +307,8 @@ class CropCalendar {
     version: '${j['version'] ?? ''}',
     alerts: WeatherAlertRules.fromJson(j['weather_alerts'] as Map<String, dynamic>?),
     irrigation: IrrigationRules.fromJson(j['irrigation_rules'] as Map<String, dynamic>?),
+    fertilizer: FertilizerRules.fromJson(j['fertilizer_rules'] as Map<String, dynamic>?),
+    reschedule: RescheduleRules.fromJson(j['reschedule'] as Map<String, dynamic>?),
     staleAfterDays: (j['stale_after_days'] as num?)?.toInt() ?? 7,
     crops: {
       for (final e in (j['crops'] as Map<String, dynamic>).entries)

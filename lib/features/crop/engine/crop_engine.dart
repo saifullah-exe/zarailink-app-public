@@ -3,7 +3,7 @@
 ///
 /// Pure Dart (no Flutter, no I/O) so it runs offline on the phone, is unit
 /// tested, and mirrors exactly what the backend jobs do with the same
-/// crop_calendar.json (see lib/frontend/module3_crop_advisory_backend.md).
+/// crop_calendar.json (see docs/module3_crop_advisory_backend.md).
 library;
 
 import 'dart:math' as math;
@@ -12,6 +12,8 @@ import '../../disease_detection/context/disease_rules.dart' show RuleEntry;
 import '../../disease_detection/context/weather_data.dart';
 import '../models/crop_calendar.dart';
 import '../models/crop_models.dart';
+import '../models/crop_protection.dart';
+import 'crop_protection.dart';
 
 // ─────────────────────────────── growth stage ───────────────────────────────
 
@@ -241,21 +243,49 @@ WeatherOutlook? outlookFrom(WeatherData d, {int windowHours = 48, DateTime? nowU
 
 // ─────────────────────────────── schedule ───────────────────────────────────
 
-enum TaskKind { irrigation, nutrient }
+/// irrigation / nutrient: from the crop calendar · spray: a medicine course
+/// for a disease or pest · care: field work for it (pull out plants…) ·
+/// check: scan the crop again · soil: soil test and soil-report fixes.
+enum TaskKind { irrigation, nutrient, spray, care, check, soil }
 
-/// done: logged · due: within the due window · overdue: late but still worth
-/// doing · postponed: due but rain is coming / just fell (FR3.2) · upcoming ·
-/// missed: too late, no longer shown as a to-do.
+/// The `crop_actions.action_type` that completes a step of [k].
+String actionTypeOf(TaskKind k) => switch (k) {
+  TaskKind.irrigation => 'irrigation',
+  TaskKind.nutrient => 'fertilizer',
+  TaskKind.spray => 'pesticide',
+  TaskKind.care => 'treatment',
+  TaskKind.check => 'disease_check',
+  TaskKind.soil => 'fertilizer',
+};
+
+/// done: logged · due: within the due window · overdue: missed its deadline
+/// and has a new date · postponed: held back by the weather, with a new date
+/// · upcoming · missed: no new date of its own: folded into the next step of
+/// the same kind (see [CropTask.mergedInto]), or past the last day it is any
+/// use ([CropTask.closedReason]).
 enum TaskState { done, due, overdue, postponed, upcoming, missed }
+
+/// A farmer moving a step: `crop_actions` row with action_type `note`,
+/// the step's `step_id`, `scheduled_for` = the new date and
+/// `notes` = `reschedule:<reason>`.
+const kRescheduleNote = 'reschedule:';
+
+bool isReschedule(CropAction a) => a.type == 'note' && (a.notes ?? '').startsWith(kRescheduleNote);
+String? rescheduleReason(CropAction a) => isReschedule(a) ? a.notes!.substring(kRescheduleNote.length) : null;
 
 class CropTask {
   final StepSpec step;
   final TaskKind kind;
+
+  /// The date to do it: the calendar date moved by earlier logged steps,
+  /// then moved again when this step missed its deadline, the weather holds
+  /// it, or the farmer moved it.
   final DateTime dueDate;
   final TaskState state;
   final CropAction? doneBy;
 
-  /// 'rain_next24' | 'rain_last48' when postponed.
+  /// Why the weather holds it: 'rain_next24' | 'rain_last48' |
+  /// 'waterlogged' | 'wind'.
   final String? postponeReason;
   final double? rainMm;
 
@@ -263,7 +293,37 @@ class CropTask {
   /// logged late (+) or early (-), or its linked irrigation moved.
   final int shiftDays;
 
-  const CropTask(
+  /// The date before a missed deadline or the weather moved it (= [dueDate]
+  /// when it did not move). For a step the farmer moved: the date they chose.
+  final DateTime plannedDue;
+
+  /// Last day of the "due" window ([plannedDue] + due window). Not logged by
+  /// then = missed deadline, and the step gets a new date.
+  final DateTime deadline;
+
+  /// Rain forecast on [dueDate] (mm), for a step still to come.
+  final double? rainExpectedMm;
+
+  /// Its date was before the crop was added to the app: the farmer may have
+  /// done it without logging it. Never called "missed"; asked about once.
+  final bool beforeTracking;
+
+  /// Too late on its own because the next step of the same kind is already
+  /// due: do it together with that step (on that step's date).
+  final StepSpec? mergedInto;
+
+  /// Missed with no new date: 'too_late' (past the last useful day) |
+  /// 'phi' (a spray too close to harvest) | 'closed' (its course ended) |
+  /// 'before_tracking' (dated before the crop was added; asked once).
+  final String? closedReason;
+
+  /// The farmer moved it ([rescheduleReason]).
+  final String? movedReason;
+
+  /// For spray / care / check steps: the course they belong to.
+  final String? courseId;
+
+  CropTask(
     this.step,
     this.kind,
     this.dueDate,
@@ -272,10 +332,51 @@ class CropTask {
     this.postponeReason,
     this.rainMm,
     this.shiftDays = 0,
-  });
+    DateTime? plannedDue,
+    DateTime? deadline,
+    this.rainExpectedMm,
+    this.beforeTracking = false,
+    this.mergedInto,
+    this.closedReason,
+    this.movedReason,
+    this.courseId,
+  }) : plannedDue = plannedDue ?? dueDate,
+       deadline = deadline ?? dueDate;
+
+  CropTask _copy({DateTime? dueDate, TaskState? state, String? closedReason, String? courseId}) => CropTask(
+    step,
+    kind,
+    dueDate ?? this.dueDate,
+    state ?? this.state,
+    doneBy: doneBy,
+    postponeReason: postponeReason,
+    rainMm: rainMm,
+    shiftDays: shiftDays,
+    plannedDue: plannedDue,
+    deadline: deadline,
+    rainExpectedMm: rainExpectedMm,
+    beforeTracking: beforeTracking,
+    mergedInto: mergedInto,
+    closedReason: closedReason ?? this.closedReason,
+    movedReason: movedReason,
+    courseId: courseId ?? this.courseId,
+  );
 
   bool get isOpen => state == TaskState.due || state == TaskState.overdue || state == TaskState.postponed;
   int daysFrom(DateTime today) => day(dueDate).difference(day(today)).inDays;
+
+  /// Moved to a new date (missed deadline or weather; not a farmer's move).
+  bool get rescheduled => day(dueDate) != day(plannedDue);
+
+  /// Missed its deadline and was given a new date.
+  bool get missedDeadline => state == TaskState.overdue;
+
+  /// Days past its (planned) date without being logged; 0 when not late.
+  int lateDays(DateTime today) =>
+      state == TaskState.done ? 0 : day(today).difference(day(plannedDue)).inDays.clamp(0, 1 << 20);
+
+  /// The `crop_actions.action_type` that logs it (a soil test is a note).
+  String get actionType => step.id == 'soil_test' ? 'note' : actionTypeOf(kind);
 
   Map<String, dynamic> toJson(String lang, DateTime today) => {
     'id': step.id,
@@ -285,8 +386,17 @@ class CropTask {
     'due_date': dateOnly(dueDate),
     'in_days': daysFrom(today),
     'state': state.name,
+    if (rescheduled) 'planned_date': dateOnly(plannedDue),
+    if (state != TaskState.done) 'deadline': dateOnly(deadline),
+    if (missedDeadline) 'missed_deadline_by_days': day(today).difference(day(deadline)).inDays,
     if (shiftDays != 0) 'moved_by_days': shiftDays,
     if (postponeReason != null) 'postponed_because': postponeReason,
+    if (rainExpectedMm != null) 'rain_forecast_mm': rainExpectedMm,
+    if (beforeTracking && state == TaskState.missed) 'before_crop_was_added': true,
+    if (mergedInto != null) 'do_with': mergedInto!.id,
+    if (closedReason != null) 'closed_because': closedReason,
+    if (movedReason != null) 'moved_by_farmer_because': movedReason,
+    if (courseId != null) 'course': courseId,
     if (step.critical) 'critical': true,
   };
 }
@@ -294,12 +404,208 @@ class CropTask {
 /// How far a late (or early) step can move the rest of the schedule.
 const kMaxScheduleShiftDays = 21;
 
-/// The irrigation or fertiliser schedule of [crop], adjusted to what the
-/// farmer logged: when a step is done late or early, every later step moves
-/// by the same number of days, so the gap between steps stays as planned
-/// (capped at ±[kMaxScheduleShiftDays]). [anchors] pins a step to another
-/// schedule's real date by calendar day: fertiliser "with the first
-/// irrigation" follows that irrigation.
+/// What the weather allows for one kind of step.
+class StepWeather {
+  /// Why doing it today is held back, with the rain in mm.
+  final (String?, double?) Function(WeatherOutlook wx) holdToday;
+
+  /// The first day from a date on which it can be done.
+  final DateTime Function(DateTime from, WeatherOutlook? wx) goodDay;
+
+  /// Rain (mm) forecast on a day when it is above this kind's limit.
+  final double? Function(WeatherOutlook? wx, DateTime date) rainOn;
+
+  const StepWeather({required this.holdToday, required this.goodDay, required this.rainOn});
+}
+
+StepWeather irrigationWeather(IrrigationRules r) => StepWeather(
+  holdToday: (wx) => irrigationHold(wx, r),
+  goodDay: (from, wx) => goodIrrigationDay(from, wx, r),
+  rainOn: (wx, d) => _rainAbove(wx, d, r.skipIfRainNext24Mm),
+);
+
+StepWeather fertilizerWeather(FertilizerRules r) => StepWeather(
+  holdToday: (wx) => fertilizerHold(wx, r),
+  goodDay: (from, wx) => _goodDay(from, wx, r.skipIfRainNext24Mm, r.skipIfRainLast48Mm),
+  rainOn: (wx, d) => _rainAbove(wx, d, r.skipIfRainNext24Mm),
+);
+
+/// Sprays need a calm, dry day: rain at most [rainMaxMm] that day and wind
+/// at most [windMaxKmh].
+StepWeather sprayWeather(double rainMaxMm, double windMaxKmh) => StepWeather(
+  holdToday: (wx) {
+    if (wx.rainNext24 > rainMaxMm) return ('rain_next24', wx.rainNext24);
+    final w = wx.days.isEmpty ? null : wx.days.first.windMax;
+    if (w != null && w > windMaxKmh) return ('wind', w);
+    return (null, null);
+  },
+  goodDay: (from, wx) => _goodDay(from, wx, rainMaxMm, double.infinity, windMax: windMaxKmh),
+  rainOn: (wx, d) => _rainAbove(wx, d, rainMaxMm),
+);
+
+/// The steps of one kind, adjusted to what the farmer logged, to the weather
+/// and to missed deadlines. Every step not done always has a date to act on:
+/// - a step logged late or early moves every later step by the same number
+///   of days, so the gaps stay as planned (capped at ±[kMaxScheduleShiftDays]);
+/// - a step the farmer moved ("can't do it now": rain, flood, no canal water,
+///   no stock, away…) is due on the date they chose, and the later steps move
+///   with it;
+/// - each step has a deadline: its date + [window]. Not logged by then, it
+///   gets a NEW date: the first day the weather allows from today, and the
+///   later steps move with it. This repeats until it is logged;
+/// - only when the next step of the same kind is already due ([mergeLate]),
+///   the late step folds into it ("do it with the next one"), so nothing is
+///   done twice; a last step past [lastUseful] closes as too late;
+/// - a step due today while the weather is wrong ([weatherRules]) is held back
+///   and dated to the first good day.
+/// [anchors] pins a step to another schedule's date by its `day`: fertiliser
+/// "with the first irrigation" follows that irrigation, and [follow] gives
+/// the irrigation's new date when it moved.
+List<CropTask> scheduleSteps({
+  required Crop crop,
+  required List<StepSpec> steps,
+  required DateTime start,
+  required TaskKind kind,
+  required List<CropAction> actions,
+  required int window,
+  required DateTime today,
+  WeatherOutlook? weather,
+  StepWeather? weatherRules,
+  bool mergeLate = true,
+  DateTime? Function(StepSpec s, bool last)? lastUseful,
+  Map<int, DateTime> anchors = const {},
+  Map<int, DateTime> follow = const {},
+  String? courseId,
+  String? closedReasonAfterLastUseful,
+}) {
+  final type = actionTypeOf(kind);
+  final mine = actions.where((a) => a.cropId == crop.id).toList();
+  final t = day(today);
+  final day0 = day(start);
+  final out = <CropTask>[];
+  var shift = 0;
+  for (var i = 0; i < steps.length; i++) {
+    final s = steps[i];
+    final last = i == steps.length - 1;
+    final planned = day0.add(Duration(days: s.day));
+    var due = anchors[s.day] ?? planned.add(Duration(days: shift));
+    final done = mine.where((a) => a.type == type && a.stepId == s.id && !isReschedule(a)).firstOrNull;
+    if (done != null) {
+      final moved = due.difference(planned).inDays;
+      out.add(
+        CropTask(
+          s,
+          kind,
+          due,
+          TaskState.done,
+          doneBy: done,
+          shiftDays: moved,
+          deadline: due.add(Duration(days: window)),
+          courseId: courseId,
+        ),
+      );
+      shift = day(done.completedAt).difference(planned).inDays.clamp(-kMaxScheduleShiftDays, kMaxScheduleShiftDays);
+      continue;
+    }
+    // The farmer moved it: their date counts as its date.
+    final move = (mine.where((a) => isReschedule(a) && a.stepId == s.id && a.scheduledFor != null).toList()
+          ..sort((a, b) => a.completedAt.compareTo(b.completedAt)))
+        .lastOrNull;
+    if (move != null) due = day(move.scheduledFor!);
+    final moved = due.difference(planned).inDays;
+    final deadline = due.add(Duration(days: window));
+    final diff = due.difference(t).inDays; // + future, - past
+    var when = due;
+    StepSpec? merged;
+    String? closed;
+    TaskState state;
+    if (diff > window) {
+      state = TaskState.upcoming;
+    } else if (diff >= -window) {
+      state = TaskState.due;
+    } else {
+      // Past its deadline and not logged.
+      final next = last ? null : day0.add(Duration(days: steps[i + 1].day + shift));
+      final limit = lastUseful?.call(s, last);
+      if (mergeLate && next != null && !next.isAfter(t.add(Duration(days: window)))) {
+        state = TaskState.missed;
+        merged = steps[i + 1];
+        when = next;
+      } else if (move == null && due.isBefore(day(crop.createdAt))) {
+        // Its date was before the crop was added: maybe done, never logged.
+        // Not renewed on its own; the farmer is asked once (done / new date).
+        state = TaskState.missed;
+        closed = 'before_tracking';
+      } else if (limit != null && t.isAfter(limit)) {
+        state = TaskState.missed;
+        closed = closedReasonAfterLastUseful ?? 'too_late';
+      } else {
+        state = TaskState.overdue;
+        when = weatherRules?.goodDay(t, weather) ?? t;
+      }
+    }
+    String? reason;
+    double? mm;
+    if (weatherRules != null && weather != null && (state == TaskState.due || state == TaskState.overdue)) {
+      final (r, rainMm) = weatherRules.holdToday(weather);
+      if (r != null && !when.isAfter(t)) {
+        reason = r;
+        mm = rainMm;
+        state = TaskState.postponed;
+        when = weatherRules.goodDay(t, weather);
+        if (when.isBefore(due)) when = due;
+      }
+    }
+    // Given "with" an irrigation that moved: on the irrigation's new date.
+    final linked = follow[s.day];
+    if (linked != null && state != TaskState.missed && state != TaskState.upcoming) when = linked;
+    // Never past its last useful day (a spray's waiting time before harvest).
+    final limit = lastUseful?.call(s, last);
+    if (limit != null && state != TaskState.missed && when.isAfter(limit) && kind == TaskKind.spray) {
+      state = TaskState.missed;
+      closed = closedReasonAfterLastUseful ?? 'too_late';
+    }
+    // A new date moves the later steps too, keeping the gaps.
+    if (state != TaskState.missed && when != planned) {
+      shift = when.difference(planned).inDays.clamp(-kMaxScheduleShiftDays, kMaxScheduleShiftDays);
+    }
+    final rainThen = state != TaskState.postponed && state != TaskState.missed
+        ? weatherRules?.rainOn(weather, when)
+        : null;
+    out.add(
+      CropTask(
+        s,
+        kind,
+        when,
+        state,
+        postponeReason: reason,
+        rainMm: mm,
+        shiftDays: moved,
+        plannedDue: due,
+        deadline: deadline,
+        rainExpectedMm: rainThen,
+        beforeTracking: due.isBefore(day(crop.createdAt)),
+        mergedInto: merged,
+        closedReason: closed,
+        movedReason: move == null ? null : rescheduleReason(move),
+        courseId: courseId,
+      ),
+    );
+  }
+  // A step folded into the next one is due on that step's real date (follow
+  // chains: 1 → 2 → 3).
+  for (var i = out.length - 1; i >= 0; i--) {
+    final m = out[i].mergedInto;
+    if (m == null) continue;
+    final target = out.where((x) => x.step.id == m.id).firstOrNull;
+    if (target != null) out[i] = out[i]._copy(dueDate: target.dueDate);
+  }
+  return out;
+}
+
+/// The irrigation or fertiliser schedule of [crop] (see [scheduleSteps]).
+/// A last irrigation is useful until a week before harvest; a last
+/// fertiliser dose for `last_dose_useful_days` after its date.
 List<CropTask> scheduleFor(
   Crop crop,
   CropSpec spec,
@@ -308,53 +614,79 @@ List<CropTask> scheduleFor(
   required DateTime today,
   WeatherOutlook? weather,
   TaskKind kind = TaskKind.irrigation,
+  FertilizerRules fertilizer = const FertilizerRules(),
   Map<int, DateTime> anchors = const {},
+  Map<int, DateTime> follow = const {},
 }) {
-  final steps = kind == TaskKind.irrigation ? spec.irrigations : spec.nutrients;
-  final type = kind == TaskKind.irrigation ? 'irrigation' : 'fertilizer';
-  final mine = actions.where((a) => a.cropId == crop.id && a.type == type).toList();
-  final t = day(today);
+  final irrigation = kind == TaskKind.irrigation;
   final day0 = day(crop.sowingDate);
-  final out = <CropTask>[];
-  var shift = 0;
-  for (final s in steps) {
-    final planned = day0.add(Duration(days: s.day));
-    final due = anchors[s.day] ?? planned.add(Duration(days: shift));
-    final moved = due.difference(planned).inDays;
-    final done = mine.where((a) => a.stepId == s.id).firstOrNull;
-    if (done != null) {
-      out.add(CropTask(s, kind, due, TaskState.done, doneBy: done, shiftDays: moved));
-      shift = day(done.completedAt).difference(planned).inDays.clamp(-kMaxScheduleShiftDays, kMaxScheduleShiftDays);
-      continue;
-    }
-    final diff = due.difference(t).inDays; // + future, - past
-    TaskState state;
-    if (diff > rules.dueWindowDays) {
-      state = TaskState.upcoming;
-    } else if (diff >= -rules.dueWindowDays) {
-      state = TaskState.due;
-    } else if (diff >= -rules.missedAfterDays) {
-      state = TaskState.overdue;
-    } else {
-      state = TaskState.missed;
-    }
-    String? reason;
-    double? mm;
-    // FR3.2: no watering within 24 h of forecast rain above 5 mm, and none
-    // right after heavy rain (Table 2.3). Fertiliser is not held back.
-    if (kind == TaskKind.irrigation && weather != null && (state == TaskState.due || state == TaskState.overdue)) {
-      if (weather.rainNext24 > rules.skipIfRainNext24Mm) {
-        reason = 'rain_next24';
-        mm = weather.rainNext24;
-      } else if (weather.rainLast48 >= rules.skipIfRainLast48Mm) {
-        reason = 'rain_last48';
-        mm = weather.rainLast48;
-      }
-      if (reason != null) state = TaskState.postponed;
-    }
-    out.add(CropTask(s, kind, due, state, postponeReason: reason, rainMm: mm, shiftDays: moved));
+  final harvestFrom = day0.add(Duration(days: spec.durationMin));
+  return scheduleSteps(
+    crop: crop,
+    steps: irrigation ? spec.irrigations : spec.nutrients,
+    start: day0,
+    kind: kind,
+    actions: actions,
+    window: irrigation ? rules.dueWindowDays : fertilizer.dueWindowDays,
+    today: today,
+    weather: weather,
+    weatherRules: irrigation ? irrigationWeather(rules) : fertilizerWeather(fertilizer),
+    lastUseful: (s, last) => !last
+        ? null
+        : irrigation
+        ? harvestFrom.subtract(const Duration(days: 7))
+        : day0.add(Duration(days: s.day + fertilizer.lastDoseUsefulDays)),
+    anchors: anchors,
+    follow: follow,
+  );
+}
+
+/// Why watering today is held back (FR3.2), with the rain in mm.
+(String?, double?) irrigationHold(WeatherOutlook wx, IrrigationRules r) {
+  if (wx.rainNext24 > r.skipIfRainNext24Mm) return ('rain_next24', wx.rainNext24);
+  if (wx.rainLast48 >= r.skipIfRainLast48Mm) return ('rain_last48', wx.rainLast48);
+  return (null, null);
+}
+
+/// Why spreading fertiliser today is held back: heavy rain within a day
+/// washes it away; a field soaked by heavy rain cannot take it.
+(String?, double?) fertilizerHold(WeatherOutlook wx, FertilizerRules r) {
+  if (wx.rainNext24 > r.skipIfRainNext24Mm) return ('rain_next24', wx.rainNext24);
+  if (wx.rainLast48 >= r.skipIfRainLast48Mm) return ('waterlogged', wx.rainLast48);
+  return (null, null);
+}
+
+/// The first day from [from] on which FR3.2 allows watering: no rain above
+/// `skip_if_rain_next24_mm` that day and no heavy rain
+/// (`skip_if_rain_last48_mm`) in the two days before. Beyond the forecast,
+/// the day after it ends. No weather: [from].
+DateTime goodIrrigationDay(DateTime from, WeatherOutlook? wx, IrrigationRules r) =>
+    _goodDay(from, wx, r.skipIfRainNext24Mm, r.skipIfRainLast48Mm);
+
+DateTime _goodDay(DateTime from, WeatherOutlook? wx, double rainMax, double rainBeforeMax, {double? windMax}) {
+  final start = day(from);
+  if (wx == null || wx.days.isEmpty) return start;
+  final days = wx.days;
+  for (var i = 0; i < days.length; i++) {
+    final d = day(days[i].date);
+    if (d.isBefore(start)) continue;
+    final rainSoon = i == 0 ? wx.rainNext24 : days[i].rainMm;
+    final rainBefore = i == 0 ? wx.rainLast48 : days[i - 1].rainMm + (i >= 2 ? days[i - 2].rainMm : 0);
+    final w = days[i].windMax;
+    final calm = windMax == null || w == null || w <= windMax;
+    if (rainSoon <= rainMax && rainBefore < rainBeforeMax && calm) return d;
   }
-  return out;
+  final after = day(days.last.date).add(const Duration(days: 1));
+  return after.isBefore(start) ? start : after;
+}
+
+/// Rain forecast on [date] when above [limit], else null.
+double? _rainAbove(WeatherOutlook? wx, DateTime date, double limit) {
+  if (wx == null) return null;
+  for (final d in wx.days) {
+    if (day(d.date) == day(date) && d.rainMm > limit) return d.rainMm;
+  }
+  return null;
 }
 
 /// The irrigation to show as "next": the first open one, else the first upcoming.
@@ -423,7 +755,7 @@ List<CropAlert> weatherAlerts(
         wx.heavyRainAt,
         {
           'en': 'Heavy rain $mm mm ${_when(wx.heavyRainAt, now, 'en')}',
-          'ur': '${_when(wx.heavyRainAt, now, 'ur')} $mm ملی میٹر تیز بارش',
+          'ur': '${_when(wx.heavyRainAt, now, 'ur')} $mm ملی میٹر تیز بارش متوقع',
         },
         {
           'en':
@@ -434,7 +766,7 @@ List<CropAlert> weatherAlerts(
         harvest
             ? {
                 'en': 'Harvest ready produce before the rain and keep it under cover.',
-                'ur': 'تیار فصل بارش سے پہلے کاٹ کر ڈھانپ کر رکھیں۔',
+                'ur': 'جو فصل تیار ہے اسے بارش سے پہلے کاٹ لیں اور ڈھانپ کر رکھیں۔',
               }
             : {'en': 'Skip the next irrigation.', 'ur': 'اگلا پانی نہ لگائیں۔'},
       ),
@@ -519,14 +851,14 @@ List<CropAlert> weatherAlerts(
         'dry',
         AlertSeverity.amber,
         now,
-        {'en': 'Dry spell: no rain for ${r.drySpellDays} days', 'ur': 'خشک سالی: ${r.drySpellDays} دن سے بارش نہیں'},
+        {'en': 'Dry spell: no rain for ${r.drySpellDays} days', 'ur': 'خشک موسم: ${r.drySpellDays} دن سے بارش نہیں ہوئی'},
         {
           'en': 'Hot days (about ${tMean.round()}°C) and no rain dry the root zone of $cropEn quickly.',
           'ur': 'گرم دن (تقریباً ${tMean.round()}°C) اور بارش نہ ہونے سے $cropUr کی جڑوں کی نمی جلد ختم ہوتی ہے۔',
         },
         {
           'en': 'Check soil moisture and do not delay the next irrigation.',
-          'ur': 'زمین کی نمی دیکھیں اور اگلا پانی لیٹ نہ کریں۔',
+          'ur': 'زمین کی نمی دیکھیں اور اگلا پانی دیر سے نہ لگائیں۔',
         },
       ),
     );
@@ -545,14 +877,14 @@ List<CropAlert> pestRiskAlerts(List<RuleEntry> risks, {String? cropId, required 
         cropId: cropId,
         type: 'pest',
         severity: AlertSeverity.amber,
-        title: {'en': 'Weather favours ${e.nameEn}', 'ur': 'موسم ${e.nameUr} کے لیے سازگار ہے'},
+        title: {'en': 'Weather favours ${e.nameEn}', 'ur': 'خطرہ: موسم ${e.nameUr} پھیلنے کے لیے موافق ہے'},
         message: {
           'en': e.whySupports['en'] ?? 'Last week\'s weather suits ${e.nameEn}.',
-          'ur': e.whySupports['ur'] ?? 'پچھلے ہفتے کا موسم ${e.nameUr} کے لیے موافق ہے۔',
+          'ur': e.whySupports['ur'] ?? 'پچھلے ہفتے کا موسم ${e.nameUr} پھیلنے کے لیے موافق رہا ہے۔',
         },
         action: {
           'en': 'Walk the field and check leaves; scan a suspicious leaf with Disease Detection.',
-          'ur': 'کھیت میں جا کر پتے دیکھیں؛ مشکوک پتے کی تصویر بیماری کی پہچان سے جانچیں۔',
+          'ur': 'کھیت میں جا کر پتے دیکھیں۔ جس پتے پر شک ہو، ایپ میں "بیماری کی پہچان" سے اس کی تصویر جانچیں۔',
         },
         createdAt: now,
         validUntil: now.add(const Duration(hours: 24)),
@@ -579,7 +911,7 @@ CropAlert? stageAlert(Crop crop, CropSpec spec, StageStatus st) {
 
 /// Table 2.3 "Advisory Recommendation Stale": nothing logged for the crop
 /// (no field action, no disease check) for more than [days].
-CropAlert? staleAlert(Crop crop, List<CropAction> actions, int days, DateTime now) {
+CropAlert? staleAlert(Crop crop, List<CropAction> actions, int days, DateTime now, {CropSpec? spec}) {
   final mine = actions.where((a) => a.cropId == crop.id).map((a) => a.completedAt);
   final last = [crop.createdAt, ...mine].reduce((a, b) => a.isAfter(b) ? a : b);
   final idle = now.difference(last).inDays;
@@ -589,14 +921,17 @@ CropAlert? staleAlert(Crop crop, List<CropAction> actions, int days, DateTime no
     cropId: crop.id,
     type: 'stale',
     severity: AlertSeverity.amber,
-    title: {'en': 'Data may be outdated', 'ur': 'معلومات پرانی ہو سکتی ہیں'},
+    title: {
+      'en': '${spec?.name.en ?? crop.cropType}: advice may be out of date',
+      'ur': '${spec?.name.ur ?? 'فصل'}: مشورہ پرانا ہو سکتا ہے',
+    },
     message: {
       'en': 'Nothing has been logged for this crop for $idle days, so advice is based on the calendar only.',
       'ur': 'اس فصل کے لیے $idle دن سے کچھ درج نہیں ہوا، اس لیے مشورہ صرف کیلنڈر پر مبنی ہے۔',
     },
     action: {
       'en': 'Do a quick disease check or log your last irrigation.',
-      'ur': 'بیماری کی جلد جانچ کریں یا آخری پانی درج کریں۔',
+      'ur': 'ایک پتے کی تصویر سے بیماری جانچیں، یا آخری بار لگایا گیا پانی ایپ میں درج کریں۔',
     },
     createdAt: now,
   );
@@ -623,20 +958,31 @@ List<CropAlert> sortAlerts(Iterable<CropAlert> alerts) {
 
 /// SDS HealthStatus machine: alerts and untreated disease degrade it,
 /// a logged treatment that worked restores it.
-String healthOf(Crop crop, List<CropAlert> alerts, List<CropAction> actions, {List<CropTask> irrigations = const []}) {
+String healthOf(
+  Crop crop,
+  List<CropAlert> alerts,
+  List<CropAction> actions, {
+  List<CropTask> irrigations = const [],
+  List<CropTask> protection = const [],
+}) {
   final mine = actions.where((a) => a.cropId == crop.id).toList()
     ..sort((a, b) => a.completedAt.compareTo(b.completedAt));
   final lastSick = mine
       .where((a) => a.type == 'disease_check' && a.disease != null && a.outcome != 'healthy')
       .lastOrNull;
-  final lastTreat = mine.where((a) => a.type == 'treatment').lastOrNull;
+  // A spray or field work logged for it counts as treating it.
+  final lastTreat = mine.where((a) => a.type == 'treatment' || a.type == 'pesticide').lastOrNull;
   final untreated = lastSick != null && (lastTreat == null || lastTreat.completedAt.isBefore(lastSick.completedAt));
   final worse = lastTreat != null && lastTreat.outcome == 'worse';
   final cured = lastTreat != null && !untreated && (lastTreat.outcome == 'cured' || lastTreat.outcome == 'better');
   final mineAlerts = alerts.where((a) => a.cropId == null || a.cropId == crop.id);
   if (worse || mineAlerts.any((a) => a.severity == AlertSeverity.red)) return 'critical';
-  final missedCritical = irrigations.any((t) => t.step.critical && t.state == TaskState.overdue);
-  if (untreated || missedCritical || mineAlerts.any((a) => a.severity == AlertSeverity.amber && a.type != 'stale')) {
+  final missedCritical =
+      irrigations.any((t) => t.step.critical && t.state == TaskState.overdue) ||
+      protection.any((t) => t.kind != TaskKind.check && t.state == TaskState.overdue);
+  // A running treatment with sprays or field work still to do.
+  final underTreatment = protection.any((t) => t.kind != TaskKind.check && t.isOpen);
+  if (untreated || missedCritical || underTreatment || mineAlerts.any((a) => a.severity == AlertSeverity.amber && a.type != 'stale')) {
     return 'attention';
   }
   if (cured) return 'healthy';
@@ -817,6 +1163,13 @@ class CropDashboard {
   final CropAlert? stale;
   final List<LText> watch;
 
+  /// Disease / pest treatment courses this season (active and past).
+  final List<ProtectionCourse> courses;
+
+  /// Soil test and soil-report fixes.
+  final List<CropTask> soil;
+  final SoilStatus? soilStatus;
+
   const CropDashboard({
     required this.crop,
     required this.spec,
@@ -829,9 +1182,20 @@ class CropDashboard {
     required this.harvest,
     required this.stale,
     required this.watch,
+    this.courses = const [],
+    this.soil = const [],
+    this.soilStatus,
   });
 
   CropTask? get nextIrrigation => nextTask(irrigations);
+
+  List<ProtectionCourse> get activeCourses => courses.where((c) => c.active).toList();
+
+  /// Steps of the running treatment courses (field work, sprays, checks).
+  List<CropTask> get protection => [for (final c in activeCourses) ...c.tasks];
+
+  /// Every dated step of the crop.
+  List<CropTask> get allTasks => [...irrigations, ...nutrients, ...protection, ...soil];
   List<CropTask> get pendingNutrients =>
       nutrients.where((t) => t.isOpen || t.state == TaskState.upcoming).take(3).toList();
 
@@ -869,6 +1233,14 @@ class CropDashboard {
         {'severity': a.severity.name, 'title': a.titleOf(lang), 'action': a.actionOf(lang)},
     ],
     if (watch.isNotEmpty) 'watch_for_now': [for (final w in watch) w.of(lang)],
+    if (activeCourses.isNotEmpty) 'treatments': [for (final c in activeCourses) c.toJson(lang, today)],
+    if (courses.any((c) => !c.active))
+      'past_treatments': [
+        for (final c in courses.where((c) => !c.active))
+          {'problem': c.problem?.name.of(lang) ?? 'unclear scan', 'found_on': dateOnly(c.start), 'status': c.status},
+      ],
+    if (soil.any((t) => t.state != TaskState.done)) 'soil_steps': [for (final t in soil) t.toJson(lang, today)],
+    if (soilStatus?.lastTestAt != null) 'soil_tested_on': dateOnly(soilStatus!.lastTestAt!),
   };
 }
 
@@ -881,6 +1253,9 @@ CropDashboard buildDashboard({
   List<RuleEntry> pestRisks = const [],
   List<CropAlert> serverAlerts = const [],
   Set<String> dismissed = const {},
+  ProtectionBook? protection,
+  List<ProblemEvent> problems = const [],
+  SoilStatus? soil,
 }) {
   final spec = calendar.specFor(crop.cropType);
   final active = crop.isActive;
@@ -890,12 +1265,48 @@ CropDashboard buildDashboard({
       : scheduleFor(crop, spec, actions, calendar.irrigation, today: now, weather: weather);
   // Fertiliser given "with" an irrigation follows that irrigation's real date.
   final irrDates = {
-    for (final t in irr) t.step.day: t.doneBy != null ? day(t.doneBy!.completedAt) : t.dueDate,
+    for (final t in irr) t.step.day: t.doneBy != null ? day(t.doneBy!.completedAt) : t.plannedDue,
+  };
+  final irrMoved = {
+    for (final t in irr)
+      if (t.doneBy == null && t.state != TaskState.missed && t.rescheduled) t.step.day: t.dueDate,
   };
   final nut = spec == null || !active
       ? const <CropTask>[]
-      : scheduleFor(crop, spec, actions, calendar.irrigation, today: now, kind: TaskKind.nutrient, anchors: irrDates);
-  final stale = active ? staleAlert(crop, actions, calendar.staleAfterDays, now) : null;
+      : scheduleFor(
+          crop,
+          spec,
+          actions,
+          calendar.irrigation,
+          today: now,
+          weather: weather,
+          kind: TaskKind.nutrient,
+          fertilizer: calendar.fertilizer,
+          anchors: irrDates,
+          follow: irrMoved,
+        );
+  final courses = spec == null || protection == null
+      ? const <ProtectionCourse>[]
+      : protectionCourses(
+          crop: crop,
+          spec: spec,
+          book: protection,
+          events: [...problems, ...problemEventsFromActions(crop, actions)],
+          actions: actions,
+          today: now,
+          weather: weather,
+        );
+  final soilSteps = spec == null || !active || protection == null
+      ? const <CropTask>[]
+      : soilTasks(
+          crop: crop,
+          spec: spec,
+          rules: protection.soil,
+          soil: soil ?? const SoilStatus(),
+          actions: actions,
+          today: now,
+        );
+  final stale = active ? staleAlert(crop, actions, calendar.staleAfterDays, now, spec: spec) : null;
   final all = <CropAlert>[
     if (active && weather != null) ...weatherAlerts(weather, calendar.alerts, spec: spec, stage: st, cropId: crop.id),
     if (active) ...pestRiskAlerts(pestRisks, cropId: crop.id, now: now, spec: spec),
@@ -912,11 +1323,16 @@ CropDashboard buildDashboard({
     irrigations: irr,
     nutrients: nut,
     alerts: alerts,
-    health: active ? healthOf(crop, all, actions, irrigations: irr) : crop.healthStatus,
+    health: active
+        ? healthOf(crop, all, actions, irrigations: irr, protection: [for (final c in courses.where((c) => c.active)) ...c.tasks])
+        : crop.healthStatus,
     weather: weather,
     harvest: spec == null || st == null ? null : harvestOutlook(crop, spec, st, weather: weather),
     stale: stale == null || dismissed.contains(stale.id) ? null : stale,
     watch: spec == null || code == null ? const [] : (spec.watch[code] ?? const []),
+    courses: active ? courses : const [],
+    soil: soilSteps,
+    soilStatus: soil,
   );
 }
 
@@ -930,6 +1346,10 @@ class CheckIn {
 
   /// Asked at most once a day per step.
   String get key => 'm3_checkin_${task.kind.name}_${task.step.id}_${dash.crop.id}';
+
+  /// A step from before the crop was added and now past its time: asked
+  /// once only, never again after.
+  bool get once => task.state == TaskState.missed;
 }
 
 /// Irrigation and fertiliser steps of every active crop (or only [cropId])
@@ -939,9 +1359,16 @@ List<CheckIn> pendingCheckIns(List<CropDashboard> dashes, DateTime now, {String?
   final out = <CheckIn>[
     for (final d in dashes)
       if (d.crop.isActive && (cropId == null || d.crop.id == cropId))
-        for (final t in [...d.irrigations, ...d.nutrients])
-          if ((t.state == TaskState.due || t.state == TaskState.overdue) && t.daysFrom(now) < 0) CheckIn(d, t),
+        for (final t in d.allTasks)
+          if (((t.state == TaskState.due || t.state == TaskState.overdue) && t.lateDays(now) > 0) ||
+              (t.state == TaskState.missed && t.closedReason == 'before_tracking'))
+            CheckIn(d, t),
   ];
-  out.sort((a, b) => a.task.daysFrom(now).compareTo(b.task.daysFrom(now)));
+  // Steps the farmer can still act on first (most late first), then the
+  // ones from before the crop was added.
+  out.sort((a, b) {
+    if (a.once != b.once) return a.once ? 1 : -1;
+    return b.task.lateDays(now).compareTo(a.task.lateDays(now));
+  });
   return out;
 }

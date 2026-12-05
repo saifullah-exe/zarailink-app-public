@@ -12,6 +12,7 @@ import 'package:zarailink_app/features/marketplace/models/negotiation_models.dar
 
 import '../models/order_models.dart';
 import '../models/deal_models.dart';
+import '../models/agent_log.dart';
 
 class ListingService {
   /// A request that hangs ends with a clear "taking too long" instead of an
@@ -267,7 +268,9 @@ class ListingService {
 
   // ── POST /api/v1/listings/{id}/mandate ────────────────────────────────
   // Listing must be in draft status. Sets ZaraiAgent negotiation rules.
-  static Future<void> setMandate({
+  // Returns the mandate's confirmation_text (one sentence in the farmer's
+  // preferred_language) for the app to read aloud, or null.
+  static Future<String?> setMandate({
     required String listingId,
     required double reservationPrice,
     required double preferredPrice,
@@ -276,6 +279,7 @@ class ListingService {
     bool splitOrderAllowed = false,
     double? minBuyerScore,
     double? escalationThreshold,
+    String? secondaryContactPhone,
   }) async {
     final response = await _post(
       Uri.parse('$_baseUrl/api/v1/listings/$listingId/mandate'),
@@ -292,11 +296,38 @@ class ListingService {
         if (minBuyerScore != null) 'min_buyer_score': minBuyerScore,
         if (escalationThreshold != null)
           'escalation_threshold': escalationThreshold,
+        if (secondaryContactPhone != null && secondaryContactPhone.trim().isNotEmpty)
+          'secondary_contact_phone': secondaryContactPhone.trim(),
       }),
     );
 
-    if (response.statusCode < 200 || response.statusCode >= 300)
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       _throwFromResponse(response);
+    }
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      final text = body is Map ? body['confirmation_text'] as String? : null;
+      return text == null || text.trim().isEmpty ? null : text.trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── GET /api/v1/listings/{id}/agent-log?lang= (farmer, owner) ─────────
+  // ZaraiAgent's audit log, oldest first; each entry has a plain `summary`.
+  static Future<List<AgentLogEntry>> getAgentLog(String listingId, {String? lang}) async {
+    final uri = Uri.parse('$_baseUrl/api/v1/listings/$listingId/agent-log')
+        .replace(queryParameters: lang == null ? null : {'lang': lang});
+    final response = await _get(uri);
+    if (response.statusCode == 200) {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      return [
+        for (final j in (data is List ? data : const []))
+          if (j is Map) AgentLogEntry.fromJson(Map<String, dynamic>.from(j)),
+      ];
+    }
+    _throwFromResponse(response);
+    return [];
   }
 
   // ── POST /api/v1/listings/{id}/activate ───────────────────────────────
@@ -557,6 +588,39 @@ class ListingService {
     }
     _throwFromResponse(response);
     throw Exception('Unreachable');
+  }
+
+  // ── POST /api/v1/deals/{deal_id}/dispute ──────────────────────────────
+  // Either party flags a problem; the deal becomes `disputed` (frozen).
+  static Future<Dispute> raiseDispute({
+    required String dealId,
+    required String reason,
+    String? description,
+  }) async {
+    final response = await _post(
+      Uri.parse('$_baseUrl/api/v1/deals/$dealId/dispute'),
+      body: jsonEncode({
+        'reason': reason,
+        if (description != null && description.trim().isNotEmpty) 'description': description.trim(),
+      }),
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return Dispute.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+    }
+    _throwFromResponse(response);
+    throw Exception('Unreachable');
+  }
+
+  // ── GET /api/v1/deals/{deal_id}/dispute ───────────────────────────────
+  // Null when the deal has no dispute (404).
+  static Future<Dispute?> getDispute(String dealId) async {
+    final response = await _get(Uri.parse('$_baseUrl/api/v1/deals/$dealId/dispute'));
+    if (response.statusCode == 200) {
+      return Dispute.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+    }
+    if (response.statusCode == 404) return null;
+    _throwFromResponse(response);
+    return null;
   }
 
   // ── POST /api/v1/deals/{deal_id}/feedback ─────────────────────────────

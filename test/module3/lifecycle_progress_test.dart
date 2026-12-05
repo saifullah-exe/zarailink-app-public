@@ -18,11 +18,12 @@ import 'package:zarailink_app/features/zarai_bot/services/assistant_service.dart
 late CropCalendar cal;
 final now = DateTime(2026, 11, 18, 10);
 
-Crop crop(String type, {required int daysAgo, String id = 'aaaa1111-crop'}) => Crop(
+/// Followed in the app since sowing unless [addedDaysAgo] says otherwise.
+Crop crop(String type, {required int daysAgo, String id = 'aaaa1111-crop', int? addedDaysAgo}) => Crop(
   id: id,
   cropType: type,
   sowingDate: day(now).subtract(Duration(days: daysAgo)),
-  createdAt: now,
+  createdAt: day(now).subtract(Duration(days: addedDaysAgo ?? daysAgo)),
   updatedAt: now,
 );
 
@@ -65,7 +66,8 @@ void main() {
 
   group('schedule follows logged progress', () {
     // Wheat: irr_1 day 22, irr_2 day 50; nut_2 with irr_1, nut_3 with irr_2.
-    final c = crop('Wheat', daysAgo: 40);
+    // Added to the app today, so its past steps keep their dates (asked once).
+    final c = crop('Wheat', daysAgo: 40, addedDaysAgo: 0);
     final irr1 = day(c.sowingDate).add(const Duration(days: 22));
     final irr2 = day(c.sowingDate).add(const Duration(days: 50));
 
@@ -102,14 +104,15 @@ void main() {
 
   group('deadline reminders (phone and FCM, same ids)', () {
     test('the day before: green heads-up for irrigation and fertiliser', () {
-      final r = taskReminders(dash(crop('Wheat', daysAgo: 21)), now);
+      // (The basal dose, missed at sowing, has its own "do it with the next dose" note.)
+      final r = taskReminders(dash(crop('Wheat', daysAgo: 21)), now).where((a) => !a.id.endsWith('_merged')).toList();
       expect(r.map((a) => a.id), containsAll(['irrigation_irr_1_aaaa1111_soon', 'fertilizer_nut_2_aaaa1111_soon']));
       expect(r.every((a) => a.severity == AlertSeverity.green), isTrue);
       expect(r.firstWhere((a) => a.type == 'fertilizer').messageOf('ur'), contains('یوریا'));
     });
 
     test('on the day: amber reminders with the dose', () {
-      final r = taskReminders(dash(crop('Wheat', daysAgo: 22)), now);
+      final r = taskReminders(dash(crop('Wheat', daysAgo: 22)), now).where((a) => !a.id.endsWith('_merged')).toList();
       expect(r.map((a) => a.id), ['irrigation_irr_1_aaaa1111', 'fertilizer_nut_2_aaaa1111']);
       expect(r.every((a) => a.severity == AlertSeverity.amber), isTrue);
     });
@@ -160,13 +163,26 @@ void main() {
       final c = crop('Wheat', daysAgo: 27); // irr_1 / nut_2 5 days late
       final asks = pendingCheckIns([dash(c)], now);
       expect(asks.map((a) => a.task.step.id), containsAll(['irr_1', 'nut_2']));
-      expect(asks.first.task.daysFrom(now), -5);
+      expect(asks.first.task.lateDays(now), 5);
+      // Both got today as their new date (missed deadline: 5 days > 3).
+      expect(asks.first.task.dueDate, day(now));
     });
 
     test('logging the late irrigation today also settles its fertiliser date', () {
       final c = crop('Wheat', daysAgo: 27);
       final asks = pendingCheckIns([dash(c, [did(c, 'irrigation', 'irr_1', now)])], now);
       expect(asks, isEmpty);
+    });
+
+    test('a crop added late: its earlier steps are asked about once, never renewed on their own', () {
+      final c = crop('Wheat', daysAgo: 27, addedDaysAgo: 0);
+      final d = dash(c);
+      final irr1 = step(d.irrigations, 'irr_1');
+      expect(irr1.state, TaskState.missed);
+      expect(irr1.closedReason, 'before_tracking');
+      final asks = pendingCheckIns([d], now);
+      expect(asks.map((a) => a.task.step.id), contains('irr_1'));
+      expect(asks.every((a) => a.once), isTrue);
     });
 
     test('only the given crop, and nothing for a crop on schedule', () {

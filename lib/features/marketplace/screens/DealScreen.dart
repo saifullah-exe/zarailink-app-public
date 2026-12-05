@@ -8,6 +8,7 @@ import 'package:zarailink_app/core/constants/crops.dart';
 import 'package:zarailink_app/core/l10n/app_strings.dart';
 import 'package:zarailink_app/shared/widgets/widgets.dart';
 
+import '../models/deal_models.dart';
 import '../providers/thread_provider.dart';
 import '../widgets/market_widgets.dart';
 import '../widgets/negotiation_card.dart' show DealCard, openNegotiationChat;
@@ -129,6 +130,7 @@ class _DealBody extends ConsumerWidget {
           icon: d.isCancelled ? ZIcons.notOk : (d.status == 'completed' ? ZIcons.ok : ZIcons.info),
           message: _nextStepText(context, state),
         ),
+        if (state.dispute != null) ...[Gap(10.h), _DisputeBanner(dispute: state.dispute!, mine: state.dispute!.raisedById != state.otherId)],
         Gap(20.h),
         // Payment
         ZSectionHeader(title: context.tr('payment')),
@@ -237,6 +239,18 @@ class _DealBody extends ConsumerWidget {
             ],
           ),
         ),
+        if (state.canDispute) ...[
+          Gap(16.h),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: ZaraiColors.blight),
+              onPressed: () => showZSheet<void>(context, builder: (_) => _DisputeSheet(dealId: dealId)),
+              icon: Icon(ZIcons.warning, size: 18.sp),
+              label: Text(context.tr('dispute_report')),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -250,6 +264,7 @@ class _DealBody extends ConsumerWidget {
       'completed_by_farmer' || 'completed_by_buyer' => s.waitingForOther ? 'next_wait_other_complete' : 'next_other_completed',
       'completed' => 'next_completed',
       'cancelled' => 'next_cancelled',
+      'disputed' => 'next_disputed',
       _ => 'next_picked_up',
     };
     return context.tr(key, {'name': other});
@@ -373,6 +388,107 @@ class _RateSheetState extends ConsumerState<_RateSheet> {
           Gap(12.h),
           ZButton(label: context.tr('send'), loading: _sending, onPressed: _send),
         ],
+      ),
+    );
+  }
+}
+
+/// The problem reported on this deal and, once an admin decided, the outcome.
+class _DisputeBanner extends StatelessWidget {
+  final Dispute dispute;
+  final bool mine;
+  const _DisputeBanner({required this.dispute, required this.mine});
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = context.tr('dispute_r_${dispute.reason}');
+    final lines = [
+      context.tr(mine ? 'dispute_by_me' : 'dispute_by_other', {'reason': reason}),
+      if (dispute.description != null && dispute.description!.trim().isNotEmpty) '"${dispute.description!.trim()}"',
+      context.tr('dispute_status_${dispute.isOpen ? 'open' : dispute.status}'),
+      if (dispute.resolutionNote != null && dispute.resolutionNote!.trim().isNotEmpty) dispute.resolutionNote!.trim(),
+    ];
+    final tone = dispute.isOpen ? ZTone.warn : (dispute.status == 'upheld' ? ZTone.good : ZTone.info);
+    return ZBanner(tone: tone, icon: ZIcons.warning, message: lines.join('\n'));
+  }
+}
+
+/// Module 9: either party flags a problem with the deal (not delivered, not
+/// picked up, not paid, quality, other). The deal is frozen until an admin
+/// looks at it, and the other side is told.
+class _DisputeSheet extends ConsumerStatefulWidget {
+  final String dealId;
+  const _DisputeSheet({required this.dealId});
+
+  @override
+  ConsumerState<_DisputeSheet> createState() => _DisputeSheetState();
+}
+
+class _DisputeSheetState extends ConsumerState<_DisputeSheet> {
+  String? _reason;
+  final _text = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final reason = _reason;
+    if (reason == null) {
+      showZSnack(context, context.tr('dispute_pick_reason'), tone: ZTone.bad);
+      return;
+    }
+    if (reason == 'other' && _text.text.trim().isEmpty) {
+      showZSnack(context, context.tr('dispute_need_text'), tone: ZTone.bad);
+      return;
+    }
+    setState(() => _sending = true);
+    final err = await ref.read(dealProvider(widget.dealId).notifier).dispute(reason, _text.text.trim());
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (err != null) {
+      showZErrorDialog(context, err, onRetry: _send);
+      return;
+    }
+    Navigator.pop(context);
+    showZSnack(context, context.tr('dispute_sent'), tone: ZTone.good);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ZPage(
+      padding: EdgeInsets.only(bottom: 20.h),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.tr('dispute_report'), style: ZType.h2),
+            Text(context.tr('dispute_body'), style: ZType.bodySm.copyWith(color: ZaraiColors.matti)),
+            Gap(12.h),
+            RadioGroup<String>(
+              groupValue: _reason,
+              onChanged: (v) => setState(() => _reason = v),
+              child: Column(
+                children: [
+                  for (final r in disputeReasons)
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: r,
+                      title: Text(context.tr('dispute_r_$r'), style: ZType.label),
+                    ),
+                ],
+              ),
+            ),
+            Gap(8.h),
+            ZField(label: context.tr('dispute_details'), controller: _text, maxLines: 4, maxLength: 2000),
+            Gap(12.h),
+            ZButton.danger(label: context.tr('dispute_send'), loading: _sending, onPressed: _send),
+          ],
+        ),
       ),
     );
   }

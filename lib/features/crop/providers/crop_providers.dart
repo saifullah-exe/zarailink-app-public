@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/models/farm_plot.dart';
 import '../../../core/services/api_service.dart';
+import '../../auth/repositories/user_repository.dart';
 import '../../disease_detection/context/disease_rules.dart';
 import '../../disease_detection/context/weather_cache.dart';
 import '../../disease_detection/context/weather_data.dart';
@@ -11,13 +12,52 @@ import '../data/crop_repository.dart';
 import '../data/last_scan.dart';
 import '../../notifications/crop_notifications.dart';
 import '../engine/crop_engine.dart';
-import '../engine/crop_notify.dart' show reminderIdsFor;
+import '../engine/crop_notify.dart' show reminderIdsFor, reminderKindOfAction;
+import '../engine/crop_protection.dart';
 import '../models/crop_calendar.dart';
 import '../models/crop_models.dart';
+import '../models/crop_protection.dart';
+import '../../../core/l10n/app_strings.dart' show apiLang;
+import '../../soil_analysis/providers/soil_providers.dart' show soilApiProvider;
 
 final cropRepositoryProvider = Provider<CropRepository>((_) => CropRepository.instance);
 
 final cropCalendarProvider = FutureProvider<CropCalendar>((_) => CropCalendar.load());
+
+/// Diseases and pests of every crop and how to treat them.
+final protectionBookProvider = FutureProvider<ProtectionBook>((_) => ProtectionBook.load());
+
+/// What is known about the soil of a crop's field: the plot's latest soil
+/// analysis (Module 2) and its fixes, kept on the phone for offline use.
+/// Null when the crop is on no saved plot.
+final cropSoilProvider = FutureProvider.family<SoilStatus?, String>((ref, cropId) async {
+  final crops = await ref.watch(cropsProvider.future);
+  final plotId = crops.where((c) => c.id == cropId).firstOrNull?.farmPlotId;
+  if (plotId == null) return null;
+  final cached = await SoilStatusStore.forPlot(plotId);
+  try {
+    final plots = await UserRepository.instance.farmPlots().timeout(const Duration(seconds: 8));
+    final latest = plots.where((p) => p.id == plotId).firstOrNull?.latestSoil;
+    if (latest == null || latest.analysisId.isEmpty) return cached ?? const SoilStatus();
+    if (cached?.analysisId == latest.analysisId) return cached;
+    final a = await ref.read(soilApiProvider).analysis(latest.analysisId, lang: apiLang());
+    final status = SoilStatus(
+      lastTestAt: DateTime.tryParse(a.sampleDate ?? '') ?? DateTime.tryParse(a.createdAt) ?? DateTime.tryParse(latest.createdAt),
+      analysisId: a.id,
+      overall: a.result.overall,
+      fixes: [
+        for (final adv in a.result.advice)
+          for (final p in adv.products)
+            if (p.name.isNotEmpty)
+              SoilFix(name: p.name, bagsPerAcre: p.bagsPerAcre, kgPerAcre: p.kgPerAcre, timing: p.timing),
+      ],
+    );
+    await SoilStatusStore.save(plotId, status);
+    return status;
+  } catch (_) {
+    return cached ?? const SoilStatus();
+  }
+});
 
 /// The farmer's crops (active first, newest first).
 class CropsNotifier extends AsyncNotifier<List<Crop>> {
@@ -133,10 +173,17 @@ class CropActionsNotifier extends AsyncNotifier<List<CropAction>> {
         pendingSync: true,
       ),
     );
-    state = AsyncData([...state.valueOrNull ?? const [], a]);
-    // The reminders for this step are no longer needed in the tray.
-    if ((type == 'irrigation' || type == 'fertilizer') && stepId != null) {
-      for (final id in reminderIdsFor(type, stepId, cropId)) {
+    final before = state.valueOrNull ?? const <CropAction>[];
+    state = AsyncData([...before, a]);
+    // The reminders for this step are no longer needed in the tray (also
+    // after a move: the old date's reminders are stale).
+    final kind = reminderKindOfAction(type == 'note' && isReschedule(a) ? _typeOfStep(before, stepId) : type, stepId);
+    if (kind != null && stepId != null) {
+      final moves = [
+        for (final m in before)
+          if (isReschedule(m) && m.stepId == stepId && m.scheduledFor != null) m.scheduledFor!,
+      ];
+      for (final id in reminderIdsFor(kind, stepId, cropId, moves: moves)) {
         CropNotifications.instance.cancelAlert(id).ignore();
       }
     }
@@ -149,6 +196,16 @@ class CropActionsNotifier extends AsyncNotifier<List<CropAction>> {
         if (a.id != actionId) a,
     ]);
   }
+}
+
+/// The action type that completes [stepId], from its id.
+String _typeOfStep(List<CropAction> _, String? stepId) {
+  final s = stepId ?? '';
+  if (s.startsWith('irr_')) return 'irrigation';
+  if (s.startsWith('spray_')) return 'pesticide';
+  if (s.startsWith('care_')) return 'treatment';
+  if (s.startsWith('check_')) return 'disease_check';
+  return 'fertilizer';
 }
 
 final cropActionsProvider = AsyncNotifierProvider<CropActionsNotifier, List<CropAction>>(CropActionsNotifier.new);
@@ -200,7 +257,16 @@ final dismissedAlertsProvider = AsyncNotifierProvider<DismissedNotifier, List<Di
 
 /// Everything the Crop Lifecycle Dashboard shows for one crop (FR3.4).
 /// Re-computes when crops, actions, weather or alerts change.
+/// Bumped by [LastScanStore.save]: a new leaf scan rebuilds the crop screens.
+final scanRevisionProvider = Provider<int>((ref) {
+  void bump() => ref.invalidateSelf();
+  LastScanStore.revision.addListener(bump);
+  ref.onDispose(() => LastScanStore.revision.removeListener(bump));
+  return LastScanStore.revision.value;
+});
+
 final cropDashboardProvider = FutureProvider.family<CropDashboard?, String>((ref, cropId) async {
+  ref.watch(scanRevisionProvider);
   final crops = await ref.watch(cropsProvider.future);
   final crop = crops.where((c) => c.id == cropId).firstOrNull;
   if (crop == null) return null;
@@ -211,8 +277,12 @@ final cropDashboardProvider = FutureProvider.family<CropDashboard?, String>((ref
   final risks = spec == null ? const <RuleEntry>[] : await ref.watch(pestRisksProvider(spec.key).future);
   final server = await ref.watch(serverAlertsProvider.future).catchError((_) => const <CropAlert>[]);
   final dismissed = {for (final d in await ref.watch(dismissedAlertsProvider.future)) d.alertId};
-  // The latest scan of this crop (since sowing) counts as a disease check.
+  // The latest scan of this crop (since sowing) counts as a disease check;
+  // every scan since sowing can start or check a treatment course.
   final scanAction = scanAsAction(crop, await LastScanStore.forCrop(crop.cropType));
+  final scans = await ScanHistory.forCrop(crop.cropType);
+  final book = await ref.watch(protectionBookProvider.future).catchError((_) => const ProtectionBook());
+  final soil = await ref.watch(cropSoilProvider(cropId).future).catchError((_) => null);
   final dash = buildDashboard(
     crop: crop,
     calendar: cal,
@@ -222,6 +292,9 @@ final cropDashboardProvider = FutureProvider.family<CropDashboard?, String>((ref
     pestRisks: risks,
     serverAlerts: server,
     dismissed: dismissed,
+    protection: book,
+    problems: problemEventsFromScans(crop, scans),
+    soil: soil,
   );
   // Keep the stored stage / health in step with the calendar (the backend's
   // daily job does the same; whichever runs first wins, both agree).
@@ -292,12 +365,7 @@ final farmerAreaProvider = FutureProvider<FarmerArea>((ref) async {
 /// The farmer's registered plots, for linking a crop to a plot.
 final farmPlotsProvider = FutureProvider.autoDispose<List<FarmPlot>>((ref) async {
   try {
-    final res = await ApiClient.instance.get('/api/v1/users/me/farm-plots').timeout(const Duration(seconds: 8));
-    final list = res is List ? res : (res is Map && res['data'] is List ? res['data'] as List : const []);
-    return [
-      for (final j in list)
-        if (j is Map) FarmPlot.fromJson(Map<String, dynamic>.from(j)),
-    ];
+    return await UserRepository.instance.farmPlots().timeout(const Duration(seconds: 8));
   } catch (_) {
     return const [];
   }

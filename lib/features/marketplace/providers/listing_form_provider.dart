@@ -208,11 +208,16 @@ const minQtyArgs = {'min': '$kMinListingMaund', 'kg': '${kMinListingMaund * 40}'
 class ListingForm {
   final ListingDraft draft;
   final String quantity, price, reservation;
+
+  /// ZaraiAgent's optional helper who gets the farmer's unanswered alerts
+  /// (a registered ZaraiLink number).
+  final String secondContact;
   const ListingForm({
     required this.draft,
     required this.quantity,
     required this.price,
     required this.reservation,
+    this.secondContact = '',
   });
 
   double get quantityMaund {
@@ -222,7 +227,13 @@ class ListingForm {
 
   double get priceValue => double.tryParse(price.trim()) ?? 0;
   double get reservationValue => double.tryParse(reservation.trim()) ?? 0;
+
+  /// The second contact without spaces or dashes; '' when not given.
+  String get secondContactPhone => secondContact.replaceAll(RegExp(r'[\s-]'), '');
 }
+
+/// 03001234567 or +923001234567 (the backend normalises either).
+bool isPakMobile(String phone) => RegExp(r'^(\+92|0092|92|0)3\d{9}$').hasMatch(phone);
 
 /// The string key of the first problem, or null when the form can be sent.
 /// [publish] also checks the ZaraiAgent fields.
@@ -240,6 +251,11 @@ String? validateListing(ListingForm f, {required bool publish}) {
     if (f.reservation.trim().isEmpty) return 'err_min_price';
     if (f.reservationValue <= 0) return 'err_min_zero';
     if (f.reservationValue > f.priceValue) return 'err_min_gt_ask';
+    // The server refuses a minimum buyer rating outside 0-5 (422).
+    final score = d.minBuyerScore;
+    if (score != null && (score < 0 || score > 5)) return 'err_min_score';
+    final phone = f.secondContactPhone;
+    if (phone.isNotEmpty && !isPakMobile(phone)) return 'err_second_phone';
   }
   return null;
 }
@@ -249,6 +265,10 @@ String _apiDate(DateTime d) =>
 
 /// Sends the listing. Loading while a request runs.
 class ListingSubmitNotifier extends AutoDisposeAsyncNotifier<void> {
+  /// The saved mandate as one sentence in the farmer's language, from the
+  /// last publish (ZaraiAgent only): shown and read aloud (FR12.3).
+  String? confirmationText;
+
   @override
   Future<void> build() async {}
 
@@ -274,11 +294,12 @@ class ListingSubmitNotifier extends AutoDisposeAsyncNotifier<void> {
 
   /// Publish: create → set mandate (ZaraiAgent only) → activate.
   Future<bool> publish(ListingForm f) => _run(() async {
+        confirmationText = null;
         final id = await _create(f, publish: true);
         final d = f.draft;
         if (d.agent) {
           final h = d.harvestBy!;
-          await ListingService.setMandate(
+          confirmationText = await ListingService.setMandate(
             listingId: id,
             reservationPrice: f.reservationValue,
             preferredPrice: f.priceValue,
@@ -286,6 +307,7 @@ class ListingSubmitNotifier extends AutoDisposeAsyncNotifier<void> {
             autoAcceptEnabled: d.autoAccept,
             splitOrderAllowed: d.splitOrders,
             minBuyerScore: d.minBuyerScore,
+            secondaryContactPhone: f.secondContactPhone.isEmpty ? null : f.secondContactPhone,
           );
         }
         await ListingService.activateListing(id);

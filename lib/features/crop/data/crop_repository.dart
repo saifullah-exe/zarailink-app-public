@@ -7,9 +7,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/api_service.dart';
 import '../models/crop_models.dart';
 
+/// `POST /crops` refused the crop: its plot already has another active crop
+/// (one sown crop per plot, api reference §19.3). The old crop must be
+/// marked harvested (or failed) first.
+class PlotHasActiveCrop implements Exception {
+  final String? plotId;
+  const PlotHasActiveCrop([this.plotId]);
+
+  static bool matches(Object e) =>
+      e is ApiException && e.statusCode == 409 && e.message.contains('plot_has_active_crop');
+
+  @override
+  String toString() => 'PlotHasActiveCrop($plotId)';
+}
+
 /// Crops, field actions and the alert log: saved on the phone first, then
 /// synced with the backend (`/api/v1/crops`, `/api/v1/alerts`; contract in
-/// lib/frontend/module3_crop_advisory_backend.md).
+/// docs/module3_crop_advisory_backend.md).
 ///
 /// Offline, or before the backend has these routes, everything still works
 /// from the phone; unsynced records are retried on the next load and are
@@ -106,21 +120,39 @@ class CropRepository {
     final list = await localCrops();
     final draft = crop.copyWith(pendingSync: true);
     final i = list.indexWhere((c) => c.id == crop.id);
+    final before = i >= 0 ? list[i] : null;
     if (i >= 0) {
       list[i] = draft;
     } else {
       list.add(draft);
     }
     await _saveCrops(list);
-    final ok = await _pushCrop(draft);
-    return ok ? draft.copyWith(pendingSync: false) : draft;
+    try {
+      final ok = await _pushCrop(draft);
+      return ok ? draft.copyWith(pendingSync: false) : draft;
+    } on PlotHasActiveCrop {
+      // Put the phone copy back as it was, so the refused crop is not kept.
+      await _saveCrops([
+        for (final c in await localCrops())
+          if (c.id != crop.id) c else ?before,
+      ]);
+      rethrow;
+    }
   }
 
   /// POST is an upsert keyed by the phone-made id, so a crop created offline
   /// and edited twice before syncing still ends up as one server row.
+  /// Throws [PlotHasActiveCrop] when the server refuses a second active
+  /// crop on the plot; any other failure returns false (retried later).
   Future<bool> _pushCrop(Crop c) async {
-    final res = await _remote(() => _api.post(_base, c.toApi()));
-    if (res == null) return false;
+    if (_noBackend) return false;
+    try {
+      await _api.post(_base, c.toApi()).timeout(_timeout);
+    } catch (e) {
+      if (PlotHasActiveCrop.matches(e)) throw PlotHasActiveCrop(c.farmPlotId);
+      dev.log('[CropRepository] remote call failed: $e', name: 'CropRepository');
+      return false;
+    }
     await _markCrop(c.id);
     return true;
   }
@@ -173,7 +205,13 @@ class CropRepository {
   Future<void> _syncPending(List<Crop> crops, List<CropAction> actions) async {
     if (_noBackend) return;
     for (final c in crops.where((c) => c.pendingSync)) {
-      if (!await _pushCrop(c)) return; // offline: try next time
+      try {
+        if (!await _pushCrop(c)) return; // offline: try next time
+      } on PlotHasActiveCrop {
+        // Made offline on a plot that has an active crop on the server: it
+        // stays on the phone until the farmer harvests the other one.
+        continue;
+      }
     }
     for (final a in actions.where((a) => a.pendingSync)) {
       final res = await _remote(() => _api.post('$_base/${a.cropId}/actions', a.toApi()));

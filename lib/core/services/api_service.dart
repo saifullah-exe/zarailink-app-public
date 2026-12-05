@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:developer' as dev;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 import 'storage_service.dart';
 
 class ApiException implements Exception {
@@ -127,9 +128,10 @@ class ApiClient {
     Future<http.Response> Function(Map<String, String> headers) request, {
     bool auth = true,
     dynamic Function(http.Response)? parse,
+    Duration timeout = _timeout,
   }) async {
     final headers = await _headers(auth: auth);
-    var response = await request(headers).timeout(_timeout);
+    var response = await request(headers).timeout(timeout);
 
     if (response.statusCode == 401 && auth) {
       // Another request may have refreshed the token while this one was out.
@@ -141,7 +143,7 @@ class ApiClient {
       if (newToken != null) {
         final retryHeaders =
             await _headers(auth: true, overrideToken: newToken);
-        response = await request(retryHeaders).timeout(_timeout);
+        response = await request(retryHeaders).timeout(timeout);
       }
     }
     return (parse ?? _parse)(response);
@@ -201,6 +203,30 @@ class ApiClient {
     return _executeWithRetry(
       (h) => http.delete(Uri.parse('$_base$path'), headers: h),
       auth: auth,
+    );
+  }
+
+  /// Multipart form POST that, like [post], refreshes an expired token and
+  /// tries once more. [files] maps a form field to a file on the phone with
+  /// its media type; the request is rebuilt for the retry because a sent
+  /// file stream cannot be read twice.
+  Future<dynamic> postForm(
+    String path, {
+    required Map<String, String> fields,
+    Map<String, ({String path, MediaType type})> files = const {},
+    Duration timeout = const Duration(minutes: 2),
+  }) {
+    return _executeWithRetry(
+      (h) async {
+        final request = http.MultipartRequest('POST', Uri.parse('$_base$path'))
+          ..headers.addAll(Map.of(h)..remove('Content-Type')) // MultipartRequest sets its own boundary
+          ..fields.addAll(fields);
+        for (final f in files.entries) {
+          request.files.add(await http.MultipartFile.fromPath(f.key, f.value.path, contentType: f.value.type));
+        }
+        return http.Response.fromStream(await request.send());
+      },
+      timeout: timeout,
     );
   }
 

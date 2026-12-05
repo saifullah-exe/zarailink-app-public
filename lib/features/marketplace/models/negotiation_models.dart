@@ -146,6 +146,9 @@ class ThreadMessage {
   final OfferDetail? offer;
   final String createdAt;
 
+  /// Written by ZaraiAgent for the farmer (sender_role is then `farmer`).
+  final bool byAgent;
+
   ThreadMessage({
     required this.id,
     this.senderId,
@@ -156,6 +159,7 @@ class ThreadMessage {
     this.audioUrl,
     this.offer,
     required this.createdAt,
+    this.byAgent = false,
   });
 
   factory ThreadMessage.fromJson(Map<String, dynamic> j, {String? sellerId}) => ThreadMessage(
@@ -170,6 +174,7 @@ class ThreadMessage {
                          ? OfferDetail.fromJson(j['offer'] as Map<String, dynamic>, sellerId: sellerId)
                          : null,
         createdAt:   (j['created_at'] as String?) ?? '',
+        byAgent:     j['by_agent'] == true,
       );
 }
 

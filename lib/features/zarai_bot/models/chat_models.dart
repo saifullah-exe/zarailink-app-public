@@ -1,6 +1,6 @@
 /// ZaraiDost chat data (SDS Module 3 FR3.3, Fig 3.7). The same JSON shape is
 /// used by zarai_brain (/api/v1/assistant/chat) and the backend proxy
-/// (/api/v1/advisory/chat); see lib/frontend/module3_crop_advisory_backend.md.
+/// (/api/v1/advisory/chat); see docs/module3_crop_advisory_backend.md.
 library;
 
 /// Next steps the assistant may suggest. Anything else in a reply is dropped.
@@ -15,7 +15,9 @@ enum DostActionType {
   openMandi('open_mandi'),
   openMarketRates('open_market_rates'),
   openOrders('open_orders'),
-  openCommonQuestions('open_common_questions');
+  openCommonQuestions('open_common_questions'),
+  // Help & Support (SDS Module 13); offered by the phone when it has no answer.
+  openSupport('open_support');
 
   final String api;
   const DostActionType(this.api);
@@ -89,6 +91,17 @@ class ChatMessage {
   final String? focusCropId;
   final bool byVoice;
 
+  /// The assistant had no answer (offline fallback or a server error).
+  final bool fallback;
+
+  /// The user said the answer did not solve their problem.
+  final bool unhelpful;
+
+  /// A note about a human support ticket made from this chat (SDS Module 13
+  /// FR13.4): [ticket] is its number, or null while it waits for a connection.
+  final bool escalation;
+  final String? ticket;
+
   const ChatMessage({
     required this.id,
     required this.fromUser,
@@ -102,7 +115,33 @@ class ChatMessage {
     this.source = AnswerSource.llm,
     this.focusCropId,
     this.byVoice = false,
+    this.fallback = false,
+    this.unhelpful = false,
+    this.escalation = false,
+    this.ticket,
   });
+
+  /// The answer did not resolve the question (counts towards escalation).
+  bool get unresolved => !fromUser && !escalation && (fallback || unhelpful || source == AnswerSource.error);
+
+  ChatMessage copyWith({bool? unhelpful}) => ChatMessage(
+    id: id,
+    fromUser: fromUser,
+    text: text,
+    at: at,
+    title: title,
+    keyPoints: keyPoints,
+    actions: actions,
+    followUps: followUps,
+    sources: sources,
+    source: source,
+    focusCropId: focusCropId,
+    byVoice: byVoice,
+    fallback: fallback,
+    unhelpful: unhelpful ?? this.unhelpful,
+    escalation: escalation,
+    ticket: ticket,
+  );
 
   /// Text read aloud: the answer plus its key points.
   String get spoken => [text, ...keyPoints].where((s) => s.trim().isNotEmpty).join('۔ ');
@@ -120,6 +159,10 @@ class ChatMessage {
     at: DateTime.tryParse('${j['at']}') ?? DateTime.now(),
     focusCropId: j['focus_crop_id'] as String?,
     byVoice: j['by_voice'] == true,
+    fallback: j['fallback'] == true,
+    unhelpful: j['unhelpful'] == true,
+    escalation: j['escalation'] == true,
+    ticket: j['ticket'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -135,6 +178,10 @@ class ChatMessage {
     'at': at.toIso8601String(),
     'focus_crop_id': focusCropId,
     'by_voice': byVoice,
+    'fallback': fallback,
+    'unhelpful': unhelpful,
+    'escalation': escalation,
+    'ticket': ticket,
   };
 }
 
@@ -165,6 +212,7 @@ class DostRequest {
     'input_mode': byVoice ? 'voice' : 'text',
     'history': [
       for (final m in history)
+        if (!m.escalation)
         {
           'role': m.fromUser ? 'user' : 'assistant',
           'content': m.keyPoints.isEmpty ? m.text : '${m.text}\n- ${m.keyPoints.join('\n- ')}',
@@ -186,10 +234,12 @@ ChatMessage? parseReply(Object? json, {required String id, String? focusCropId})
     for (final x in (l is List ? l : const []))
       if ('$x'.trim().isNotEmpty) '$x'.trim(),
   ].take(max).toList();
+  final source = sourceFrom(json['source']);
   return ChatMessage(
     id: id,
     fromUser: false,
     text: answer,
+    fallback: source == AnswerSource.error,
     title: json['title'] is String ? json['title'] as String : null,
     keyPoints: strings(json['key_points'], 5),
     actions: [
@@ -199,7 +249,7 @@ ChatMessage? parseReply(Object? json, {required String id, String? focusCropId})
     sources: [
       for (final s in (json['sources'] is List ? json['sources'] as List : const [])) ?SourceRef.fromJson(s),
     ].take(4).toList(),
-    source: sourceFrom(json['source']),
+    source: source,
     at: DateTime.now(),
     focusCropId: focusCropId,
   );

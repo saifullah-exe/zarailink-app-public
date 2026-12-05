@@ -193,10 +193,12 @@ class OfflineDost implements DostService {
     List<String> points = const [],
     List<DostAction> actions = const [],
     String? focusCropId,
+    bool fallback = false,
   }) => ChatMessage(
     id: newUuid(),
     fromUser: false,
     text: text,
+    fallback: fallback,
     title: title,
     keyPoints: points,
     actions: actions,
@@ -413,7 +415,11 @@ class OfflineDost implements DostService {
       return _msg(tr('dost_off_disease'), actions: [DostAction(DostActionType.openDiseaseScan, crop: asked)]);
     }
     if (addCrop != null) return _msg(tr('dost_off_add_crop'), actions: [addCrop]);
-    return _msg(tr('dost_off_unknown'), actions: const [DostAction(DostActionType.openCommonQuestions)]);
+    return _msg(
+      tr('dost_off_unknown'),
+      actions: const [DostAction(DostActionType.openCommonQuestions), DostAction(DostActionType.openSupport)],
+      fallback: true,
+    );
   }
 }
 

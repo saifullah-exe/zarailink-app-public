@@ -1,16 +1,25 @@
-# zarailink_app
+# ZaraiLink app
 
-A new Flutter project.
+Flutter app for Pakistani farmers and buyers: market listings and negotiation, crop advisory (Module 3),
+soil analysis (Module 2), on-device leaf disease detection (Module 4), ZaraiReels, market insights,
+ZaraiDost chat and voice control (Urdu, English, Punjabi, Saraiki).
 
-## Getting Started
+## Setup
 
-This project is a starting point for a Flutter application.
+1. `flutter pub get`
+2. Copy `.env.example` to `.env` and fill in the four values. `.env` ships inside the APK, so it holds
+   public values only (no backend keys).
+3. `flutter run` / `flutter test`
 
-A few resources to get you started if this is your first Flutter project:
+## Where things are
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+| Folder | What |
+|---|---|
+| `lib/` | App code: `core/` (API client, theme, voice, startup), `features/<feature>/` (screens, engine, data) |
+| `assets/` | Images, fonts, TFLite disease models, `crop_advisory/` (crop calendar, protection rules, shared with the backend), `disease_context/` |
+| `test/` | Flutter tests; `test/module3/` holds the test vectors the backend reuses |
+| `docs/` | App and contract docs: Module 3 app/backend guides, FCM, negotiation flow |
+| `docs/backend/` | Messages with the backend team and the API reference (`01-api-reference-full.md`) |
+| `zarai_brain/` | ZaraiDost brain (Python). Master copy: the backend copies it, so tell them when it changes |
+| `voice_server/`, `voice_eval/` | Voice Studio (speech data collection) and voice model evaluation |
+| `tool/` | Dev scripts (crop region data, model input dump) |

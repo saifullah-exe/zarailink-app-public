@@ -31,10 +31,11 @@ class ListingState extends ConsumerState<Listingdetails> {
   final _quantity = TextEditingController();
   final _price = TextEditingController();
   final _reservation = TextEditingController();
+  final _contact = TextEditingController();
 
   @override
   void dispose() {
-    for (final c in [_quantity, _price, _reservation]) {
+    for (final c in [_quantity, _price, _reservation, _contact]) {
       c.dispose();
     }
     super.dispose();
@@ -45,6 +46,7 @@ class ListingState extends ConsumerState<Listingdetails> {
         quantity: _quantity.text,
         price: _price.text,
         reservation: _reservation.text,
+        secondContact: _contact.text,
       );
 
   Future<void> _send({required bool publish}) async {
@@ -58,7 +60,15 @@ class ListingState extends ConsumerState<Listingdetails> {
     final ok = publish ? await submit.publish(form) : await submit.saveDraft(form);
     if (!mounted) return;
     if (ok) {
-      showZSnack(context, context.tr(publish ? 'listing_published' : 'draft_saved'), tone: ZTone.good);
+      final said = publish ? submit.confirmationText : null;
+      if (said != null) {
+        // FR12.3: the farmer hears what ZaraiAgent will do, in their language.
+        unawaited(speakAloud(ref.read(voiceServiceProvider), said));
+        await showZAlert(context, title: context.tr('listing_published'), message: said, tone: ZTone.good);
+        if (!mounted) return;
+      } else {
+        showZSnack(context, context.tr(publish ? 'listing_published' : 'draft_saved'), tone: ZTone.good);
+      }
       Navigator.pop(context);
     } else {
       showZErrorDialog(
@@ -149,7 +159,7 @@ class ListingState extends ConsumerState<Listingdetails> {
           Gap(14.h),
           const _PlaceSection(),
           Gap(14.h),
-          _NegotiationSection(reservation: _reservation),
+          _NegotiationSection(reservation: _reservation, contact: _contact),
           Gap(14.h),
           ListenableBuilder(listenable: fields, builder: (_, _) => _PreviewSection(form: _form)),
         ],
@@ -1002,7 +1012,8 @@ class _WrongRegionDialog extends StatelessWidget {
 
 class _NegotiationSection extends ConsumerWidget {
   final TextEditingController reservation;
-  const _NegotiationSection({required this.reservation});
+  final TextEditingController contact;
+  const _NegotiationSection({required this.reservation, required this.contact});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1073,6 +1084,17 @@ class _NegotiationSection extends ConsumerWidget {
               subtitle: context.tr('auto_accept_desc'),
               value: d.autoAccept,
               onChanged: form.setAutoAccept,
+            ),
+            Gap(6.h),
+            ZField(
+              label: context.tr('second_contact'),
+              controller: contact,
+              hint: '03001234567',
+              helper: context.tr('second_contact_help'),
+              icon: ZIcons.phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ -]'))],
+              textDirection: TextDirection.ltr,
             ),
           ],
           // Split orders apply in both modes.

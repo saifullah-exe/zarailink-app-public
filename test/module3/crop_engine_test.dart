@@ -137,15 +137,16 @@ void main() {
       expect(nextTask(tasks)?.step.id, 'irr_2');
     });
 
-    test('an old unwatered step goes overdue then missed', () {
+    test('an old unwatered step is never dropped: it gets a new date, however late', () {
       final old = crop('Wheat', DateTime(2026, 10, 15)); // irr_1 due 6 Nov, 10 days ago
       final t = scheduleFor(old, cal.specFor('Wheat')!, const [], cal.irrigation, today: today).first;
       expect(t.state, TaskState.overdue);
-      final older = crop('Wheat', DateTime(2026, 10, 1)); // due 23 Oct
-      expect(
-        scheduleFor(older, cal.specFor('Wheat')!, const [], cal.irrigation, today: today).first.state,
-        TaskState.missed,
-      );
+      expect(t.dueDate, day(today));
+      final older = crop('Wheat', DateTime(2026, 10, 1)); // due 23 Oct, 24 days late
+      final l = scheduleFor(older, cal.specFor('Wheat')!, const [], cal.irrigation, today: today);
+      expect(l.first.state, TaskState.overdue);
+      expect(l.first.dueDate, day(today));
+      expect(l[1].shiftDays, kMaxScheduleShiftDays, reason: 'the next irrigation moves too (capped)');
     });
   });
 

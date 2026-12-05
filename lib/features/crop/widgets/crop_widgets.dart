@@ -8,6 +8,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../engine/crop_engine.dart';
 import '../models/crop_calendar.dart';
 import '../models/crop_models.dart';
+import 'season_plan.dart';
 
 String langOf(BuildContext context) => Localizations.localeOf(context).languageCode == 'ur' ? 'ur' : 'en';
 
@@ -227,7 +228,10 @@ class TaskRow extends StatelessWidget {
   final CropTask task;
   final VoidCallback? onDone;
   final VoidCallback? onUndo;
-  const TaskRow({super.key, required this.task, this.onDone, this.onUndo});
+
+  /// "Move date" (can't do it on its date).
+  final VoidCallback? onMove;
+  const TaskRow({super.key, required this.task, this.onDone, this.onUndo, this.onMove});
 
   @override
   Widget build(BuildContext context) {
@@ -244,9 +248,12 @@ class TaskRow extends StatelessWidget {
       ),
       TaskState.overdue => (
         ZaraiColors.blight,
-        '${fmtDate(context, task.dueDate)} · ${context.tr('m3_task_late', {'n': '${-task.daysFrom(today)}'})}',
+        '${context.tr('m3_sp_new_date')}: ${fmtDate(context, task.dueDate)} · ${relDays(context, task.daysFrom(today))}',
       ),
-      TaskState.postponed => (ZaraiColors.rain, context.tr('m3_task_postponed')),
+      TaskState.postponed => (
+        ZaraiColors.rain,
+        '${context.tr('m3_task_postponed')} · ${fmtDate(context, task.dueDate)}',
+      ),
       TaskState.upcoming => (
         ZaraiColors.matti,
         '${fmtDate(context, task.dueDate)} · ${relDays(context, task.daysFrom(today))}',
@@ -259,7 +266,7 @@ class TaskRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
-            task.state == TaskState.done ? ZIcons.ok : (task.kind == TaskKind.irrigation ? ZIcons.rain : ZIcons.lab),
+            task.state == TaskState.done ? ZIcons.ok : taskIcon(task),
             color: color,
             size: 22.sp,
           ),
@@ -268,13 +275,14 @@ class TaskRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 6.w,
+                  runSpacing: 2.h,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(child: Text(task.step.name.of(lang), style: ZType.label)),
-                    if (task.step.critical && task.state != TaskState.done) ...[
-                      Gap(6.w),
+                    Text(task.step.name.of(lang), style: ZType.label),
+                    if (task.step.critical && task.state != TaskState.done)
                       ZStatusPill(label: context.tr('m3_critical'), tone: ZTone.warn),
-                    ],
                   ],
                 ),
                 Text(
@@ -291,21 +299,32 @@ class TaskRow extends StatelessWidget {
                     padding: EdgeInsets.only(top: 2.h),
                     child: Text(task.step.detail!.of(lang), style: ZType.bodySm),
                   ),
-                if (task.state == TaskState.postponed)
-                  Padding(
-                    padding: EdgeInsets.only(top: 2.h),
-                    child: Text(
-                      context.tr(task.postponeReason == 'rain_last48' ? 'm3_skip_rain_fell' : 'm3_skip_rain_coming', {
-                        'mm': (task.rainMm ?? 0).round().toString(),
-                      }),
-                      style: ZType.bodySm.copyWith(color: const Color(0xFF1F4F69)),
+                if (taskWarning(context, task) case (final text, final tone))
+                  Container(
+                    width: double.infinity,
+                    margin: EdgeInsets.only(top: 6.h),
+                    padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
+                    decoration: BoxDecoration(color: tone.fill, borderRadius: BorderRadius.circular(10)),
+                    child: Text(text, style: ZType.bodySm.copyWith(color: tone.ink, fontWeight: FontWeight.w600)),
+                  ),
+                if (onMove != null && (task.isOpen || task.state == TaskState.upcoming))
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                      icon: Icon(ZIcons.calendar, size: 15.sp),
+                      label: Text(context.tr('m3_mv_button')),
+                      onPressed: onMove,
                     ),
                   ),
               ],
             ),
           ),
           if (onDone != null && task.state != TaskState.done && task.state != TaskState.upcoming)
-            TextButton(onPressed: onDone, child: Text(context.tr('m3_mark_done')))
+            TextButton(
+              onPressed: onDone,
+              child: Text(context.tr(task.kind == TaskKind.check ? 'm3_pp_check_now' : 'm3_mark_done')),
+            )
           else if (onUndo != null && task.state == TaskState.done)
             TextButton(onPressed: onUndo, child: Text(context.tr('m3_undo'))),
         ],

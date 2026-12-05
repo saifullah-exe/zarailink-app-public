@@ -43,8 +43,11 @@ class ZaraiRoutes {
   static void toProfileSetup(BuildContext context) =>
       Navigator.pushNamed(context, profileSetup);
 
+  /// Opens the leaf scanner as its own page (with a back button). MaterialApp
+  /// has no named routes (it starts from `home:`), so this must not use
+  /// pushNamed: that failed silently and the button did nothing.
   static void toDiseaseScan(BuildContext context, WidgetRef ref) {
-    Navigator.pushNamed(context, diseaseScan);
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const DiseaseScanScreen()));
     maybeOpenPhotoGuide(context, ref);
   }
 }

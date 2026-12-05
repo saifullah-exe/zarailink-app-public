@@ -10,6 +10,7 @@ import 'package:zarailink_app/shared/widgets/widgets.dart';
 import '../providers/marketplace_providers.dart';
 import '../widgets/market_widgets.dart';
 import '../widgets/negotiation_card.dart';
+import 'agent_log_screen.dart';
 
 class Productdetails extends ConsumerWidget {
   final ListingModel listing;
@@ -47,6 +48,17 @@ class Productdetails extends ConsumerWidget {
 
     return ZScaffold(
       title: context.tr('product_details'),
+      actions: [
+        if (listing.zaraiAgentActive)
+          IconButton(
+            tooltip: context.tr('agent_log_title'),
+            icon: const Icon(ZIcons.bot),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => AgentLogScreen(listingId: listing.id, crop: listing.cropType)),
+            ),
+          ),
+      ],
       body: LayoutBuilder(
         builder: (context, box) {
           Future<void> refresh() => ref.refresh(listingNegotiationsProvider(listing.id).future);

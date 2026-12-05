@@ -43,12 +43,48 @@ class UserRepository {
     final body = <String, dynamic>{
       'plot_name': plotName,
       'area_acres': areaAcres ?? 1.0,
-      if (soilType != null) 'soil_type': soilType,
-      'gps_lat': gpsLat ?? 31.5204,
-      'gps_lng': gpsLng ?? 74.3587,
+      'soil_type': ?soilType,
+      // No made-up location: the soil area estimate (Module 2) is read from
+      // the plot's GPS point, and a default one gave Lahore's soil to everyone.
+      'gps_lat': ?gpsLat,
+      'gps_lng': ?gpsLng,
     };
 
     final res = await _api.post('/api/v1/users/me/farm-plots', body);
     return FarmPlot.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
   }
+
+  // ── List Farm Plots (each with active_crop and latest_soil) ─────
+  Future<List<FarmPlot>> farmPlots() async {
+    final res = await _api.get('/api/v1/users/me/farm-plots');
+    final list = res is List ? res : (res is Map && res['data'] is List ? res['data'] as List : const []);
+    return [
+      for (final j in list)
+        if (j is Map) FarmPlot.fromJson(Map<String, dynamic>.from(j)),
+    ];
+  }
+
+  // ── Edit Farm Plot (only the fields given change) ───────────────
+  Future<FarmPlot> updateFarmPlot(
+    String plotId, {
+    String? plotName,
+    double? areaAcres,
+    String? soilType,
+    double? gpsLat,
+    double? gpsLng,
+  }) async {
+    final body = <String, dynamic>{
+      'plot_name': ?plotName,
+      'area_acres': ?areaAcres,
+      'soil_type': ?soilType,
+      'gps_lat': ?gpsLat,
+      'gps_lng': ?gpsLng,
+    };
+    final res = await _api.patch('/api/v1/users/me/farm-plots/$plotId', body);
+    return FarmPlot.fromJson(res is Map ? Map<String, dynamic>.from(res) : const {});
+  }
+
+  // ── Delete Farm Plot ────────────────────────────────────────────
+  /// 409 `plot_has_active_crop` while a crop is still sown on it.
+  Future<void> deleteFarmPlot(String plotId) => _api.delete('/api/v1/users/me/farm-plots/$plotId');
 }

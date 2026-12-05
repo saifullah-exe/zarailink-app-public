@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../auth/repositories/user_repository.dart';
 import '../../auth/screens/welcome_screen.dart';
 import '../../crop/screens/crop_hub_screen.dart';
 import '../../home/MainPage.dart';
@@ -11,6 +12,7 @@ import '../../marketplace/buyerside/MainPage.dart';
 import '../../marketplace/providers/marketplace_providers.dart';
 import '../../marketplace/screens/MarketPlacePage.dart';
 import '../../marketplace/widgets/market_widgets.dart' show qty;
+import '../../support/screens/support_screen.dart';
 import '../../zarai_bot/screens/askAiScreen.dart' show ZaraiHelpScreen;
 import '../providers/account_provider.dart';
 
@@ -76,7 +78,7 @@ class AccountView extends ConsumerWidget {
                     icon: ZIcons.language,
                     iconColor: ZaraiColors.sky,
                     title: context.tr('language'),
-                    subtitle: context.tr('lang_name'),
+                    subtitle: context.tr('lang_${serverLanguages.contains(serverLang) ? serverLang : 'ur'}'),
                     trailing: Container(
                       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 4.h),
                       decoration: BoxDecoration(
@@ -84,15 +86,26 @@ class AccountView extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(ZaraiRadius.chip),
                       ),
                       child: Text(
-                        context.tr('switch_language'),
+                        context.tr('change'),
                         style: ZType.label.copyWith(fontSize: 13.sp, color: ZaraiColors.neharDeep),
                       ),
                     ),
-                    onTap: () => toggleAppLanguage(context),
+                    onTap: () => showZSheet<void>(context, builder: (_) => const _LanguageSheet()),
                   ),
                   const Divider(height: 1, indent: 66),
                   ..._roleRows(context, ref, a),
                 ],
+              ),
+            ),
+            Gap(24.h),
+            ZSectionHeader(title: context.tr('sup_section')),
+            ZPanel(
+              child: ZMenuTile(
+                icon: ZIcons.help,
+                iconColor: ZaraiColors.leaf,
+                title: context.tr('sup_title'),
+                subtitle: context.tr('sup_entry_sub'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
               ),
             ),
             Gap(28.h),
@@ -410,4 +423,62 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
   await ref.read(accountControllerProvider.notifier).logout();
   if (!context.mounted) return;
   Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
+}
+
+/// Urdu, English, Punjabi or Saraiki (backend `preferred_language`). The
+/// screens are in Urdu for Punjabi and Saraiki; ZaraiAgent's notices and
+/// voice, and soil advice, come in the chosen language.
+class _LanguageSheet extends StatefulWidget {
+  const _LanguageSheet();
+
+  @override
+  State<_LanguageSheet> createState() => _LanguageSheetState();
+}
+
+class _LanguageSheetState extends State<_LanguageSheet> {
+  String? _saving;
+
+  Future<void> _pick(String lang) async {
+    setState(() => _saving = lang);
+    try {
+      await UserRepository.instance.updateProfile(preferredLanguage: lang);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = null);
+      showZErrorDialog(context, e, onRetry: () => _pick(lang));
+      return;
+    }
+    if (!mounted) return;
+    await setServerLanguage(context, lang);
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ZPage(
+      padding: EdgeInsets.only(bottom: 20.h),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.tr('language'), style: ZType.h2),
+          Text(context.tr('lang_pick_sub'), style: ZType.bodySm.copyWith(color: ZaraiColors.matti)),
+          Gap(8.h),
+          for (final l in serverLanguages)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                l == serverLang ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: ZaraiColors.nehar,
+              ),
+              title: Text(context.tr('lang_$l'), style: ZType.label),
+              subtitle: l == 'pa' || l == 'skr' ? Text(context.tr('lang_voice_only'), style: ZType.caption) : null,
+              trailing: _saving == l ? const ZDots() : null,
+              onTap: _saving == null ? () => _pick(l) : null,
+            ),
+        ],
+      ),
+    );
+  }
 }

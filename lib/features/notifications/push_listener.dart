@@ -9,6 +9,9 @@ import '../../shared/widgets/widgets.dart';
 import '../marketplace/providers/marketplace_providers.dart';
 import '../marketplace/providers/thread_provider.dart';
 import '../reels/providers/reels_providers.dart';
+import '../support/providers/support_providers.dart';
+import 'agent_push.dart';
+import 'bilingual_text.dart';
 import 'push_service.dart';
 import '../crop/providers/crop_providers.dart';
 
@@ -44,19 +47,35 @@ class _PushListenerState extends ConsumerState<PushListener> {
     final threadId = data['thread_id'] as String?;
     final dealId = data['deal_id'] as String?;
 
-    if (type.startsWith('offer_') || type.startsWith('deal_') || type == 'negotiation_started') {
+    if (type.startsWith('offer_') ||
+        type.startsWith('deal_') ||
+        type.startsWith('listing_') ||
+        type.startsWith('agent_') ||
+        type == 'negotiation_started') {
       refreshMarketActivity(ref.invalidate);
       if (threadId != null) ref.invalidate(threadProvider(threadId));
       if (dealId != null) ref.invalidate(dealProvider(dealId));
+      if (type.startsWith('listing_') || type.startsWith('agent_')) ref.invalidate(myListingsProvider);
+    }
+    // ZaraiAgent: read its message aloud, and let the farmer answer an
+    // escalated offer with one tap instead of a banner.
+    speakPushText(data);
+    if (hasOfferActions(data)) {
+      showAgentOfferActions(data, title: m.notification?.title, body: m.notification?.body);
+      return;
     }
     if (type.startsWith('reel_')) ref.invalidate(reelFeedProvider(ReelFeedKey.mine));
+    if (type == 'feedback_resolved') ref.invalidate(myFeedbackProvider);
     if (cropAdvisoryPushTypes.contains(type)) {
       ref.invalidate(serverAlertsProvider);
       ref.invalidate(cropsProvider);
     }
 
-    final title = m.notification?.title ?? '';
-    final body = m.notification?.body ?? '';
+    // English, then Urdu: from the push's per-language fields when the backend
+    // sends them, else the notification text as sent (already bilingual).
+    final both = bilingualFromPushData(data);
+    final title = both?.title ?? m.notification?.title ?? '';
+    final body = both?.body ?? m.notification?.body ?? '';
     final text = [title, body].where((s) => s.isNotEmpty).join('\n');
     final messenger = appMessengerKey.currentState;
     if (text.isEmpty || messenger == null) return;

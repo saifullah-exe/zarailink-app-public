@@ -67,7 +67,7 @@ class OfferStatusPill extends StatelessWidget {
     if (v.contains('reject') || v.contains('cancel') || v.contains('expire') || v.contains('closed')) {
       return ZTone.bad;
     }
-    if (v.contains('counter')) return ZTone.warn;
+    if (v.contains('counter') || v.contains('disput')) return ZTone.warn;
     if (v.contains('pending') || v.contains('negotiat') || v.contains('open') || v.contains('active')) {
       return ZTone.info;
     }

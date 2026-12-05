@@ -159,10 +159,18 @@ class DealState {
   final ThreadDetail? thread;
   final String myRole; // buyer | farmer
   final bool busy;
-  const DealState(this.deal, {this.thread, required this.myRole, this.busy = false});
 
-  DealState copyWith({Deal? deal, bool? busy}) =>
-      DealState(deal ?? this.deal, thread: thread, myRole: myRole, busy: busy ?? this.busy);
+  /// The reported problem, when the deal is (or was) disputed.
+  final Dispute? dispute;
+  const DealState(this.deal, {this.thread, required this.myRole, this.busy = false, this.dispute});
+
+  DealState copyWith({Deal? deal, bool? busy, Dispute? dispute}) => DealState(
+        deal ?? this.deal,
+        thread: thread,
+        myRole: myRole,
+        busy: busy ?? this.busy,
+        dispute: dispute ?? this.dispute,
+      );
 
   bool get isFarmer => myRole == 'farmer';
   String get otherId => isFarmer ? deal.buyerId : deal.farmerId;
@@ -179,6 +187,9 @@ class DealState {
       };
 
   bool get canCancel => deal.status == 'confirmed' || deal.status == 'ready_for_pickup';
+
+  /// Either party may report a problem (Module 9), within 30 days.
+  bool get canDispute => deal.canDispute(DateTime.now());
 
   /// I marked it completed; waiting for the other side.
   bool get waitingForOther =>
@@ -209,7 +220,11 @@ class DealController extends AutoDisposeFamilyAsyncNotifier<DealState, String> {
         : myId == deal.buyerId
             ? 'buyer'
             : (thread?.roleOf(myId) ?? 'buyer');
-    return DealState(deal, thread: thread, myRole: role);
+    Dispute? dispute;
+    if (deal.isDisputed) {
+      dispute = await ListingService.getDispute(deal.id).catchError((_) => null);
+    }
+    return DealState(deal, thread: thread, myRole: role, dispute: dispute);
   }
 
   Future<Object?> _act(Future<Deal?> Function() action) async {
@@ -228,6 +243,28 @@ class DealController extends AutoDisposeFamilyAsyncNotifier<DealState, String> {
   }
 
   Future<Object?> setStatus(String status) => _act(() => ListingService.updateDealStatus(arg, status));
+
+  /// Reports a problem; the deal turns `disputed` and the other side is told.
+  Future<Object?> dispute(String reason, String description) async {
+    final current = state.valueOrNull;
+    if (current == null) return null;
+    state = AsyncData(current.copyWith(busy: true));
+    try {
+      final d = await ListingService.raiseDispute(dealId: arg, reason: reason, description: description);
+      Deal deal;
+      try {
+        deal = await ListingService.getDeal(arg);
+      } catch (_) {
+        deal = current.deal;
+      }
+      state = AsyncData(DealState(deal, thread: current.thread, myRole: current.myRole, dispute: d));
+      refreshMarketActivity(ref.invalidate);
+      return null;
+    } catch (e) {
+      state = AsyncData(current.copyWith(busy: false));
+      return e;
+    }
+  }
 
   Future<Object?> rate(int rating, String comment) {
     final s = state.valueOrNull;

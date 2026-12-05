@@ -4,7 +4,7 @@ import 'package:zarailink_app/features/reels/models/reel_models.dart';
 import 'package:zarailink_app/features/reels/providers/reels_providers.dart';
 import 'package:zarailink_app/features/reels/widgets/reel_common.dart';
 
-// Shapes follow docs/api_documentation.md §11 (ReelCard, ReelOwnerView, Comment).
+// Shapes follow docs/backend/01-api-reference-full.md §11 (ReelCard, ReelOwnerView, Comment).
 void main() {
   final card = {
     'id': 'r1',
